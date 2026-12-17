@@ -35,8 +35,8 @@ function recipient(id: string, name: string): Link {
 export const furun: Supplier = {
   id: 'furun', name: '哈尔滨福润食品', fullName: '哈尔滨福润食品有限公司',
   place: place('黑龙江', '哈尔滨', '呼兰区'), category: '肉禽及制品', food: '猪肉', art: 'pig',
-  scope: '北京与哈尔滨的抽检记录跨越多个年份，和山东三家收货方的交易记录分开列示。报道提及小饭店和单位食堂，未列出具体餐饮品牌。',
-  aliases: ['福润', 'furun'], keywords: ['病猪肉', '病死猪', '917吨', '917.4吨', '呼兰', '生鲜', '白条肉'],
+  scope: '北京市密云区通报了同一家门店的两份猪肉样品。两份样品分别列出，检验结论仅对应所列批次。',
+  aliases: ['福润', 'furun'], keywords: ['呼兰', '生鲜', '兽药残留'],
   events: [
     {
       date: '2026-12-11', title: '涉嫌收购、屠宰濒死病猪', status: '调查中',
@@ -63,7 +63,7 @@ export const furun: Supplier = {
     {
       target: longyang, item: '后尖肉（猪肉）', period: '2023.06.03 批次', evidence: '抽检不合格', eventDate: '2023-09-01',
       locator: '不合格表第 1 项', sampleId: 'DBJ23110118100237741',
-      note: '该样品恩诺沙星和磺胺类总量不符合标准。密云区于 2023 年另案通报。', sources: [miyun, miyunTable],
+      note: '该样品恩诺沙星和磺胺类总量不符合标准。密云区于 2023 年通报。', sources: [miyun, miyunTable],
     },
     {
       target: longyang, item: '通脊（猪肉）', period: '2023.06.03 批次', evidence: '抽检不合格', eventDate: '2023-09-01',

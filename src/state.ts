@@ -2,9 +2,10 @@ import { createContext, useCallback, useContext, useEffect, useLayoutEffect, use
 import { index, outlets, type Focus, type Outlet } from './catalog.ts'
 import type { Subject, Supplier } from './data/schema.ts'
 import { additions, loadEntries, newEntry, storageKey, type Entry } from './personal.ts'
+import { parseView } from './viewLink.ts'
 
 export type Page = 'home' | 'events' | 'list'
-type Route = { page: Page; focus?: Focus; depth: number }
+type Route = { page: Page; focus?: Focus; depth: number; unavailable?: boolean }
 export type Overlay =
   | { type: 'about' }
   | { type: 'batch'; supplier: Supplier }
@@ -18,7 +19,14 @@ type Notice = { message: string; undo?: () => void }
 function readRoute(): Route {
   const [base, side, id, date] = location.hash.replace(/^#\/?/, '').split('/')
   const page = base === 'events' || base === 'list' ? base : 'home'
-  if ((side === 'supplier' && index.has(id)) || (side === 'partner' && outlets.has(id))) {
+  if (location.hash.startsWith('#/home?')) {
+    return { page, depth: 0, unavailable: parseView(location.hash).unavailable }
+  }
+  if (side === 'supplier' || side === 'partner') {
+    const valid = side === 'supplier'
+      ? index.get(id)?.events.some(e => !date || e.date === date)
+      : outlets.has(id) && !date
+    if (!valid) return { page, depth: 0, unavailable: true }
     return { page, focus: { side, id, date }, depth: history.state?.traceDepth ?? 0 }
   }
   return { page, depth: 0 }

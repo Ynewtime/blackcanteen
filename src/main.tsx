@@ -8,7 +8,7 @@ import { OverlayDialog } from './Overlays.tsx'
 import { reviewedOn } from './data/index.ts'
 import { dotDate, entities } from './catalog.ts'
 import { StateContext, useApp, useAppState } from './state.ts'
-import { Notice, Wordmark } from './ui.tsx'
+import { Empty, Notice, Wordmark } from './ui.tsx'
 import './styles.css'
 import './panels.css'
 import './responsive.css'
@@ -49,11 +49,15 @@ function App() {
     {!writable && <div role="alert" className="storage-warning"><AlertCircle size={18} />
       无法读写本地清单。当前更改仅本次打开有效，请及时导出备份。</div>}
     <main id="main" tabIndex={-1}>
-      {page === 'home' ? <Home key={homeVersion} /> : page === 'events' ? <Archive /> : <Blacklist />}
+      {state.unavailable ? <section className="container sub-page">
+        <Empty title="此链接没有可展示的不合格记录"
+          hint="当前仅收录明确抽检不合格的样品。旧版筛选条件或档案可能已不适用。"
+          actions={<button className="primary" onClick={() => state.go('home')}>查看全部不合格记录</button>} />
+      </section> : page === 'home' ? <Home key={homeVersion} /> : page === 'events' ? <Archive /> : <Blacklist />}
     </main>
     <footer className="site-foot">
       <div className="container">
-        <span>历史供货不代表当前合作，抽检结果仅适用于所列样品。</span>
+        <span>只收录抽检不合格的样品，检验结论仅适用于所列批次。</span>
         <button onClick={() => setOverlay({ type: 'about' })}>{location.protocol === 'file:' && '离线版 · '}数据整理于 {dotDate(reviewedOn)}<CircleHelp size={15} /></button>
       </div>
     </footer>

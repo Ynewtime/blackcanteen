@@ -1,5 +1,5 @@
-import { hasTrade, outlets, type Outlet } from './catalog.ts'
-import { reviewedOn } from './data/index.ts'
+import { hasTrade, type Outlet } from './catalog.ts'
+import { intermediaries, reviewedOn } from './data/index.ts'
 
 function field(text = '') {
   // Quote every field, protect formulas, and make each physical line one record.
@@ -18,15 +18,16 @@ export function merchantCsv(partners: Outlet[]) {
   for (const p of partners) {
     for (const link of p.incoming) {
       const { evidence, supplier, sources } = link
-      const test = link.test ?? (evidence === '抽检合格' || evidence === '抽检不合格' ? evidence : '')
+      const test = link.test ?? evidence
+      if (test !== '抽检不合格') throw Error('只能导出抽检不合格样品')
       rows.push([
         p.name, p.fullName || '', p.kind, p.place?.province || '', p.place?.city || '', p.place?.district || '',
-        p.place?.site || '', supplier.fullName, link.via?.map(id => outlets.get(id)?.fullName ?? outlets.get(id)?.name).join(' → ') || '',
+        p.place?.site || '', supplier.fullName, link.via?.map(id => intermediaries[id].fullName ?? intermediaries[id].name).join(' → ') || '',
         link.item, link.mark || '', link.period, evidence, hasTrade(link) ? '是' : '未见明确购销记录',
         test, link.sampleId || '', link.locator || '', link.note, sources[0].date,
         sources.map(s => s.publisher + '《' + s.title + '》').join(' / '),
         sources[0].url, sources.slice(1).map(s => s.url).join(' '),
-        '人工选录至 ' + reviewedOn + '。历史关联不代表收到问题批次或仍在采购。检验结果仅限对应样品。',
+        '人工选录至 ' + reviewedOn + '。检验结论仅限所列样品。中间环节仅供溯源，不能据此认定责任。',
       ])
     }
   }
@@ -38,7 +39,7 @@ export function downloadMerchants(partners: Outlet[]) {
   const href = URL.createObjectURL(csv)
   const anchor = document.createElement('a')
   anchor.href = href
-  anchor.download = '黑食堂-商户关联记录-' + partners.length + '家-' + reviewedOn + '.csv'
+  anchor.download = '黑食堂-抽检不合格明细-' + partners.length + '家-' + reviewedOn + '.csv'
   anchor.click()
   setTimeout(() => URL.revokeObjectURL(href), 1500)
 }

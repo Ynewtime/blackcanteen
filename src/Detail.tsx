@@ -3,8 +3,9 @@ import { placeName } from './regions.ts'
 import { ArrowLeft, Ban, ChevronDown, ExternalLink, FileText, Link2, Network, Store } from 'lucide-react'
 import {
   byMerchant, bySupplier, distinct, dotDate, edgeFields, hasTrade, incidentFor, index, matches, matchesProof, newestRecord,
-  nextSteps, outlets, proofs, sourcesOf, type Edge, type Focus, type Outlet, type Proof,
+  outlets, proofs, sourcesOf, type Edge, type Focus, type Outlet, type Proof,
 } from './catalog.ts'
+import { intermediaries } from './data/index.ts'
 import type { Link, Source, Supplier } from './data/schema.ts'
 import { useApp } from './state.ts'
 import { Area, BlockButton, DateText, FoodArt, Modal, OutletArt, SearchBox, SelectControl, Sources, Status } from './ui.tsx'
@@ -32,25 +33,15 @@ function Evidence({ sources }: { sources: Source[] }) {
 }
 
 function SupplyPath({ link, supplier, expanded = false }: { link: Link; supplier: Supplier; expanded?: boolean }) {
-  const { open, selected } = useApp()
   if (!link.via?.length) return null
-  const nodes = [supplier, ...link.via.map(id => outlets.get(id)!), link.target]
   return <details className="supply-path" open={expanded}>
     <summary><Network size={15} />查看供货路径 · {link.via.length} 个中间环节<ChevronDown size={16} /></summary>
     <ol>
-      {nodes.map((item, i) => {
-        const endpoint = i === 0 || i === nodes.length - 1
-        const stage = i === 0 ? supplier.food : endpoint ? link.item :
-          supplier.links.find(l => l.target.id === item.id && l.eventDate === link.eventDate)?.item
-        return <li key={item.id}>
-          <div>
-            {endpoint ? <b>{item.name}</b> :
-              <button className="path-node" onClick={() => open({ id: item.id, side: 'partner' })}>{item.name}</button>}
-            {selected.has(item.id) && <Ban aria-label="已拉黑" size={13} />}
-          </div>
-          <span>{stage}</span>
-        </li>
-      })}
+      <li><div><b>{supplier.name}</b></div><span>上游供货方</span></li>
+      {link.via.map(id => <li key={id}>
+        <div><b>{intermediaries[id].name}</b></div><span>中间环节，非被抽样单位</span>
+      </li>)}
+      <li><div><b>{link.target.name}</b></div><span>被抽样单位 · {link.item}</span></li>
     </ol>
   </details>
 }
@@ -64,9 +55,9 @@ function RecordDetails({ link, supplier, upstream = false }: { link: Link; suppl
   const event = incidentFor(supplier, link)
   return <div className="record-details">
     <div className="relation-meta">
-      <Status>{link.evidence}</Status>
-      {hasTrade(link) && !['交易记录', '购销记录'].includes(link.evidence) && <Status>购销记录</Status>}
-      {link.test && <Status>{link.test}</Status>}
+      <Status>抽检不合格</Status>
+      {hasTrade(link) && <Status>购销记录</Status>}
+      {link.via?.length ? <Status>间接供货</Status> : null}
       <span>{link.period}</span>
     </div>
     <p className="record-food">{link.item}{link.mark && <small>商标 · {link.mark}</small>}</p>
@@ -79,7 +70,7 @@ function RecordDetails({ link, supplier, upstream = false }: { link: Link; suppl
     <Citations refs={link.sources} />
     {event && upstream && <button className="linked-event"
       onClick={() => open({ side: 'supplier', id: supplier.id, date: event.date })}>
-      <span>{link.eventDate ? '对应通报' : '供应商事件'} · {event.date.slice(0, 4)} 年 {event.date.slice(5, 7)} 月 {event.date.slice(8)} 日</span>{event.title}
+      <span>对应通报 · {event.date.slice(0, 4)} 年 {event.date.slice(5, 7)} 月 {event.date.slice(8)} 日</span>{event.title}
     </button>}
   </div>
 }
@@ -110,10 +101,10 @@ function Connections({ item }: { item: Supplier }) {
   const groups = byMerchant(records.sort(newestRecord))
   return <>
     <div className="detail-subhead">
-      <h4><Link2 size={18} />关联品牌与商户 <span>{groups.length} 家</span></h4>
+      <h4><Link2 size={18} />被抽样商户 <span>{groups.length} 家</span></h4>
       <small role="status">{records.length} 条记录</small>
     </div>
-    <p className="helper">{item.scope ?? '以下列出所有年份的记录。请核对时间和批次，历史关联不代表收到问题批次或至今仍在采购。'}</p>
+    <p className="helper">{item.scope ?? '仅列出抽检不合格的样品。检验结论仅适用于对应商品和批次。'}</p>
     {item.links.length >= 4 && <div className="connection-tools">
       <SearchBox query={query} update={setQuery} placeholder="查商户、地区或商品" />
       <SelectControl label="筛选关联依据" value={proof} options={proofs} onChange={choose} />
@@ -121,7 +112,7 @@ function Connections({ item }: { item: Supplier }) {
     <ul className="connections">
       {groups.map(links => <Connection key={links[0].target.id} links={links} supplier={item} />)}
     </ul>
-    {!item.links.length ? <p className="helper">暂无具名且可以核实的下游记录。</p> :
+    {!item.links.length ? <p className="helper">暂无可展示的不合格样品。</p> :
       !groups.length && <p className="helper">没有符合条件的记录。
         <button className="subtle" onClick={() => { setQuery(''); choose('') }}>清除条件</button>
       </p>}
@@ -149,7 +140,10 @@ function SupplierDetail({ item, date }: { item: Supplier; date?: string }) {
             dotDate(e.date) : e.date.slice(0, 4) + ' 年记录'}
         </button>)}
       </div>}
-      <div className="incident-heading"><Status>{event.status}</Status><DateText value={event.date} /></div>
+      <div className="incident-heading">
+        <Status>抽检不合格</Status><DateText value={event.date} />
+        {event.status !== '抽检不合格' && <Status>{event.status}</Status>}
+      </div>
       <h4>{event.title}</h4>
       <p>{event.summary}</p>
       <Citations refs={event.sources} />
@@ -177,7 +171,7 @@ function Upstream({ edges }: { edges: Edge[] }) {
     {selected.has(supplier.id) && <p className="flag"><Ban size={14} />这家供应商在你的黑名单中</p>}
     {edges.map(edge => <RecordDetails key={recordKey(edge)} link={edge} supplier={supplier} upstream />)}
     <button className="upstream-link" onClick={show}>
-      <Network size={16} />查看供应商档案与全部下游
+      <Network size={16} />查看供应商档案
     </button>
   </section>
 }
@@ -192,16 +186,12 @@ function PartnerDetail({ item }: { item: Outlet }) {
         <div className="outlet-line">{item.place && <Area>{placeName(item.place)}</Area>}{item.kind}</div>
         {item.place?.site && <p className="site-address">{item.place.site}</p>}</div>
     </div>
-    <div className="detail-subhead"><h4><Network size={18} />上游供货记录 <span>{item.incoming.length}</span></h4></div>
+    <div className="detail-subhead"><h4><Network size={18} />不合格样品与上游 <span>{item.incoming.length}</span></h4></div>
     {bySupplier(item.incoming).map(edges => <Upstream key={edges[0].supplier.id} edges={edges} />)}
-    {nextSteps(item.id).map(next => <button className="upstream-link" key={next.id}
-      onClick={() => open({ side: 'partner', id: next.id })}>
-      <Link2 size={16} />下一环节 · {next.name}{selected.has(next.id) && <Ban size={14} aria-label="已拉黑" />}
-    </button>)}
     {index.has(item.id) && <button className="upstream-link" onClick={() => open({ side: 'supplier', id: item.id })}>
-      <Link2 size={16} />查看这家企业的下游记录
+      <Link2 size={16} />查看这家企业关联的不合格样品
     </button>}
-    <p className="helper">历史关联只描述所列时间和范围内的供货、采购或抽样情况。请对照产品、门店和批次查看。</p>
+    <p className="helper">结论只适用于所列样品。被抽样单位、标称生产商或供货方的责任以监管部门的认定为准。</p>
     <Evidence sources={distinct(item.incoming.flatMap(e => e.sources))} />
   </>
 }

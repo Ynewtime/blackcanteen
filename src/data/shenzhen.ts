@@ -256,7 +256,7 @@ export const shenzhen: Supplier[] = [
   {
     id: 'zengqiao', name: '重庆曾巧食品', fullName: '重庆市曾巧食品有限公司',
     place: place('重庆', '', '合川区'), category: '肉禽及制品', food: '鸡翅', art: 'wing',
-    keywords: ['乖媳妇', '凤爪'],
+    keywords: ['乖媳妇'],
     events: [
       incident(sz251219, '糊辣鸡翅菌落总数不合格', '聚佳豪百货的一份糊辣鸡翅样品标称由重庆曾巧食品生产。菌落总数项目不合格。详见附件 1 第 8690 项。'),
     ],

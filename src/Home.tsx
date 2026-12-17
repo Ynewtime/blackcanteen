@@ -5,7 +5,7 @@ import {
   ChevronDown, MapPin, SlidersHorizontal, Waypoints, X,
 } from 'lucide-react'
 import {
-  byMerchant, bySupplier, connectedTo, entities, kinds, matches, matchesProof, namesOf, proofs, recommendedSide, regionFromQuery, searchCatalog,
+  byMerchant, bySupplier, connectedTo, entities, kinds, matches, isRetired, namesOf, proofs, recommendedSide, regionFromQuery, searchCatalog,
   sourcesOf, subjectFocus, type Mode, type Outlet, type Side, type Sort,
 } from './catalog.ts'
 import type { Incident, Link, Supplier } from './data/schema.ts'
@@ -15,7 +15,7 @@ import { parseView, viewHash } from './viewLink.ts'
 import { downloadMerchants } from './merchantCsv.ts'
 import { Area, BlockButton, DateText, Empty, FoodArt, Modal, OutletArt, SearchBox, SelectControl, Status } from './ui.tsx'
 
-const quickSearch = ['哈尔滨福润', '麦当劳', '盒马鲜生', '酸菜']
+const quickSearch = ['哈尔滨福润', '龙岗区', '盒马鲜生', '酸菜']
 const sortOptions = (side: Side) => [
   { value: 'latest', label: side === 'supplier' ? '最新披露' : '最近记录' },
   { value: 'earliest', label: side === 'supplier' ? '最早披露' : '最早记录' },
@@ -41,12 +41,12 @@ function SupplierCard({ item, links, event }: { item: Supplier; links: Link[]; e
       </div>
       <BlockButton item={item} />
     </div>
-    <div className="issue"><Status>{event.status}</Status><span>{event.title}</span></div>
+    <div className="issue"><Status>抽检不合格</Status><span>{event.title}</span></div>
     <div className="link-row">
-      <span className="connection"><Link2 size={16} />历史关联</span>
-      {displayLinks.slice(0, limit).map(({ target, period, evidence }) =>
+      <span className="connection"><Link2 size={16} />被抽样方</span>
+      {displayLinks.slice(0, limit).map(({ target, period }) =>
         <button key={target.id} className={'chip' + (selected.has(target.id) ? ' blocked' : '')}
-          title={target.name + ' · ' + period + ' · ' + evidence}
+          title={target.name + ' · ' + period + ' · 抽检不合格'}
           onClick={() => open({ side: 'partner', id: target.id })}>{target.name}</button>)}
       {remainder > 0 && <button className="chip more" onClick={show}
         aria-label={'查看其余 ' + remainder + ' 家关联商户'}>+{remainder}</button>}
@@ -64,10 +64,6 @@ function PartnerCard({ item }: { item: Outlet }) {
   const { open, selected } = useApp()
   const { supplier, evidence, item: food, period } = item.incoming[0]
   const groups = bySupplier(item.incoming)
-  const mixed = item.incoming.some(l => matchesProof(l, 'passed')) && item.incoming.some(l => matchesProof(l, 'failed'))
-  const label = mixed ? '抽检结果不同' : item.incoming.every(l => matchesProof(l, 'failed')) ? '抽检不合格' :
-    item.incoming.every(l => matchesProof(l, 'passed')) ? '抽检合格' :
-    item.incoming.length > 1 ? item.incoming.length + ' 条记录' : evidence
   const location = placeName(item.place, true)
   const limit = groups.slice(0, 2).reduce((sum, g) => sum + g[0].supplier.name.length, 0) > 11 ? 1 : 2
   const show = () => open({ side: 'partner', id: item.id })
@@ -80,7 +76,7 @@ function PartnerCard({ item }: { item: Outlet }) {
       </div>
       <BlockButton item={item} />
     </div>
-    <div className="issue"><Status>{label}</Status>
+    <div className="issue"><Status>抽检不合格</Status>
       <span>{item.incoming.length === 1 ? (item.incoming[0].test ? evidence + ' · ' : '') + food.split(' · ')[0] :
         [...new Set(item.incoming.map(edge => edge.item.split(' · ')[0]))].slice(0, 3).join('、')}</span></div>
     <div className="link-row">
@@ -102,7 +98,7 @@ function PartnerCard({ item }: { item: Outlet }) {
 function PersonalMatches({ query }: { query: string }) {
   const { entries, open, setOverlay } = useApp()
   if (!query.trim()) return null
-  const direct = entries.filter(entry => matches(query, ...namesOf(entities.get(entry.id) ?? entry)))
+  const direct = entries.filter(entry => !isRetired(entry.id) && matches(query, ...namesOf(entities.get(entry.id) ?? entry)))
   const directIds = new Set(direct.map(item => item.id))
   const related = entries.filter(entry => {
     if (directIds.has(entry.id)) return false
@@ -204,7 +200,7 @@ export function Home() {
       <div className="container hero-inner">
         <div className="hero-copy">
           <h1>食品安全溯源<span className="period" /></h1>
-          <p>查供应商，追溯关联品牌，建立<span className="hero-extra">自己的</span>饮食黑名单。</p>
+          <p>只收录抽检不合格样品，追溯商户与供应商。</p>
           <SearchBox query={query} update={changeSearch} large
             placeholder="搜索供应商、品牌、门店或食品" onSubmit={() => { if (inferred) applyRegion(inferred); jump() }} />
           <div className="suggestions">
@@ -258,7 +254,7 @@ export function Home() {
       </div>}
       <PersonalMatches query={query} />
       {side === 'partner' && total > 0 && <div className="merchant-intro">
-        <p className="scope-note">共 {partners.reduce((n,p) => n + p.incoming.length, 0)} 条记录。历史关联不代表收到问题批次或仍在合作。</p>
+        <p className="scope-note">共 {partners.reduce((n,p) => n + p.incoming.length, 0)} 条不合格记录。检验结论仅适用于所列样品。</p>
         <div className="result-actions">
           <button className="subtle" onClick={exportResults} title="按当前筛选导出单条记录，含来源和抽样编号">
             <Download size={15} />导出 CSV
@@ -272,8 +268,8 @@ export function Home() {
         {side === 'supplier' ? found.map(({ supplier, links, event }) =>
           <SupplierCard key={supplier.id} item={supplier} links={links} event={event} />) :
           partners.map(partner => <PartnerCard key={partner.id} item={partner} />)}
-      </div> : <Empty title={(category || region.key || kind || proof) ? '没有符合筛选条件的记录' : '资料库暂未收录相关记录'}
-        hint="可以换用简称、食品名或抽样编号再查。未收录不代表没有风险。"
+      </div> : <Empty title={(category || region.key || kind || proof) ? '没有符合条件的不合格记录' : '未查到对应的抽检不合格记录'}
+        hint="可换用商户全称、食品名或抽样编号。资料为人工选录，未收录不代表安全。"
         actions={<>
           <button className="secondary" onClick={reset}>查看全部</button>
           <button className="primary" onClick={() => setOverlay({ type: 'add', value: query.trim() })}>

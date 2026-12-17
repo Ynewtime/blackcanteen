@@ -25,14 +25,21 @@ export function viewHash({ filters, side, sort, mode, query }: View) {
   return '#/home' + (params.size ? '?' + params.toString() : '')
 }
 
-export function parseView(hash: string): View {
+export function parseView(hash: string): View & { unavailable: boolean } {
   const params = new URLSearchParams(hash.startsWith('#/home?') ? hash.slice(7) : '')
   const scope = params.has('supplier') ? 'supplier' : 'partner'
   const key = params.get(scope) || ''
   const collection = scope === 'supplier' ? index : outlets
-  const region: Region = { scope, key: key && [...collection.values()].some(p => inRegion(p.place, key)) ? key : '' }
+  const region: Region = { scope, key }
+  // An old link to passing samples must never fall back to a list of failures.
+  // Old proof=failed links are now equivalent to the entire public catalog.
+  const unavailable = (!!key && ![...collection.values()].some(p => inRegion(p.place, key))) ||
+    params.getAll('proof').some(p => p !== 'failed' && !proofs.some(o => o.value === p)) ||
+    params.getAll('kind').some(k => !kinds.some(o => o.value === k)) ||
+    params.getAll('category').some(c => c && !categories.some(o => o === c))
   const sorts = ['latest', 'earliest', 'name', 'area', 'records', 'links'] as const
   return {
+    unavailable,
     filters: {
       region,
       kind: kinds.find(k => k.value === params.get('kind'))?.value ?? '',

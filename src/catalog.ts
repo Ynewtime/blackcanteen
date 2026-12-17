@@ -1,4 +1,4 @@
-import { suppliers } from './data/index.ts'
+import { retiredIds, suppliers } from './data/index.ts'
 import { byName, defaultRegion, inRegion, placePath, type Region } from './regions.ts'
 import type { Category, Incident, Link, Partner, Source, Subject, Supplier } from './data/schema.ts'
 
@@ -22,34 +22,25 @@ for (const supplier of suppliers) {
 }
 
 export const entities = new Map<string, Subject>([...outlets, ...index])
-// A path is valid only inside the specific disclosure that lists its participants.
-// Do not join paths just because two reports mention the same business.
+// Warnings refer only to the two parties on an actual failed sample.
 const related = new Map<string, Set<string>>()
-const following = new Map<string, Set<string>>()
 for (const supplier of suppliers) {
-  for (const link of supplier.links) {
-    const path = [supplier.id, ...(link.via ?? []), link.target.id]
-    for (const [i, id] of path.entries()) {
-      const participants = related.get(id) ?? new Set<string>()
-      for (const other of path) if (other !== id) participants.add(other)
-      related.set(id, participants)
-      if (i > 0 && i < path.length - 1) {
-        const recipients = following.get(id) ?? new Set<string>()
-        recipients.add(path[i + 1])
-        following.set(id, recipients)
-      }
+  for (const { target } of supplier.links) {
+    for (const [a,b] of [[supplier.id, target.id], [target.id, supplier.id]]) {
+      const others = related.get(a) ?? new Set<string>()
+      others.add(b)
+      related.set(a, others)
     }
   }
 }
-
 export const connectedTo = (id: string) => [...related.get(id) ?? []].map(key => entities.get(key)!)
-export const nextSteps = (id: string) => [...following.get(id) ?? []].map(key => outlets.get(key)!)
+export const isRetired = (id: string) => retiredIds.includes(id)
 
 export const reports = suppliers.flatMap(supplier =>
   supplier.events.map(event => ({ event, supplier })),
 ).sort((a, b) => b.event.date.localeCompare(a.event.date))
 export const categories = [...new Set(suppliers.map(s => s.category))]
-export const statuses = [...new Set(reports.map(r => r.event.status))]
+export const statuses = [...new Set(reports.map(r => r.event.status))].filter(status => status !== '抽检不合格')
 
 export function distinct(sources: Source[]) {
   // One publication may contain several cited PDF pages. Keep exact anchors on records.
@@ -96,7 +87,7 @@ const sharedFields = new Map(suppliers.map(s => {
   const shared = labels.filter(label => !matches(label, ...products))
   return [s.id, [...searchTerms({ ...s, keywords: [] }), s.category, ...shared]]
 }))
-const eventFields = (e: Incident) => [e.title, e.status, e.date]
+const eventFields = (e: Incident) => [e.title, e.status, e.date, '抽检不合格']
 export const edgeFields = (edge: Link) => [
   ...searchTerms(edge.target), edge.target.kind, edge.item, edge.period, edge.evidence,
   edge.sampleId, edge.locator, edge.mark, edge.test, hasTrade(edge) ? '购销记录 采购记录 进货记录' : '',
@@ -160,16 +151,12 @@ export const kinds = [
   { value: 'restaurants', label: '餐饮门店' },
   { value: 'supermarkets', label: '商超零售' },
   { value: 'online', label: '网店与平台' },
-  { value: 'brands', label: '餐饮及食品品牌' },
-  { value: 'business', label: '企业与批发市场' },
+  { value: 'business', label: '商贸企业' },
 ] as const
 export const proofs = [
-  { value: '', label: '全部依据' },
+  { value: '', label: '全部记录' },
   { value: 'trade', label: '购销记录' },
-  { value: 'supply', label: '供货与代工' },
-  { value: 'failed', label: '抽检不合格' },
-  { value: 'passed', label: '抽检合格' },
-  { value: 'ended', label: '终止合作' },
+  { value: 'sampling', label: '仅有抽检记录' },
   { value: 'indirect', label: '间接供货' },
 ] as const
 export type Kind = typeof kinds[number]['value']
@@ -177,8 +164,8 @@ export type Proof = typeof proofs[number]['value']
 export type Refinements = { region: Region; kind: Kind; proof: Proof }
 export const noFilters: Refinements = { region: defaultRegion, kind: '', proof: '' }
 
-const groups: Record<Partner['kind'], Exclude<Kind, '' | 'stores' | 'shops'>> = {
-  '餐饮品牌': 'brands', '食品品牌': 'brands', '食品企业': 'business', '商贸企业': 'business',
+const groups: Partial<Record<Partner['kind'], Exclude<Kind, '' | 'stores' | 'shops'>>> = {
+  '食品企业': 'business', '商贸企业': 'business',
   '批发市场': 'business', '市场摊位': 'fresh', '生鲜门店': 'fresh', '零售小店': 'local',
   '餐饮门店': 'restaurants', '商超零售': 'supermarkets', '网店': 'online',
 }
@@ -186,6 +173,7 @@ const groups: Record<Partner['kind'], Exclude<Kind, '' | 'stores' | 'shops'>> = 
 export function matchesKind(p: Partner, kind: Kind) {
   if (!kind) return true
   const group = groups[p.kind]
+  if (!group) return false
   if (kind === 'shops') return !!p.place && (group === 'fresh' || group === 'local')
   if (kind === 'stores') return !!p.place && ['restaurants','fresh','local','supermarkets'].includes(group)
   return group === kind
@@ -199,10 +187,7 @@ export function matchesProof(l: Link, proof: Proof) {
   switch (proof) {
     case '': return true
     case 'trade': return hasTrade(l)
-    case 'failed': return l.evidence === '抽检不合格' || l.test === '抽检不合格'
-    case 'passed': return l.evidence === '抽检合格' || l.test === '抽检合格'
-    case 'supply': return ['曾经供货', '间接供货', '终止合作', '委托生产', '前期加工', '销往市场'].includes(l.evidence)
-    case 'ended': return l.evidence === '终止合作'
+    case 'sampling': return !hasTrade(l)
     case 'indirect': return !!l.via?.length || l.evidence === '间接供货'
   }
 }
@@ -298,18 +283,13 @@ export function searchCatalog(query: string, category: Category | '', sort: Sort
 }
 
 export function incidentFor(supplier: Supplier, link: Link) {
-  if (link.eventDate) return supplier.events.find(e => e.date === link.eventDate)
-  // Older reports about confirmed brand relationships do not all have eventDate.
-  if (supplier.events.length === 1 && link.evidence !== '抽检合格' && link.test !== '抽检合格' &&
-    supplier.events[0].status !== '抽检不合格') {
-    return supplier.events[0]
-  }
+  return supplier.events.find(e => e.date === link.eventDate)
 }
 
 export function findReports(query: string, status: string, year = '', category = '') {
   // Only relate a particular event to a merchant when the disclosure establishes the link.
   return reports.filter(({ supplier, event }) => {
-    if ((status && status !== event.status) || (year && !event.date.startsWith(year)) ||
+    if ((status && status !== '抽检不合格' && status !== event.status) || (year && !event.date.startsWith(year)) ||
         (category && supplier.category !== category)) return false
     const fields = [...supplierFields(supplier), ...eventFields(event)]
     return matches(query, ...fields) || supplier.links.some(link =>
@@ -323,6 +303,7 @@ export function subjectFocus(id: string): Focus {
 }
 
 export function subjectType(id: string): string {
+  if (isRetired(id)) return '旧版个人标记'
   return index.has(id) ? '供应商' : outlets.get(id)?.kind ?? '手动添加'
 }
 

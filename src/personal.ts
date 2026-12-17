@@ -1,4 +1,4 @@
-import { entities, normalized } from './catalog.ts'
+import { entities, isRetired, normalized } from './catalog.ts'
 import type { Subject } from './data/schema.ts'
 
 export const storageKey = 'blackcanteen:blocklist:v1'
@@ -24,7 +24,7 @@ export function readEntries(raw: unknown): Entry[] {
   return raw.map(item => {
     if (!item || typeof item !== 'object' ||
       typeof item.id !== 'string' || ids.has(item.id) ||
-      (!entities.has(item.id) && !/^manual-[a-z0-9-]{6,64}$/.test(item.id)) ||
+      (!entities.has(item.id) && !isRetired(item.id) && !/^manual-[a-z0-9-]{6,64}$/.test(item.id)) ||
       typeof item.name !== 'string' || !normalized(item.name) || item.name.length > 60 ||
       typeof item.note !== 'string' || item.note.length > 240 ||
       typeof item.createdAt !== 'string' || !/^\d{4}-\d\d-\d\dT/.test(item.createdAt) ||

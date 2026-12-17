@@ -48,13 +48,13 @@ export function FilterDialog({ filters, query, side, apply, close }: Props) {
       onChange={category => set({ ...draft, category })} />
     <Choices label="商户类型" options={kinds} value={draft.kind}
       onChange={kind => set({ ...draft, kind })} />
-    <Choices label="关联依据" options={proofs} value={draft.proof}
+    <Choices label="供货依据" options={proofs} value={draft.proof}
       onChange={proof => set({ ...draft, proof })} />
     <p className="helper">
       {draft.kind === 'shops' && '含生鲜门店、零售小店及市场摊位。'}
       {draft.kind === 'fresh' && '含生鲜门店和市场摊位。'}
       {draft.kind === 'stores' && '含小店、摊位、餐饮门店和商超。'}
-      “购销记录”须有明确进货或销售依据。
+      仅显示抽检不合格的样品。“购销记录”另有明确进货或销售依据。
     </p>
     <p className="sr-only" role="status">符合条件的有 {found.length} 家供应商和 {partners.length} 家商户</p>
   </Modal>
@@ -116,8 +116,8 @@ export function RegionPicker({ value, close, apply, suppliers, partners }: {
         {scopes.map(s => <button key={s.value} aria-pressed={scope === s.value}
           onClick={() => changeScope(s.value)}>{s.label}</button>)}
       </div>
-      <p className="helper">{scope === 'partner' ? '按门店、被抽样单位或收货方筛选，不推算连锁品牌的分店。' :
-        '按上游企业所在地筛选，关联商户可以在其他城市。'}</p>
+      <p className="helper">{scope === 'partner' ? '按被抽样单位所在地筛选。各分店分开统计。' :
+        '按上游企业所在地筛选，被抽样商户可能在其他城市。'}</p>
       <SearchBox query={query} update={changeQuery} placeholder="搜索省份、城市或区县" />
       {active ? <div className="geo-columns">
         <div className="geo-provinces" role="group" aria-label="省份和直辖市">

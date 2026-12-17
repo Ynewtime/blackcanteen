@@ -18,7 +18,7 @@ try {
     if (action === 'batch') await page.getByRole('button', { name: '批量拉黑' }).click()
     if (action === 'edit') await page.getByRole('button', { name: '手动添加' }).click()
     if (action === 'info') await page.getByRole('button', { name: '数据说明' }).click()
-    if (action === 'search') await page.getByRole('searchbox').fill('麦当劳')
+    if (action === 'search') await page.getByRole('searchbox').fill('禾承达')
     if (action === 'region') {
       await page.getByRole('button', { name: '地区与城市' }).click()
       await page.getByRole('button', { name: '广东', exact: true }).click()
@@ -28,7 +28,7 @@ try {
     if (action === 'empty') await page.getByRole('searchbox').fill('未收录的生鲜店')
     if (action === 'saved') {
       await page.getByRole('button', { name: '拉黑哈尔滨福润食品', exact: true }).click()
-      await page.getByRole('button', { name: '拉黑湖南插旗菜业' }).click()
+      await page.getByRole('button', { name: '拉黑山东龙盛食品' }).click()
       await page.getByRole('button', { name: /我的黑名单/ }).click()
     }
     await page.evaluate(() => document.fonts.ready)

@@ -84,7 +84,7 @@ dialog::backdrop { background: rgba(28,29,24,.34); backdrop-filter: blur(3px) }
 .incident-choices button { color: var(--muted); font-size: .9375rem; font-weight: 500; position: relative; min-height: 26px }
 .incident-choices button[aria-pressed="true"] { color: var(--ink); font-weight: 650 }
 .incident-choices button[aria-pressed="true"]::after { content: ""; position: absolute; inset: auto 0 -11px; height: 2px; background: var(--accent) }
-.incident-heading { gap: 12px; font-size: .875rem }
+.incident-heading { flex-wrap: wrap; gap: 8px 12px; font-size: .875rem }
 .modal-scroll h4 { font-weight: 650; font-size: 1.0625rem }
 .incident h4, .upstream-panel h4 { margin: 10px 0 6px }
 .incident > p, .relation-note, .about-text p { line-height: 1.8; color: var(--ink-soft); font-size: 1rem }

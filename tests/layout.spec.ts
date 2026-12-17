@@ -35,7 +35,7 @@ test('accessibility on the index, profile, selection form and personal list', as
   await page.getByRole('button', { name: '手动添加' }).click()
   await scan(page, 'editor')
   await page.keyboard.press('Escape')
-  await page.goto('/#/home?side=partner&partner=广东%2F深圳%2F宝安区&kind=stores&proof=passed')
+  await page.goto('/#/home?side=partner&partner=广东%2F深圳%2F龙岗区&proof=sampling')
   await page.locator('.filter-chip').first().waitFor()
   await scan(page, 'filtered merchants')
   await page.getByRole('button', { name: '查看溯源' }).first().click()
@@ -93,7 +93,7 @@ test('layout does not overflow at mobile, tablet and desktop breakpoints', async
   await page.getByRole('button', { name: '卡片视图' }).click()
   await widthsCheck('brands')
   const boundaries = testInfo.project.name === 'phone' ? [320, 350, 390, 440] : [761, 820, 991, 1080, 1200]
-  await page.goto('/#/home?side=partner&partner=广东%2F深圳%2F宝安区&kind=stores&proof=passed')
+  await page.goto('/#/home?side=partner&partner=广东%2F深圳%2F龙岗区&proof=sampling')
   await page.locator('.filter-chip').first().waitFor()
   await widthsCheck('filtered', boundaries)
   await page.getByRole('button', { name: /地区与城市/ }).click()

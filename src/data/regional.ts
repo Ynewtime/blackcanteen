@@ -34,7 +34,7 @@ export const chudaniang: Supplier = {
   place: place('重庆', '', '江津区', '德感工业园区'), category: '调味配料', food: '火锅底料', art: 'hotpot',
   events: [{
     date: cq15.notice.date, status: '抽检不合格', title: '火锅底料防腐剂与标签标示不符',
-    summary: '重庆通报第 23 项列出的老火锅底料标称由厨大娘生产，样品来自万盛经开区惠多副食超市。山梨酸及其钾盐不符合标签标示要求。其他店铺的样品来自不同批次。',
+    summary: '重庆通报第 23 项列出的老火锅底料标称由厨大娘生产，样品来自万盛经开区惠多副食超市。山梨酸及其钾盐不符合标签标示要求。',
     sources: [cq15.notice, cq15.sheet],
   }],
   links: [
@@ -92,7 +92,7 @@ const siqiLinks: Link[] = [
 const fj = '福建省市场监管局'
 const fj4 = source(fj, '2026-04-17', '2026 年第 4 期食品安全监督抽检信息通告',
   'https://scjgj.fujian.gov.cn/zt/spaqgzgx/spaqjg/202604/t20260417_7126363.htm')
-const fj4table = source(fj, fj4.date, '第 4 期附件 1 · 第 1058、1062 项（第 159 页）', 'https://scjgj.fj.gov.cn/zw/zfjd/ccjc/202604/P020260417646628148956.pdf#page=159')
+const fj4table = source(fj, fj4.date, '第 4 期附件 1 · 第 1062 项（第 159 页）', 'https://scjgj.fj.gov.cn/zw/zfjd/ccjc/202604/P020260417646628148956.pdf#page=159')
 const fz12 = source('福州市市场监管局', '2026-09-11', '第 12 期监督抽检 · 第 46 项（第 12 页）', 'https://www.fuzhou.gov.cn/zgfzzt/spypaq/aqjd/202609/P020260911415606085798.pdf#page=12')
 const fj42 = source(fj, '2025-12-26', '第 42 期附件 1 · 第 868 项（第 146 页）', 'https://scjgj.fj.gov.cn/zw/zfjd/ccjc/202512/P020251226631324978711.pdf#page=146')
 const fj6 = source(fj, '2026-05-09', '第 6 期附件 · 第 177 项（第 45 页）', 'https://scjgj.fj.gov.cn/zw/zfjd/ccjc/202605/P020260509552682394759.pdf#page=45')
@@ -105,8 +105,8 @@ const pt = merchant('pt-runde', '莆田润德商业', '莆田润德商业有限�
 
 const qimingLinks = [
   sampleRow(pt, '2025-06-06', '巴浪鱼干 · 150 克/盒', fj4table, '第 1062 项 · 第 159 页',
-    { eventDate: fj4.date, note: '过氧化值（以脂肪计）项目复检不合格。另一个日期的梅鱼干样品合格。' }),
-  sampleRow(pt, '2025-06-03', '梅鱼干 · 100 克/盒', fj4table, '第 1058 项 · 第 159 页'),
+    { eventDate: fj4.date, note: '过氧化值（以脂肪计）项目复检不合格。' }),
+  sampleRow(pt, '2025-06-03', '梅鱼干 · 100 克/盒', { ...fj4table, title: '第 4 期附件 1 · 第 1058 项（第 159 页）' }, '第 1058 项 · 第 159 页'),
   sampleRow(merchant('fz-minzhen', '福州闽臻食品', '福州闽臻食品有限公司', '网店', '福建', '福州', '闽清县', '上莲乡上莲街 83 号-9 · 淘宝网络抽样'),
     '2026-01-29', '巴浪鱼干 · 250 克/袋', fz12, '第 46 项 · 第 12 页'),
   sampleRow(merchant('pupu-changle', '朴朴长山湖分店', '福州朴朴电子商务有限公司福州长乐区长山湖分店', '生鲜门店',
@@ -116,7 +116,7 @@ const qimingLinks = [
     '福建', '福州', '福清市', '音西街道福塘路音西农贸综合市场一层', ['朴朴超市福塘路店', 'pupu']),
     '2026-03-02', '干贝 · 200 克/袋', fj6, '第 177 项 · 第 45 页'),
   sampleRow(rt, '2020-08-28', '齐明干海带', fj11, '第四部分 · 水产制品',
-    { eventDate: fj11.date, note: '2021 年通告记录这份干海带铅项目不合格。与 2026 年公示的其他样品分开列示。' }),
+    { eventDate: fj11.date, note: '2021 年通告记录这份干海带铅项目不合格。' }),
   sampleRow(rt, '2026-01-03', '齐明巴浪鱼 · 散装', fj9, '第 787 项 · 第 197 页'),
   sampleRow(rt, '2025-12-08', '鱿鱼干 · 散装', fj9, '第 788 项 · 第 197 页'),
   sampleRow(rt, '2026-01-06', '齐明淡虾皮 · 散装', { ...fj9, url: fj9.url.replace('page=197','page=198') }, '第 789 项 · 第 198 页'),
@@ -136,7 +136,7 @@ export function addRegionalRecords(supplier: Supplier): Supplier {
     events: [
       ...supplier.events,
       { date: fj4.date, status: '抽检不合格', title: '莆田抽检巴浪鱼干复检不合格',
-        summary: '福建省第 4 期抽检附件列明，莆田润德商业的一批巴浪鱼干过氧化值（以脂肪计）复检不合格，另有一批梅鱼干合格。', sources: [fj4, fj4table] },
+        summary: '福建省第 4 期抽检附件列明，莆田润德商业的一批巴浪鱼干过氧化值（以脂肪计）复检不合格。', sources: [fj4, fj4table] },
       { date: fj11.date, status: '抽检不合格', title: '干海带铅含量不合格',
         summary: '福建省通报披露，南平市建阳区大润发商业有限公司销售、标称福州齐明生产的干海带铅项目不合格。该批次生产日期为 2020 年 8 月 28 日。', sources: [fj11] },
     ],

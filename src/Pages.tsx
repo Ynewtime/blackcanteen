@@ -3,7 +3,7 @@ import {
   Ban, BookOpen, Download, FileText, ListFilter, Pencil, Plus, RotateCcw, Upload,
 } from 'lucide-react'
 import { byName, placeName } from './regions.ts'
-import { byPlace, entities, findReports, index, matches, reports, searchTerms, statuses, subjectFocus, subjectType } from './catalog.ts'
+import { byPlace, entities, findReports, index, isRetired, matches, reports, searchTerms, statuses, subjectFocus, subjectType } from './catalog.ts'
 import { reviewedOn } from './data/index.ts'
 import { additions, downloadBackup, maxBytes, readBackup } from './personal.ts'
 import { useApp } from './state.ts'
@@ -18,12 +18,12 @@ export function Archive() {
   const years = [{ value: '', label: '全部年份' }, ...[...new Set(reports.map(r => r.event.date.slice(0, 4)))].map(value => ({ value, label: value + ' 年' }))]
   const results = findReports(query, status, year)
   if (order === 'earliest') results.reverse()
-  const options = [{ value: '', label: '全部状态' }, ...statuses.map(s => ({ value: s, label: s }))]
+  const options = [{ value: '', label: '全部记录' }, ...statuses.map(s => ({ value: s, label: s === '已处罚' ? '含处罚信息' : s }))]
   return <section className="container sub-page archive">
     <header className="page-title">
       <div>
         <h1>事件档案<span className="period" /></h1>
-        <p>按披露日期查看 {reports.length} 条食安记录，点开可查事件进展和资料原文。</p>
+        <p>按披露日期查看 {reports.length} 条抽检不合格事件，点开可查样品和原文。</p>
       </div>
       <button className="subtle" onClick={() => setOverlay({ type: 'about' })}><BookOpen size={16} />收录说明</button>
     </header>
@@ -41,8 +41,8 @@ export function Archive() {
         return <div className="timeline-item" key={supplier.id + event.date}>
           {(i === 0 || year !== results[i - 1].event.date.slice(0, 4)) && <h2>{year} 年</h2>}
           <article className="timeline-card">
-            <div className="timeline-top"><DateText value={event.date} /><Status>{event.status}</Status></div>
-            <h3><button className="card-title" onClick={() => open({ side: 'supplier', id: supplier.id, date: event.date })}>{event.title}</button></h3>
+            <div className="timeline-top"><DateText value={event.date} /><Status>抽检不合格</Status></div>
+            <h3><button className="card-title" onClick={() => open({ side: 'supplier', id: supplier.id, date: event.date })}>{event.title}{event.status === '已处罚' && ' · 已处罚'}</button></h3>
             <div className="timeline-supplier"><FoodArt art={supplier.art} />{supplier.name}</div>
             <span className="with-icon timeline-count"><FileText size={15} />{event.sources.length} 个来源</span>
           </article>
@@ -62,7 +62,7 @@ export function Blacklist() {
   const inputFile = useRef<HTMLInputElement>(null)
   const filtered = entries.filter(e => {
     const item = entities.get(e.id)
-    const type = index.has(e.id) ? 'supplier' : item ? 'partner' : 'manual'
+    const type = index.has(e.id) ? 'supplier' : item ? 'partner' : isRetired(e.id) ? 'retired' : 'manual'
     return (!kind || type === kind) && matches(query, ...searchTerms(item ?? e), e.note)
   })
   filtered.sort((a, b) => {
@@ -95,6 +95,7 @@ export function Blacklist() {
     { value: '', label: '全部类型' }, { value: 'supplier', label: '供应商' },
     { value: 'partner', label: '品牌与商户' }, { value: 'manual', label: '手动添加' },
   ]
+  if (entries.some(e => isRetired(e.id))) options.push({ value: 'retired', label: '旧版个人标记' })
   const reset = () => { setKind(''); setQuery('') }
   const add = () => { setOverlay({ type: 'add', value: query.trim() }); reset() }
 
@@ -145,6 +146,6 @@ export function Blacklist() {
         actions={<button className="secondary" onClick={reset}>清除筛选</button>} />}
     </> : <Empty icon={Ban} title="还没有拉黑任何商户" hint="查询供应商或品牌后，点「拉黑」即可保存。也可以手动记下一家店。"
       actions={<button className="secondary" onClick={() => go('home')}>去查询</button>} />}
-    <p className="personal-footnote">个人标记只影响你的清单，不会改变公开资料。收录资料截至 {reviewedOn}。</p>
+    <p className="personal-footnote">个人标记仅保留在你的清单中，不代表有抽检不合格记录。公开资料截至 {reviewedOn}。</p>
   </section>
 }

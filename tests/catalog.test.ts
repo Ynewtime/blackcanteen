@@ -1,7 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { reviewedOn, suppliers } from '../src/data/index.ts'
-import { byMerchant, hasTrade, matchesProof, noFilters, recordDate, connectedTo, entities, findReports, index, matches, namesOf, nextSteps, normalized, outlets, recommendedSide, reports, searchCatalog, sourcesOf } from '../src/catalog.ts'
+import { intermediaries, retiredIds, reviewedOn, suppliers } from '../src/data/index.ts'
+import { sourceSuppliers } from '../src/data/source.ts'
+import { parseView, viewHash } from '../src/viewLink.ts'
+import { merchantCsv } from '../src/merchantCsv.ts'
+import { byMerchant, hasTrade, noFilters, recordDate, connectedTo, entities, findReports, index, matches, namesOf, normalized, outlets, recommendedSide, reports, searchCatalog, sourcesOf } from '../src/catalog.ts'
 
 const find = (q: string) => searchCatalog(q, '', 'curated')
 
@@ -29,12 +32,13 @@ test('stable ids, dated events, named downstream parties, no duplicate or orphan
       if (link.eventDate) assert.ok(dates.includes(link.eventDate))
       assert.match(recordDate(link), /^\d{4}-\d{2}(-\d{2})?$/)
       if (link.test) assert.ok(hasTrade(link))
-      if (matchesProof(link, 'passed')) assert.equal(link.eventDate, undefined)
-      if (matchesProof(link, 'failed')) assert.ok(link.eventDate)
+      assert.equal(link.test ?? link.evidence, '抽检不合格')
+      assert.ok(link.eventDate)
       const via = link.via ?? []
       assert.equal(new Set(via).size, via.length)
       for (const id of via) {
-        assert.ok(id !== link.target.id && supplier.links.some(l => l.target.id === id && l.eventDate === link.eventDate))
+        assert.notEqual(id, link.target.id)
+        assert.ok(intermediaries[id]?.name)
       }
       assert.ok(link.period && link.item && link.note)
       assert.ok(outlets.get(link.target.id)?.incoming.some(e => e.supplier === supplier))
@@ -58,171 +62,143 @@ test('all claims have sources, references are deduplicated and use dated HTTPS l
     }
   }
 })
+test('public material equals the failed samples from the source, including trade records and penalties', () => {
+  const expected = sourceSuppliers.flatMap(s => s.links.filter(l => (l.test ?? l.evidence) === '抽检不合格'))
+  assert.deepEqual(suppliers.flatMap(s => s.links), expected)
+  assert.equal(expected.length, 64)
+  assert.equal(outlets.size, 59)
+  assert.equal(suppliers.length, 53)
+  assert.equal(reports.length, 62)
+  for (const { supplier, event } of reports) {
+    assert.ok(supplier.links.some(l => l.eventDate === event.date))
+  }
+  assert.equal(findReports('', '已处罚').length, 2)
+  assert.equal(findReports('', '抽检不合格').length, reports.length)
+  assert.equal(findReports('抽检不合格', '').length, reports.length)
+  assert.equal(find('抽检不合格').partners.length, outlets.size)
+  assert.equal(findReports('', '调查中').length, 0)
+  assert.ok(!JSON.stringify(suppliers).match(/抽检合格|大福来|917\.4|梅鱼干|林凤御味|终止合作/))
+  const old = new Set(sourceSuppliers.flatMap(s => [s.id, ...s.links.map(l => l.target.id)]))
+  assert.deepEqual(new Set([...entities.keys(), ...retiredIds]), old)
+  assert.ok(retiredIds.every(id => !entities.has(id)))
+})
 
-test('Beijing results and Shandong transactions have distinct evidence and separate dates', () => {
+test('Longgang has precisely three sampled merchants, with no other shops from the same producer', () => {
+  const result = find('龙岗区')
+  assert.equal(result.found.length, 3)
+  assert.deepEqual(new Set(result.partners.map(p => p.name)), new Set(['平湖鑫瀜港批发商行','宏佰时尚百货','禾承达供应链']))
+  const producer = index.get('longsheng')!
+  assert.equal(producer.links.length, 1)
+  assert.equal(producer.links[0].sampleId, 'DBJ25440300003758589')
+  for (const term of ['大福来', 'DBJ26440300003772161', '黑胡椒粉', '深圳为茶食品', '月娥肉摊', '917吨', '白条肉', '麦当劳', '鲜姜']) {
+    assert.deepEqual(find(term).partners, [], term)
+    assert.deepEqual(find(term).found, [], term)
+    assert.deepEqual(findReports(term, ''), [], term)
+  }
+  assert.equal(connectedTo('sz-26440300003772161').length, 0)
+  assert.deepEqual(connectedTo('longsheng').map(x=>x.name), ['禾承达供应链'])
+})
+
+test('unrelated histories and passing records on mixed profiles do not surface', () => {
   const furun = index.get('furun')!
-  assert.deepEqual(furun.events.map(e => e.date), ['2026-12-11', '2023-09-01'])
-  assert.deepEqual(furun.links.slice(0,3).map(l => l.evidence), ['抽检合格', '抽检合格', '抽检不合格'])
-  assert.equal(furun.links.filter(l => l.evidence === '交易记录').length, 3)
-  assert.ok(index.get('huakang')!.links.every(l => l.evidence !== '交易记录'))
-  assert.deepEqual(find('北京 福润').partners.map(p => p.id), ['xiangyun', 'linfeng', 'longyang', 'yuee', 'liulingyun', 'haitailongxing'])
+  assert.deepEqual(furun.events.map(e=>e.date), ['2023-09-01'])
+  assert.equal(furun.links.length, 2)
+  assert.deepEqual(find('北京 福润').partners.map(p=>p.id), ['longyang'])
   assert.equal(find('北京龙洋腾胜鲜肉店').found[0].supplier.id, 'furun')
-  assert.equal(find('龙洋腾胜').found[0].event.date, '2023-09-01')
-  assert.deepEqual(find('福润 兽药残留').partners.map(p => p.id), ['longyang'])
-  assert.equal(findReports('龙洋腾胜', '调查中').length, 0)
-  assert.equal(find('917吨').found[0].supplier.id, 'furun')
-  assert.deepEqual(find('山东 福润').partners.map(p => p.id), ['hongkang', 'baoli', 'fuzhiyuan'])
-  assert.equal(recommendedSide('山东'), 'partner')
-})
-
-test('search handles aliases, punctuation, initials, batches and names in both directions', () => {
-  assert.equal(find('ＫＦＣ').partners[0].id, 'kfc')
-  assert.deepEqual(find('kfc').found.map(s => s.supplier.id), ['husi', 'tianyang'])
-  assert.equal(find("McDonald's").partners[0].id, 'mcdonalds')
-  assert.equal(find('上海福喜').partners.length, 6)
-  assert.equal(find('星巴克').partners[0].incoming[0].evidence, '间接供货')
-  assert.equal(find('GBJ25000000002630070ZX').partners[0].id, 'hema-gz')
-  assert.equal(find('盒马').found[0].supplier.id, 'qiaogeng')
-  assert.equal(find('统一').found[0].supplier.id, 'jinrui')
-  assert.deepEqual(find('康师傅').found.map(r => r.supplier.id), ['chaqi'])
-  assert.equal(recommendedSide('麦当劳'), 'partner')
-  assert.equal(recommendedSide('哈尔滨福润'), 'supplier')
-  assert.equal(find('没有被收录的门店').found.length, 0)
-  assert.equal(find('！！！').found.length, 0)
-  assert.equal(find(' ').found.length, suppliers.length)
-  assert.ok(matches('鲜 生', '盒马鲜生'))
-  assert.equal(normalized("M C-D.ONALD’S"), 'mcdonalds')
-})
-
-test('ownership, product and location terms do not turn into personal name matches', () => {
-  const dealer = find('九洲源食品加工厂').found[0].supplier
-  assert.equal(dealer.id, 'senang')
-  assert.ok(!matches('九洲源食品加工厂', ...namesOf(dealer)))
-  assert.ok(!matches('山东', ...namesOf(outlets.get('hongkang')!)))
-  assert.ok(!matches('百胜', ...namesOf(outlets.get('kfc')!)))
-  assert.ok(matches('ＫＦＣ', ...namesOf(outlets.get('kfc')!)))
-  assert.ok(find('生鲜').partners.some(s => s.id === 'yonghui-nj'))
-})
-
-test('personal warnings follow explicit intermediaries, without mixing branches or incidents', () => {
-  const linked = (id: string) => connectedTo(id).map(s => s.id)
-  assert.ok(linked('kfc').includes('jikaifu'))
-  assert.ok(linked('yuxiang').includes('kfc'))
-  assert.ok(!linked('yuxiang').includes('heinz'))
-  assert.ok(!linked('kfc').includes('mcdonalds'))
-  assert.ok(!linked('mingyang').includes('manshanchan'))
-  assert.ok(!linked('linfeng').includes('longyang'))
-  assert.deepEqual(nextSteps('yuxiang').map(p => p.id), ['yimen'])
-  assert.deepEqual(nextSteps('jikaifu').map(p => p.id), ['kfc'])
-  assert.deepEqual(nextSteps('kfc'), [])
-})
-
-test('follow one documented step at a time without inferring unverified transitive supply', () => {
-  assert.equal(outlets.get('shufuxiang')?.incoming[0].supplier.id, 'mingyang')
-  assert.equal(index.get('shufuxiang')?.links[0].target.id, 'manshanchan')
-  assert.deepEqual(find('满山馋').found.map(s => s.supplier.id), ['shufuxiang'])
-  assert.deepEqual(find('明扬').partners.map(s => s.id), ['shufuxiang'])
-})
-
-test('filtering, reverse chronology and sorting by number of associations are non-mutating', () => {
-  assert.deepEqual(new Set(searchCatalog('', '水产海鲜', 'latest').found.map(r => r.supplier.id)),
-    new Set(['qiming', 'wujia', 'haitianxia', 'zhende', 'jl-zhengguo', 'jl-fengshun']))
-  const latest = searchCatalog('', '', 'latest').found.map(r => r.supplier.events[0].date)
-  assert.deepEqual(latest, latest.toSorted().reverse())
-  const lengths = searchCatalog('', '', 'links').found.map(r => byMerchant(r.supplier.links).length)
-  assert.deepEqual(lengths, lengths.toSorted((a,b) => b - a))
-  assert.deepEqual(find('').found.map(s => s.supplier), suppliers)
-  assert.equal(findReports('福润', '调查中').length, 1)
-  assert.equal(findReports('华康', '调查中').length, 1)
-  assert.equal(findReports('', '').length, reports.length)
-  assert.equal(findReports('福润', '抽检不合格')[0].event.date, '2023-09-01')
-})
-test('geographic search matches the establishment and supports complete administrative names', () => {
-  for (const q of ['密云', '密云区', '北京市密云区', '北京密云区']) {
-    const result = find(q)
-    assert.equal(result.partners.length, 3)
-    assert.equal(result.found[0].count, 3)
-    assert.equal(result.found[0].links.length, 4)
-    assert.equal(result.found[0].event.date, '2023-09-01')
-  }
-  for (const q of ['深圳', '深圳市', '广东省深圳市', '广东深圳市']) {
-    assert.ok(find(q).partners.length >= 46)
-    assert.ok(find(q).partners.every(p => p.place?.city === '深圳'))
-  }
-  const from = searchCatalog('', '', 'latest', { ...noFilters, region: { scope: 'supplier', key: '黑龙江/哈尔滨' } })
-  assert.deepEqual(new Set(from.found.map(r => r.supplier.id)), new Set(['furun', 'huakang', 'jl-zhangjia']))
-  assert.ok(from.partners.some(p => p.place?.province === '山东'))
-  const sold = searchCatalog('', '', 'latest', { ...noFilters, region: { scope: 'partner', key: '黑龙江/哈尔滨' } })
-  assert.deepEqual(sold.partners.map(p => p.id), ['junqiu', 'zesheng'])
-  assert.ok(find('华远 60号').partners.every(p => p.id === 'longyang'))
-  assert.ok(find('深圳').partners.every(p => p.place))
-})
-
-test('filters intersect on one transaction, never borrow details from another store or sample', () => {
-  const search = (q: string, proof: 'trade' | 'passed' | 'failed') => searchCatalog(q, '', 'latest', { ...noFilters, proof })
-  assert.deepEqual(search('密云', 'trade').partners, [])
-  assert.equal(search('密云', 'passed').partners.length, 2)
-  assert.equal(search('密云', 'failed').partners[0].incoming.length, 2)
-  assert.deepEqual(search('华远 32号', 'failed').partners, [])
-  assert.equal(search('福润', 'trade').partners.length, 4)
-  assert.equal(search('祥云彩旺', 'trade').partners[0].incoming[0].item, '白条肉')
-  assert.equal(search('祥云彩旺', 'passed').partners[0].incoming[0].item, '猪里脊')
   assert.equal(find('DBJ23110118100237742').partners[0].incoming.length, 1)
-  assert.equal(find('GBJ26000000263330354ZX').partners.length, 1)
-  assert.equal(find('冯氏 姜').partners.length, 5)
-  assert.equal(search('冯氏', 'trade').partners.length, 6)
-  assert.equal(find('SC2025090374').partners[0].id, 'nalati')
-  assert.equal(find('冯氏').partners.find(p => p.id === 'dennis-lt')?.incoming.length, 2)
-  assert.deepEqual(nextSteps('xiaodeng').map(p => p.id), ['nalati'])
-  assert.ok(!connectedTo('qr-qinling').some(p => p.id === 'qr-rantun'))
-  assert.equal(findReports('刘玲云鲜肉店', '').length, 0)
+  assert.deepEqual(find('莆田润德').partners[0].incoming.map(l => l.item), ['巴浪鱼干 · 150 克/盒'])
+  assert.deepEqual(find('江有富 姜').partners[0].incoming.map(l => l.item), ['姜'])
+  assert.equal(find('南平建阳').partners[0].incoming.length, 1)
   assert.equal(findReports('莆田润德', '', '2026').length, 1)
   assert.equal(findReports('南平建阳', '', '2026').length, 0)
 })
 
-test('multiple samples count as one business, while sorts use matching dates and records', () => {
-  const sorted = searchCatalog('福润', '', 'earliest')
-  assert.equal(sorted.found[0].event.date, '2023-09-01')
-  assert.equal(sorted.partners[0].id, 'longyang')
-  const q = searchCatalog('南平建阳', '', 'latest').partners[0]
-  assert.equal(q.incoming.length, 4)
-  assert.equal(q.incoming.filter(e => matchesProof(e, 'passed')).length, 3)
-  assert.equal(q.incoming.filter(e => matchesProof(e, 'failed')).length, 1)
-  const counts = searchCatalog('', '', 'records').partners.map(p => p.incoming.length)
-  assert.deepEqual(counts, counts.toSorted((a,b) => b-a))
+test('documented intermediaries are explanatory only, cannot become unstated failures', () => {
+  const route = find('SC2025090374').partners[0]
+  assert.equal(route.id, 'nalati')
+  assert.deepEqual(route.incoming[0].via, ['xiaodeng'])
+  assert.equal(intermediaries.xiaodeng.name, '小邓蔬菜店')
+  for (const id of Object.keys(intermediaries)) {
+    assert.ok(!outlets.has(id))
+    assert.deepEqual(connectedTo(id), [])
+    assert.ok(!connectedTo('fengshi').some(p=>p.id===id))
+  }
+  assert.equal(find('冯氏').partners.length, 4)
+  assert.deepEqual(find('小邓蔬菜店').partners, [])
+  assert.deepEqual(connectedTo('nalati').map(p=>p.id), ['fengshi'])
+  assert.ok(!connectedTo('qr-qinling').some(p=>p.id==='qr-rantun'))
+  assert.ok(merchantCsv([route]).includes('新郑市小邓蔬菜店'))
+})
+
+test('search handles aliases, punctuation, initials, names, batches and cities', () => {
+  assert.equal(find('ＨＥＭＡ').partners[0].id, 'hema-gz')
+  assert.equal(find('GBJ25000000002630070ZX').partners[0].id, 'hema-gz')
+  assert.equal(find('盒马').found[0].supplier.id, 'qiaogeng')
+  assert.equal(find('福润').partners[0].id, 'longyang')
+  assert.equal(recommendedSide('盒马鲜生'), 'partner')
+  assert.equal(recommendedSide('哈尔滨福润'), 'supplier')
+  assert.equal(find('没有被收录的门店').found.length, 0)
+  assert.equal(find('！！！').partners.length, 0)
+  assert.equal(find(' ').found.length, suppliers.length)
+  assert.ok(matches('鲜 生', '盒马鲜生'))
+  assert.equal(normalized("M C-D.ONALD’S"), 'mcdonalds')
+  assert.ok(!matches('广东', ...namesOf(outlets.get('hema-gz')!)))
+  assert.equal(find('生鲜').partners.some(s=>s.id==='yonghui-nj'), true)
+})
+
+test('region counts are recomputed and distinguish upstream location from the sampled store', () => {
+  for (const q of ['密云','密云区','北京市密云区','北京密云区']) {
+    assert.equal(find(q).partners.length, 1)
+    assert.equal(find(q).found[0].count, 1)
+    assert.equal(find(q).found[0].links.length, 2)
+  }
+  for (const q of ['深圳', '深圳市', '广东省深圳市', '广东深圳市']) {
+    assert.equal(find(q).partners.length, 11)
+    assert.ok(find(q).partners.every(p=>p.place?.city==='深圳'))
+  }
+  assert.equal(find('吉林市').partners.length, find('吉林省吉林市').partners.length)
+  assert.ok(find('吉林省').partners.length>find('吉林市').partners.length)
+  const from = searchCatalog('', '', 'latest', { ...noFilters, region: { scope: 'supplier', key: '黑龙江/哈尔滨' } })
+  assert.deepEqual(new Set(from.found.map(r=>r.supplier.id)), new Set(['furun', 'jl-zhangjia']))
+  assert.ok(from.partners.some(p=>p.place?.province==='北京'))
+  assert.equal(find('林园路市场').partners.flatMap(p=>p.incoming).length, 2)
+  assert.equal(find('伊通三佳超市').found.length, 2)
+})
+
+test('sorting after intersections is stable and counts unique merchants separately from samples', () => {
+  assert.equal(searchCatalog('', '水产海鲜', 'latest').found.length, 6)
+  const lengths = searchCatalog('', '', 'links').found.map(r=>byMerchant(r.supplier.links).length)
+  assert.deepEqual(lengths, lengths.toSorted((a,b)=>b-a))
+  const counts = searchCatalog('', '', 'records').partners.map(p=>p.incoming.length)
+  assert.deepEqual(counts, counts.toSorted((a,b)=>b-a))
   for (const sort of ['latest', 'earliest'] as const) {
-    const dates = searchCatalog('', '', sort).partners.map(p => recordDate(p.incoming[0]))
+    const dates = searchCatalog('', '', sort).partners.map(p=>recordDate(p.incoming[0]))
     assert.deepEqual(dates, sort === 'earliest' ? dates.toSorted() : dates.toSorted().reverse())
   }
-  assert.deepEqual(searchCatalog('哈尔滨福润', '', 'latest', { ...noFilters, kind: 'stores' }).partners.length, 5)
+  assert.equal(searchCatalog('冯氏 姜', '', 'latest').partners.length, 3)
+  assert.deepEqual(find('').found.map(s=>s.supplier), suppliers)
 })
-test('receipt series preserve per-item outcomes and province/city names are unambiguous', () => {
-  const province = find('吉林省').partners
-  const city = find('吉林省吉林市').partners
-  assert.ok(province.length > city.length && city.length > 0)
-  assert.ok(city.every(p => p.place?.city === '吉林市'))
-  assert.deepEqual(find('吉林').partners.map(p => p.id), province.map(p => p.id))
-  assert.deepEqual(find('吉林市').partners.map(p => p.id), city.map(p => p.id))
-  const market = find('林园路市场').partners
-  assert.equal(market.length, 2)
-  assert.equal(market.flatMap(p => p.incoming).filter(hasTrade).length, 7)
-  const ginger = find('江有富 姜').partners
-  assert.equal(ginger.length, 1)
-  assert.deepEqual(ginger[0].incoming.map(l => l.test).sort(), ['抽检不合格', '抽检合格'])
-  assert.equal(find('伊通三佳超市').found.length, 2)
-  assert.equal(find('福润 采购').partners.length, 4)
-  const list = searchCatalog('', '', 'latest', { ...noFilters, kind: 'stores', proof: 'trade' }).partners
-  assert.equal(list.length, 37)
-  assert.equal(list.reduce((n,p) => n + p.incoming.length, 0), 55)
-  assert.ok(list.every(p => p.incoming.every(hasTrade)))
+
+test('trade and shop subsets, and every CSV data row include a failed sample', () => {
+  for (const [kind, n, m] of [['stores',32,35],['shops',19,21]] as const) {
+    const { partners } = searchCatalog('', '', 'latest', { ...noFilters, kind, proof:'trade' })
+    assert.equal(partners.length,n)
+    assert.equal(partners.flatMap(p=>p.incoming).length,m)
+    assert.ok(partners.every(p=>p.incoming.every(hasTrade)))
+    assert.ok(merchantCsv(partners).trim().split('\r\n').slice(1).every(row=>row.includes(',"抽检不合格",')))
+  }
+  assert.ok(!merchantCsv(find('').partners).includes('大福来'))
+  assert.equal(searchCatalog('龙岗区','','latest',{ ...noFilters, proof:'trade' }).partners.length,0)
+  assert.equal(searchCatalog('龙岗区','','latest',{ ...noFilters, proof:'sampling' }).partners.length,3)
 })
-test('small shops and stalls combine fresh and local retail without inferring any purchase from a sample', () => {
-  const { partners } = searchCatalog('', '', 'area', { ...noFilters, kind: 'shops', proof: 'trade' })
-  const expected = [...outlets.values()].filter(p => p.place && ['生鲜门店', '零售小店', '市场摊位'].includes(p.kind) && p.incoming.some(hasTrade))
-  assert.deepEqual(new Set(partners.map(p => p.id)), new Set(expected.map(p => p.id)))
-  assert.ok(partners.every(p => p.incoming.every(hasTrade)))
-  assert.equal(partners.length, 23)
-  assert.equal(partners.flatMap(p => p.incoming).length, 40)
-  assert.ok(partners.some(p => p.id === 'xiaodeng'))
-  assert.ok(!partners.some(p => ['nalati', 'longyang'].includes(p.id)))
+
+test('old shared links fail closed; explicit failed links behave as the default', () => {
+  for (const param of ['proof=passed','proof=ended','proof=supply','kind=brands','partner=不可用地址']) {
+    assert.equal(parseView('#/home?side=partner&'+param).unavailable, true)
+  }
+  const v = parseView('#/home?side=partner&partner=广东%2F深圳%2F龙岗区&proof=failed')
+  assert.ok(!v.unavailable)
+  assert.equal(v.filters.proof, '')
+  assert.equal(searchCatalog('', '', 'latest', v.filters).partners.length, 3)
+  assert.deepEqual(parseView(viewHash(v)),v)
 })

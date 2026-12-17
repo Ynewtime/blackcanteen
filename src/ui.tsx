@@ -63,9 +63,8 @@ export function BlockButton({ item, wide = false }: { item: Subject; wide?: bool
 
 export function Status({ children }: { children: string }) {
   let style = 'neutral'
-  if (['抽检不合格', '结果不同', '抽检结果不同', '调查中', '已通报'].includes(children)) style = 'attention'
-  if (['已整改', '抽检合格'].includes(children)) style = 'good'
-  if (['已判决', '已处罚'].includes(children)) style = 'resolved'
+  if (children === '抽检不合格') style = 'attention'
+  if (children === '已处罚') style = 'resolved'
   return <span className={'status ' + style}>{children}</span>
 }
 

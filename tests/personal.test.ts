@@ -32,3 +32,12 @@ test('malformed backups cannot add forged entities, invalid dates or overlong no
   assert.throws(() => readEntries([manual, manual]))
   assert.throws(() => readEntries(Array.from({ length: maxEntries + 1 })))
 })
+test('old personal selections round-trip even for dismissed public records', () => {
+  const shop = newEntry({ id:'sz-26440300003772161', name:'深圳大福来商贸' },'私人备注')
+  const old = newEntry({ id:'husi', name:'上海福喜食品' })
+  const batch = [publicEntry, shop, old, manual]
+  assert.deepEqual(readEntries(batch), batch)
+  const restored = readBackup(JSON.stringify({format:backupFormat, entries:batch}))
+  assert.deepEqual(restored, batch)
+  assert.deepEqual(additions([publicEntry,shop], restored), [old,manual])
+})
