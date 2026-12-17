@@ -12,6 +12,7 @@ import type { Incident, Link, Supplier } from './data/schema.ts'
 import { categoryOptions, FilterDialog, initialFilters, RegionPicker, type FilterState } from './Filters.tsx'
 import { useApp } from './state.ts'
 import { parseView, viewHash } from './viewLink.ts'
+import { defaultDirectory, directoryRows } from './downstream.ts'
 import { downloadMerchants } from './merchantCsv.ts'
 import { Area, BlockButton, DateText, Empty, FoodArt, Modal, OutletArt, SearchBox, SelectControl, Status } from './ui.tsx'
 
@@ -120,12 +121,13 @@ function PersonalMatches({ query }: { query: string }) {
 }
 
 export function Home() {
-  const { setOverlay, notify } = useApp()
+  const { setOverlay, notify, go } = useApp()
   const [initial] = useState(() => parseView(location.hash))
   const [query, setQuery] = useState(initial.query)
   const [filters, setFilters] = useState(initial.filters)
   const [manualCopy, setManualCopy] = useState('')
   const { category, kind, proof } = filters
+  const linkCount = useMemo(() => query.trim() ? directoryRows({ ...defaultDirectory, q: query }).all.length : 0, [query])
   const inferred = !filters.region.key && regionFromQuery(query)
   const region = inferred || filters.region
   const nonLocationText = inferred ? '' : query
@@ -252,6 +254,9 @@ export function Home() {
           <Link2 size={15} />复制筛选链接
         </button>}
       </div>}
+      {linkCount > 0 && <button className="flow-match" onClick={() => go('downstream', { q: query })}>
+        <Waypoints size={16} />另有 {linkCount} 条供货关系<span>查看下游名单</span>
+      </button>}
       <PersonalMatches query={query} />
       {side === 'partner' && total > 0 && <div className="merchant-intro">
         <p className="scope-note">共 {partners.reduce((n,p) => n + p.incoming.length, 0)} 条不合格记录。检验结论仅适用于所列样品。</p>

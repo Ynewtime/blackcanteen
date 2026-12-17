@@ -1,0 +1,32 @@
+import type { Source } from '../schema.ts'
+
+export type Citation = Source & { locator: string }
+export type CustomerKind = '餐饮' | '商超' | '小店' | '其他'
+export type SupplyStatus = 'current' | 'history' | 'ended'
+export type TimeKind = 'trade' | 'report' | 'statement' | 'unknown'
+
+/** One dated observation of supply. The public catalogue is grouped by supplier
+ * and the disclosed customer (branch if given). No inference from network paths. */
+export type Supply = {
+  id: string // upstream supplier ID
+  name: string
+  full: string // legal name where available, otherwise only the brand named
+  kind: CustomerKind
+  place: string
+  product: string
+  state: SupplyStatus
+  timing: TimeKind
+  /** Only a transaction, reporting period, or dated statement of supply.
+   * Use '' for unknown. Never put sample, production or publication dates here. */
+  when: string
+  basis: string
+  via?: string
+  context?: string // e.g. a sample or an interview date, not a transaction
+  note: string
+  refs: [Citation, ...Citation[]]
+  /** Reviewer's positive evidence for current delivery as of a specific date.
+   * Do not derive from recent sales or add for a contract alone. */
+  activeOn?: string
+}
+
+export type Review = { id: string; summary: string; urls: string[] }

@@ -1,6 +1,8 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import * as published from './src/data/index.ts'
+import * as downstream from './src/data/downstream/index.ts'
+import { serializeCatalog } from './scripts/serializeCatalog.ts'
 
 export default defineConfig({
   plugins: [react(), {
@@ -8,11 +10,12 @@ export default defineConfig({
     apply: 'build',
     enforce: 'pre',
     // Serialize the same tested catalog for the website and the offline file.
-    // Passing samples and unrelated reports stay out of both releases.
+    // Supply records retain trade dates and references, without sampling outcomes.
     load(id) {
-      if (id !== this.environment.config.root + '/src/data/index.ts') return
-      return Object.entries(published)
-        .map(([name, value]) => `export const ${name} = ${JSON.stringify(value)};`).join('\n')
+      const dir = this.environment.config.root + '/src/data/'
+      const data = id === dir + 'index.ts' ? published : id === dir + 'downstream/index.ts' ? downstream : null
+      if (!data) return
+      return serializeCatalog(data)
     },
   }],
 })

@@ -8,6 +8,10 @@ function field(text = '') {
   return '"' + safe.replaceAll('"', '""') + '"'
 }
 
+export function csvText(rows: string[][]) {
+  return '\uFEFF' + rows.map(row => row.map(field).join(',')).join('\r\n') + '\r\n'
+}
+
 // Deliberately takes only public results. No query, notes, or personal status.
 export function merchantCsv(partners: Outlet[]) {
   const rows = [[
@@ -31,15 +35,19 @@ export function merchantCsv(partners: Outlet[]) {
       ])
     }
   }
-  return '\uFEFF' + rows.map(row => row.map(field).join(',')).join('\r\n') + '\r\n'
+  return csvText(rows)
 }
 
 export function downloadMerchants(partners: Outlet[]) {
-  const csv = new Blob([merchantCsv(partners)], { type: 'text/csv;charset=utf-8' })
+  downloadCsv(merchantCsv(partners), '黑食堂-抽检不合格明细-' + partners.length + '家-' + reviewedOn + '.csv')
+}
+
+export function downloadCsv(contents: string, filename: string) {
+  const csv = new Blob([contents], { type: 'text/csv;charset=utf-8' })
   const href = URL.createObjectURL(csv)
   const anchor = document.createElement('a')
   anchor.href = href
-  anchor.download = '黑食堂-抽检不合格明细-' + partners.length + '家-' + reviewedOn + '.csv'
+  anchor.download = filename
   anchor.click()
   setTimeout(() => URL.revokeObjectURL(href), 1500)
 }

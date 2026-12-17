@@ -13,6 +13,7 @@ try {
     const page = await browser.newPage({ viewport: { width, height }, locale: 'zh-CN' })
     page.on('pageerror', error => console.error(error.message))
     await page.goto((process.env.PREVIEW ?? 'http://127.0.0.1:5181/') + (path ? '#/' + path : ''), { waitUntil: 'networkidle' })
+    if (action === 'flow') await page.locator('.flow-customer button').first().click()
     if (action === 'list') await page.getByRole('button', { name: '列表视图' }).click()
     if (action === 'brands') await page.getByRole('button', { name: /品牌与商户 \d+|品牌与商户\d+/ }).click()
     if (action === 'batch') await page.getByRole('button', { name: '批量拉黑' }).click()

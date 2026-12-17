@@ -2,6 +2,7 @@ import { StrictMode, useEffect } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Ban, CircleHelp, AlertCircle } from 'lucide-react'
 import { Home } from './Home.tsx'
+import { Downstream } from './Downstream.tsx'
 import { Detail } from './Detail.tsx'
 import { Archive, Blacklist } from './Pages.tsx'
 import { OverlayDialog } from './Overlays.tsx'
@@ -13,6 +14,7 @@ import './styles.css'
 import './panels.css'
 import './responsive.css'
 import './filters.css'
+import './downstream.css'
 
 function Masthead() {
   const { page, go, setOverlay, entries } = useApp()
@@ -21,6 +23,7 @@ function Masthead() {
       <Wordmark />
       <nav aria-label="主导航">
         <button aria-label="溯源查询" aria-current={page === 'home' ? 'page' : undefined} onClick={() => go('home')}><span className="long-nav">溯源</span>查询</button>
+        <button aria-label="下游名单" aria-current={page === 'downstream' ? 'page' : undefined} onClick={() => go('downstream')}>下游<span className="long-nav">名单</span></button>
         <button aria-label="事件档案" aria-current={page === 'events' ? 'page' : undefined} onClick={() => go('events')}><span className="long-nav">事件</span>档案</button>
       </nav>
       <div className="mast-actions">
@@ -39,7 +42,7 @@ function App() {
   const state = useAppState()
   const { page, focus, overlay, homeVersion, writable, setOverlay } = state
   const title = (focus && entities.get(focus.id)?.name) ??
-    (page === 'events' ? '事件档案' : page === 'list' ? '我的黑名单' : '食品安全溯源')
+    (page === 'downstream' ? '下游企业名单' : page === 'events' ? '事件档案' : page === 'list' ? '我的黑名单' : '食品安全溯源')
   useEffect(() => {
     document.title = title + ' · 黑食堂'
   }, [title])
@@ -53,11 +56,11 @@ function App() {
         <Empty title="此链接没有可展示的不合格记录"
           hint="当前仅收录明确抽检不合格的样品。旧版筛选条件或档案可能已不适用。"
           actions={<button className="primary" onClick={() => state.go('home')}>查看全部不合格记录</button>} />
-      </section> : page === 'home' ? <Home key={homeVersion} /> : page === 'events' ? <Archive /> : <Blacklist />}
+      </section> : page === 'home' ? <Home key={homeVersion} /> : page === 'downstream' ? <Downstream /> : page === 'events' ? <Archive /> : <Blacklist />}
     </main>
     <footer className="site-foot">
       <div className="container">
-        <span>只收录抽检不合格的样品，检验结论仅适用于所列批次。</span>
+        <span>{page === 'downstream' ? '供货关系仅用于溯源，不代表下游收到问题批次或存在违规。' : '只收录抽检不合格的样品，检验结论仅适用于所列批次。'}</span>
         <button onClick={() => setOverlay({ type: 'about' })}>{location.protocol === 'file:' && '离线版 · '}数据整理于 {dotDate(reviewedOn)}<CircleHelp size={15} /></button>
       </div>
     </footer>

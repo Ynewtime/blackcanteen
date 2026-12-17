@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { byUpstream } from './downstream.ts'
 import { placeName } from './regions.ts'
 import { ArrowLeft, Ban, ChevronDown, ExternalLink, FileText, Link2, Network, Store } from 'lucide-react'
 import {
@@ -121,7 +122,8 @@ function Connections({ item }: { item: Supplier }) {
 
 function SupplierDetail({ item, date }: { item: Supplier; date?: string }) {
   const event = item.events.find(e => e.date === date) ?? item.events[0]
-  const { selected, open } = useApp()
+  const { selected, open, go } = useApp()
+  const buyers = byUpstream.get(item.id)?.length ?? 0
   const incoming = outlets.get(item.id)
   return <>
     <div className="profile">
@@ -151,6 +153,10 @@ function SupplierDetail({ item, date }: { item: Supplier; date?: string }) {
     {incoming && <button className="upstream-link" onClick={() => open({ side: 'partner', id: item.id })}>
       <Network size={16} />查看上游供应商（{bySupplier(incoming.incoming).length}）
     </button>}
+    <button className="directory-link" onClick={() => go('downstream', { supplier: item.id })}>
+      <Network size={18} /><span>查看下游名单 <small>{buyers ? buyers + ' 条供货关系' : '查看核查说明'}</small></span>
+      <ChevronDown size={17} />
+    </button>
     <Connections item={item} />
     <Evidence sources={sourcesOf(item)} />
   </>

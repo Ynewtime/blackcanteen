@@ -10,7 +10,7 @@ import { shenzhen } from './shenzhen.ts'
 
 export const reviewedOn = '2026-12-17'
 
-// Older records remain in the source. Only index.ts projects them for publication.
+// Older records remain in the source. Public samples and documented trade are projected separately in index.ts and downstream/.
 export const sourceSuppliers: Supplier[] = [
   furun, husi, chaqi, shufuxiang, qiming, chuanniufu,
   hema, hongxuan, wujia, tianyang, senang, xunxin,

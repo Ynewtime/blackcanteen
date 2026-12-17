@@ -1,8 +1,8 @@
 # 黑食堂
 
-仅展示有明确抽检不合格结论的食品样品。可查商户、上游、地区、品类、批次、抽样编号及原文，也可管理个人黑名单。
+抽检查询只展示明确判为不合格的食品样品。独立的下游名单记录公开资料能确认的供货关系。可查商户、上游、地区、品类、批次、抽样编号及原文，也可管理个人黑名单。
 
-[打开网页版](https://black-canteen.glossy-vine-6352.chatgpt.site/) · [深圳龙岗区](https://black-canteen.glossy-vine-6352.chatgpt.site/#/home?side=partner&partner=%E5%B9%BF%E4%B8%9C%2F%E6%B7%B1%E5%9C%B3%2F%E9%BE%99%E5%B2%97%E5%8C%BA) · [有购销记录的门店与摊位](https://black-canteen.glossy-vine-6352.chatgpt.site/#/home?side=partner&kind=stores&proof=trade)
+[打开网页版](https://black-canteen.glossy-vine-6352.chatgpt.site/) · [下游企业名单](https://black-canteen.glossy-vine-6352.chatgpt.site/#/downstream) · [逐家核查](https://black-canteen.glossy-vine-6352.chatgpt.site/#/downstream?view=reviews) · [深圳龙岗区](https://black-canteen.glossy-vine-6352.chatgpt.site/#/home?side=partner&partner=%E5%B9%BF%E4%B8%9C%2F%E6%B7%B1%E5%9C%B3%2F%E9%BE%99%E5%B2%97%E5%8C%BA) · [有购销记录的门店与摊位](https://black-canteen.glossy-vine-6352.chatgpt.site/#/home?side=partner&kind=stores&proof=trade)
 
 ## 快速上手
 
@@ -10,6 +10,8 @@
 - 多个关键词用空格隔开，例如「冯氏 姜」。展开供货路径可查看中间商。只有被抽样商户会计入商户结果。
 - 可按日期、记录数、关联主体数、地区或名称拼音排序。组合筛选品类、商户类型和供货依据。购销记录限于有明确购进或销售依据的不合格样品。
 - 商户结果可复制筛选链接、导出 CSV 或勾选拉黑，误操作可以撤销。从供应商档案批量操作时，候选为该供应商及其历年相关的被抽样商户。
+- 「下游名单」可搜索供应商、品牌、门店、商品或中间商，也可从上游档案点击「查看下游名单」。按业态、地区、状态、时间依据筛选，点下游名称看路径、历次交易、资料标题和原文位置。
+- 「逐家核查」可单看[未确认下游的供应商](https://black-canteen.glossy-vine-6352.chatgpt.site/#/downstream?view=reviews&coverage=missing)，核对缺哪一环证据。两个视图都可以复制筛选链接或按当前结果导出 CSV，导出不限于已展开或已加载的行。
 - 「数据说明」可下载离线版。构建后也可打开 [dist/blackcanteen.html](dist/blackcanteen.html)。离线查询可用，查看外部原文需要网络。
 
 ## 收录范围
@@ -18,7 +20,13 @@
 
 被抽样单位、标称生产商、进口商和供货方的身份各有不同。检验结论仅限所列样品，不能据此认定责任或推断整家企业及同品牌其他门店的情况。未收录不代表安全。
 
-仅有历史关联的条目和合格样品不进入公开目录、搜索、档案、统计、批量选择或 CSV。旧链接指向已移除的档案或条件时会给出提示。旧版个人标记保留在「我的黑名单」，原有备份仍可导入。
+合格样品、单纯的供货关系不进入抽检结果、抽检档案、抽检统计、批量选择或不合格样品 CSV。旧链接指向已移除的档案或条件时会给出提示。旧版个人标记保留在「我的黑名单」，原有备份仍可导入。
+
+### 下游企业名单
+
+逐家核查上述 53 家上游。41 家能确认具名下游，12 家暂未核到。112 条资料按供应商与下游全称归为 95 条关系，共 92 个不同下游名称。品牌、公司和分店按原文列示，不能换算为独立法人数量。按关系数分，餐饮 9 条、生鲜与商超 45 条、小店与摊位 12 条、其他企业 29 条。
+
+截至 2026 年 12 月 17 日，94 条为历史供货，1 条有曾停采说明，尚无公开资料可确认当天持续供货。未确认不等于停供。交易不能单独证明对方收到问题批次，也不用于批量拉黑。详见[下游核查方法和示例](docs/downstream.md)。
 
 ## 存储与迁移
 
@@ -35,7 +43,7 @@ npm ci
 npm run dev
 ```
 
-生产版是静态网页，使用 React、TypeScript 和 Vite。构建后可将整个 `dist/` 部署至站点根目录。在线版通过 URL 片段定位档案。普通输入不更新地址。主动复制的筛选链接可包含查询词、地区、分类、排序和显示模式。分享链接与商户 CSV 均不包含个人黑名单和备注。另有不依赖服务器的单文件版。
+生产版是静态网页，使用 React、TypeScript 和 Vite。构建后可将整个 `dist/` 部署至站点根目录。在线版通过 URL 片段定位档案。抽检主页普通输入不更新地址，下游页将筛选写入地址的片段，方便刷新、后退与分享。分享链接可包含查询词、地区、分类、排序和显示模式。链接和各项公开 CSV 均不包含个人黑名单和备注。另有不依赖服务器的单文件版。
 
 ```sh
 npm test
@@ -53,7 +61,7 @@ npm run test:e2e
 PW_WEBKIT=1 npm run test:e2e
 ```
 
-测试覆盖正反向查询、多段路径、年份切换、跨标签页同步、批量选择和撤销、导入导出、离线重载、不同屏宽以及 axe 无障碍扫描。可另外运行 `npm run check:links` 用 curl 检查来源链接和 PDF 类型。这一步需要联网，响应成功仍须人工核对正文与批次。
+测试覆盖正反向查询、多段路径、年份切换、跨标签页同步、批量选择和撤销、导入导出、离线重载、不同屏宽以及 axe 无障碍扫描。可另外运行 `npm run check:links` 用 curl 检查抽检档案、供货记录与逐家核查引用的来源链接和 PDF 类型。这一步需要联网，响应成功仍须人工核对正文与批次。
 
 ## 维护公开记录
 
@@ -61,7 +69,8 @@ PW_WEBKIT=1 npm run test:e2e
 2. 按 [数据类型](src/data/schema.ts) 维护 [福润与华康](src/data/furun.ts)、[餐饮及食品品牌](src/data/dining.ts)、[加工企业](src/data/processing.ts)、[抽检样品](src/data/sampling.ts)、[各地补充记录](src/data/regional.ts)、[深圳](src/data/shenzhen.ts)、[吉林](src/data/jilin.ts) 或 [购销路径](src/data/procurement.ts)。事件和供货关系各自附来源。
 3. 同一主体沿用稳定的 `id`。把真实别名放进 `aliases`，商品、地点、抽样编号等检索词放进 `keywords`。门店单独抽检时使用门店的身份和名称。按已披露信息填入 `place`，直辖市省级下直接写区县。
 4. 把抽检结果和购销证据分开标注。只在有明确购销依据时填写 `purchase` 或相应的交易标签。尽量在 `locator` 记录表格序号或页码，在 `sampleId` 记录抽样编号。仅将明确对应某次事件的关系写入 `eventDate`。只有资料逐环节披露时才设置有序的 `via`。仅凭共同企业、品牌归属、投标信息或日期接近，不推断同批次流向。
-5. 将新增主体加入 [原始选录](src/data/source.ts)，复核 `reviewedOn`，重新运行测试、构建和链接检查。核对具体页面与 [检索及关联规则](src/catalog.ts) 的结果。
+5. 下游名单单独维护[核查说明](src/data/downstream/reviews.ts)及[供货记录](src/data/downstream/index.ts)。上游有抽检档案但未核实具体买家的，保留查证说明，不能补造供货关系。更新时按[时间与来源规则](docs/downstream.md)核对。
+6. 将新增主体加入 [原始选录](src/data/source.ts)，复核 `reviewedOn`，重新运行测试、构建和链接检查。核对具体页面与 [检索及关联规则](src/catalog.ts) 的结果。
 
 [公开目录](src/data/index.ts) 按样品的 `test` 或 `evidence` 判定结论，只保留有明确对应不合格样品的通报。核对展示文案、别名和来源标题。构建时 [Vite](vite.config.ts) 将筛选后的数据写入在线和离线版，旧条目保留 ID 以兼容个人清单。
 

@@ -3,9 +3,10 @@ import { index, outlets, type Focus, type Outlet } from './catalog.ts'
 import type { Subject, Supplier } from './data/schema.ts'
 import { additions, loadEntries, newEntry, storageKey, type Entry } from './personal.ts'
 import { parseView } from './viewLink.ts'
+import { directoryHash, type DirectoryFilter } from './downstream.ts'
 
-export type Page = 'home' | 'events' | 'list'
-type Route = { page: Page; focus?: Focus; depth: number; unavailable?: boolean }
+export type Page = 'home' | 'events' | 'list' | 'downstream'
+type Route = { page: Page; focus?: Focus; depth: number; unavailable?: boolean; directory?: string }
 export type Overlay =
   | { type: 'about' }
   | { type: 'batch'; supplier: Supplier }
@@ -18,7 +19,10 @@ type Notice = { message: string; undo?: () => void }
 
 function readRoute(): Route {
   const [base, side, id, date] = location.hash.replace(/^#\/?/, '').split('/')
-  const page = base === 'events' || base === 'list' ? base : 'home'
+  if (base.startsWith('downstream?') || (base === 'downstream' && !side)) {
+    return { page: 'downstream', depth: 0, directory: location.hash }
+  }
+  const page = base === 'events' || base === 'list' || base === 'downstream' ? base : 'home'
   if (location.hash.startsWith('#/home?')) {
     return { page, depth: 0, unavailable: parseView(location.hash).unavailable }
   }
@@ -59,16 +63,21 @@ function useNavigation() {
     window.addEventListener('popstate', handlePop)
     return () => window.removeEventListener('popstate', handlePop)
   }, [])
-  const go = useCallback((page: Page) => {
-    const url = '#/' + page
+  const go = useCallback((page: Page, fields?: Partial<DirectoryFilter>) => {
+    const url = page === 'downstream' ? directoryHash(fields) : '#/' + page
     if (url !== location.hash) history.pushState({}, '', url)
     setOverlay(undefined)
-    setRoute({ page, depth: 0 })
+    setRoute({ page, depth: 0, directory: page === 'downstream' ? url : undefined })
     if (page === 'home') {
       lastView.current = ''
       refreshHome(v => v + 1)
     }
     window.scrollTo({ top: 0, behavior: 'instant' })
+  }, [])
+  const filterDirectory = useCallback((fields: Partial<DirectoryFilter>) => {
+    const directory = directoryHash(fields)
+    history.replaceState({}, '', directory)
+    setRoute({ page: 'downstream', depth: 0, directory })
   }, [])
   const open = useCallback((focus: Focus) => {
     const { side, id, date } = focus
@@ -80,7 +89,7 @@ function useNavigation() {
     if (editing) history.replaceState({ traceDepth: depth }, '', hash)
     else history.pushState({ traceDepth: depth }, '', hash)
     setOverlay(undefined)
-    setRoute({ page: route.page, focus, depth })
+    setRoute({ page: route.page, directory: route.directory, focus, depth })
   }, [route])
   const close = useCallback((one = false) => {
     if (route.depth > 0) {
@@ -91,7 +100,7 @@ function useNavigation() {
     }
   }, [route])
 
-  return { ...route, overlay, setOverlay, go, open, close, homeVersion }
+  return { ...route, overlay, setOverlay, go, open, close, homeVersion, filterDirectory }
 }
 
 export function useAppState() {
