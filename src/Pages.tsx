@@ -1,0 +1,132 @@
+import { useRef, useState, type ChangeEvent } from 'react'
+import {
+  Ban, BookOpen, Download, FileText, ListFilter, Pencil, Plus, RotateCcw, Upload,
+} from 'lucide-react'
+import { entities, findReports, index, matches, reports, searchTerms, statuses, subjectFocus, subjectType } from './catalog.ts'
+import { reviewedOn } from './data/index.ts'
+import { additions, downloadBackup, maxBytes, readBackup } from './personal.ts'
+import { useApp } from './state.ts'
+import { DateText, Empty, FoodArt, OutletArt, SearchBox, SelectControl, Status } from './ui.tsx'
+
+export function Archive() {
+  const { open, setOverlay } = useApp()
+  const [query, setQuery] = useState('')
+  const [status, setStatus] = useState('')
+  const results = findReports(query, status)
+  const options = [{ value: '', label: '全部状态' }, ...statuses.map(s => ({ value: s, label: s }))]
+  return <section className="container sub-page archive">
+    <header className="page-title">
+      <div>
+        <h1>事件档案<span className="period" /></h1>
+        <p>按披露日期查看 {reports.length} 条食安记录，点开可查事件进展和资料原文。</p>
+      </div>
+      <button className="subtle" onClick={() => setOverlay({ type: 'about' })}><BookOpen size={16} />收录说明</button>
+    </header>
+    <div className="archive-tools">
+      <SearchBox query={query} update={setQuery} placeholder="搜索事件、公司或品牌" />
+      <SelectControl label="处理状态" icon={ListFilter} value={status} onChange={setStatus} options={options} />
+      <small role="status">共 {results.length} 条</small>
+    </div>
+    <div className="timeline">
+      {results.map(({ event, supplier }, i) => {
+        const year = event.date.slice(0, 4)
+        return <div className="timeline-item" key={supplier.id + event.date}>
+          {(i === 0 || year !== results[i - 1].event.date.slice(0, 4)) && <h2>{year} 年</h2>}
+          <article className="timeline-card">
+            <div className="timeline-top"><DateText value={event.date} /><Status>{event.status}</Status></div>
+            <h3><button className="card-title" onClick={() => open({ side: 'supplier', id: supplier.id, date: event.date })}>{event.title}</button></h3>
+            <div className="timeline-supplier"><FoodArt art={supplier.art} />{supplier.name}</div>
+            <span className="with-icon timeline-count"><FileText size={15} />{event.sources.length} 个来源</span>
+          </article>
+        </div>
+      })}
+    </div>
+    {!results.length && <Empty title="没有匹配的事件" hint="试试换个关键词或清除状态筛选。"
+      actions={<button className="secondary" onClick={() => { setQuery(''); setStatus('') }}><RotateCcw size={15} />重置条件</button>} />}
+  </section>
+}
+
+export function Blacklist() {
+  const { entries, setOverlay, remove, open, notify, go } = useApp()
+  const [query, setQuery] = useState('')
+  const [kind, setKind] = useState('')
+  const inputFile = useRef<HTMLInputElement>(null)
+  const filtered = entries.filter(e => {
+    const item = entities.get(e.id)
+    const type = index.has(e.id) ? 'supplier' : item ? 'partner' : 'manual'
+    return (!kind || type === kind) && matches(query, ...searchTerms(item ?? e), e.note)
+  })
+  async function importFromFile(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.currentTarget.files?.[0]
+    e.currentTarget.value = ''
+    if (!file) return
+    if (file.size > maxBytes) return notify('文件过大，请选择 2 MB 以内的黑食堂备份')
+    try {
+      const batch = additions(entries, readBackup(await file.text()))
+      if (!batch.length) return notify('没有可新增的条目，现有清单保持不变')
+      setOverlay({ type: 'import', items: batch })
+    } catch {
+      notify('无法读取备份，请检查文件格式与内容')
+    }
+  }
+  function exportFile() {
+    try {
+      downloadBackup(entries)
+      notify('已生成 JSON 备份，请保管好含私人备注的文件')
+    } catch {
+      notify('未能导出，请检查浏览器下载权限')
+    }
+  }
+  const options = [
+    { value: '', label: '全部类型' }, { value: 'supplier', label: '供应商' },
+    { value: 'partner', label: '品牌与商户' }, { value: 'manual', label: '手动添加' },
+  ]
+  const reset = () => { setKind(''); setQuery('') }
+  const add = () => { setOverlay({ type: 'add', value: query.trim() }); reset() }
+
+  return <section className="container sub-page blacklist">
+    <header className="page-title">
+      <div><h1>我的黑名单<span className="counter">{entries.length}</span></h1>
+        <p>仅保存在当前浏览器。清除网站数据前，请导出备份。</p>
+      </div>
+      <div className="list-actions">
+        <input type="file" accept=".json,application/json" hidden ref={inputFile} onChange={importFromFile} />
+        <button className="secondary" onClick={() => inputFile.current?.click()}><Upload size={16} />导入</button>
+        <button className="secondary" onClick={exportFile} disabled={!entries.length}><Download size={16} />导出</button>
+        <button className="primary" onClick={add}><Plus size={17} />手动添加</button>
+      </div>
+    </header>
+    {entries.length > 0 ? <>
+      <div className="archive-tools">
+        <SearchBox query={query} update={setQuery} placeholder="搜索黑名单或私人备注" />
+        <SelectControl label="黑名单类型" icon={ListFilter} value={kind} onChange={setKind} options={options} />
+        <small role="status">共 {filtered.length} 项</small>
+      </div>
+      <ul className="personal-list">
+        {filtered.map(entry => {
+          const supplier = index.get(entry.id)
+          const item = entities.get(entry.id)
+          const modify = () => setOverlay({ type: 'edit', entry })
+          return <li key={entry.id}>
+            {supplier ? <FoodArt art={supplier.art} /> : item ? <OutletArt /> : <span className="manual-art"><Ban size={20} /></span>}
+            <div className="personal-name">
+              <button onClick={() => item ? open(subjectFocus(entry.id)) : modify()}>{entry.name}</button>
+              <p>{subjectType(entry.id)} · {new Date(entry.createdAt).toLocaleDateString('zh-CN')} 加入</p>
+              {entry.note && <p className="user-note">{entry.note}</p>}
+            </div>
+            <div className="row-actions">
+              <button className="subtle" aria-label={'编辑' + entry.name + (item ? '的备注' : '')} onClick={modify}>
+                <Pencil size={15} /><span>{item ? '备注' : '编辑'}</span>
+              </button>
+              <button className="secondary small" aria-label={'移出' + entry.name} onClick={() => remove(entry)}>移出</button>
+            </div>
+          </li>
+        })}
+      </ul>
+      {!filtered.length && <Empty title="黑名单里没有匹配的条目" hint="试试其他名字，或手动添加一条记录。"
+        actions={<button className="secondary" onClick={reset}>清除筛选</button>} />}
+    </> : <Empty icon={Ban} title="还没有拉黑任何商户" hint="查询供应商或品牌后，点「拉黑」即可保存。也可以手动记下一家店。"
+      actions={<button className="secondary" onClick={() => go('home')}>去查询</button>} />}
+    <p className="personal-footnote">个人标记只影响你的清单，不会改变公开资料。收录资料截至 {reviewedOn}。</p>
+  </section>
+}

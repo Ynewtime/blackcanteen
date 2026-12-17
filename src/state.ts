@@ -1,0 +1,181 @@
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { index, outlets, type Focus } from './catalog.ts'
+import type { Subject, Supplier } from './data/schema.ts'
+import { additions, loadEntries, newEntry, storageKey, type Entry } from './personal.ts'
+
+export type Page = 'home' | 'events' | 'list'
+type Route = { page: Page; focus?: Focus; depth: number }
+export type Overlay =
+  | { type: 'about' }
+  | { type: 'batch'; supplier: Supplier }
+  | { type: 'import'; items: Entry[] }
+  | { type: 'edit'; entry: Entry }
+  | { type: 'add'; value?: string }
+
+type Notice = { message: string; undo?: () => void }
+
+function readRoute(): Route {
+  const [base, side, id, date] = location.hash.replace(/^#\/?/, '').split('/')
+  const page = base === 'events' || base === 'list' ? base : 'home'
+  if ((side === 'supplier' && index.has(id)) || (side === 'partner' && outlets.has(id))) {
+    return { page, focus: { side, id, date }, depth: history.state?.traceDepth ?? 0 }
+  }
+  return { page, depth: 0 }
+}
+
+function useNavigation() {
+  const [route, setRoute] = useState(readRoute)
+  const [overlay, setOverlay] = useState<Overlay>()
+  const [homeVersion, refreshHome] = useState(0)
+  useEffect(() => {
+    const handlePop = () => {
+      const next = readRoute()
+      if (next.focus && next.depth === 0) {
+        // Normalize a pasted detail URL into the same back stack as an in-app visit.
+        const detailHash = location.hash
+        history.replaceState({}, '', '#/' + next.page)
+        history.pushState({ traceDepth: 1 }, '', detailHash)
+        next.depth = 1
+      }
+      setRoute(next)
+      setOverlay(undefined)
+    }
+    handlePop()
+    window.addEventListener('popstate', handlePop)
+    return () => window.removeEventListener('popstate', handlePop)
+  }, [])
+  const go = useCallback((page: Page) => {
+    const url = '#/' + page
+    if (url !== location.hash) history.pushState({}, '', url)
+    setOverlay(undefined)
+    setRoute({ page, depth: 0 })
+    if (page === 'home') refreshHome(v => v + 1)
+    window.scrollTo({ top: 0, behavior: 'instant' })
+  }, [])
+  const open = useCallback((focus: Focus) => {
+    const { side, id, date } = focus
+    const hash = '#/' + [route.page, side, id, date].filter(Boolean).join('/')
+    if (hash === location.hash) return
+    // Changing the selected incident is an in-place edit of the current profile.
+    const editing = route.focus?.side === side && route.focus.id === id
+    const depth = editing ? route.depth : route.depth + 1
+    if (editing) history.replaceState({ traceDepth: depth }, '', hash)
+    else history.pushState({ traceDepth: depth }, '', hash)
+    setOverlay(undefined)
+    setRoute({ page: route.page, focus, depth })
+  }, [route])
+  const close = useCallback((one = false) => {
+    if (route.depth > 0) {
+      history.go(one ? -1 : -route.depth)
+    } else {
+      history.replaceState({}, '', '#/' + route.page)
+      setRoute({ page: route.page, depth: 0 })
+    }
+  }, [route])
+
+  return { ...route, overlay, setOverlay, go, open, close, homeVersion }
+}
+
+export function useAppState() {
+  const navigation = useNavigation()
+  const [notice, setNotice] = useState<Notice>()
+  const [personal, setPersonal] = useState(loadEntries)
+  const { entries, writable } = personal
+  const stateRef = useRef(personal)
+  const selected = useMemo(() => new Set(entries.map(e => e.id)), [entries])
+  const notify = useCallback((message: string, undo?: () => void) => {
+    setNotice({ message, undo })
+  }, [])
+
+  useEffect(() => {
+    if (!notice) return
+    const timer = window.setTimeout(() => setNotice(undefined), notice.undo ? 5000 : 3000)
+    return () => clearTimeout(timer)
+  }, [notice])
+
+  useLayoutEffect(() => {
+    function sync() {
+      // Never discard a list kept in memory after a write was denied.
+      if (!stateRef.current.writable) return
+      const result = loadEntries()
+      if (result.writable && JSON.stringify(result.entries) === JSON.stringify(stateRef.current.entries)) return
+      stateRef.current = result
+      setPersonal(result)
+      setNotice(undefined)
+    }
+    function onChange(event: StorageEvent) {
+      if (event.key === storageKey || event.key === null) sync()
+    }
+    window.addEventListener('storage', onChange)
+    window.addEventListener('pageshow', sync)
+    // Another page may have committed between our initial render and subscription.
+    sync()
+    return () => {
+      window.removeEventListener('storage', onChange)
+      window.removeEventListener('pageshow', sync)
+    }
+  }, [])
+
+  // Do not overwrite a malformed list. Keep a working copy this session if storage is denied.
+  function commit(next: Entry[]) {
+    let saved = stateRef.current.writable
+    if (saved) {
+      try {
+        localStorage.setItem(storageKey, JSON.stringify(next))
+      } catch {
+        saved = false
+      }
+    }
+    stateRef.current = { entries: next, writable: saved }
+    setPersonal(stateRef.current)
+    return saved
+  }
+
+  function replace(next: Entry[], message: string) {
+    const previous = stateRef.current.entries
+    const saved = commit(next)
+    notify(saved ? message : message + '（仅本次有效）', () => {
+      commit(previous)
+      notify('已撤销')
+    })
+  }
+
+  function add(items: Entry[]) {
+    try {
+      const previous = stateRef.current.entries
+      const fresh = additions(previous, items)
+      if (!fresh.length) {
+        notify('这些条目已在你的黑名单中')
+        return
+      }
+      replace([...fresh, ...previous], fresh.length > 1 ?
+        '已将 ' + fresh.length + ' 项加入黑名单' : '已拉黑「' + fresh[0].name + '」')
+      return true
+    } catch {
+      notify('条目数量超过上限，请先整理黑名单')
+    }
+  }
+
+  function remove(item: Subject) {
+    replace(stateRef.current.entries.filter(e => e.id !== item.id), '已将「' + item.name + '」移出黑名单')
+  }
+
+  function toggle(subject: Subject) {
+    if (stateRef.current.entries.some(e => e.id === subject.id)) remove(subject)
+    else add([newEntry(subject)])
+  }
+
+  function edit(item: Entry) {
+    const updated = stateRef.current.entries.map(e => e.id === item.id ? item : e)
+    replace(updated, '已保存修改')
+  }
+
+  return { ...navigation, entries, selected, writable, notify, notice, add, toggle, remove, edit }
+}
+
+export const StateContext = createContext<ReturnType<typeof useAppState> | null>(null)
+export function useApp() {
+  const value = useContext(StateContext)
+  if (!value) throw new Error('Missing application context')
+  return value
+}

@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.sites-runtime/
+.DS_Store
+.env*
+*.log
+*.tsbuildinfo
+playwright-report/
+test-results/

@@ -1,0 +1,341 @@
+@media (max-width: 1230px) {
+  .container { width: calc(100% - 80px) }
+  .catalog { gap: 16px }
+  .catalog-card { padding: 19px 17px 0 }
+  .card-top { gap: 10px }
+  .card-top .food-art, .card-top .outlet-art { width: 47px; height: 47px }
+  .identity h3 { font-size: 1.125rem }
+  .card-top > .block-button { padding-inline: 8px }
+  .card-bottom { gap: 12px }
+  .hero-inner { gap: 4vw }
+  .hero-copy > p { font-size: 1rem }
+}
+@media (max-width: 1100px) {
+  .container { width: calc(100% - 64px) }
+  .catalog.cards { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  .catalog-card { padding: 20px 22px 0 }
+  .card-top .food-art, .card-top .outlet-art { width: 52px; height: 52px }
+  .identity h3 { font-size: 1.1875rem }
+  .list .catalog-card { grid-template-columns: minmax(195px, .85fr) 1fr 135px 76px; gap: 10px 18px; padding: 14px 18px }
+  .list .card-top { grid-row: span 2 }
+  .list .issue { flex-direction: row; align-items: center; grid-area: 1/2 }
+  .list .link-row { grid-area: 2/2 }
+  .list .card-bottom { grid-area: 1/3/3; align-self: center }
+  .list .card-top > .block-button { right: 16px }
+  .list .food-art, .list .outlet-art { width: 42px; height: 42px }
+  .hero-inner { gap: 24px; padding-block: 40px 36px }
+  .hero-search { height: 56px }
+  .hero-search input { font-size: 1rem }
+  .suggestions { margin-top: 11px }
+}
+@media (max-width: 920px) {
+  .mast-inner { height: 68px }
+  .mast-inner nav { margin-left: 38px; gap: 25px }
+  .mast-actions { gap: 19px }
+  .hero-inner { grid-template-columns: 1.25fr 1fr; padding-block: 32px }
+  .hero h1 { font-size: 2.25rem }
+  .hero-copy > p { font-size: .9375rem; margin: 8px 0 20px }
+  .hero-search { gap: 9px; padding-left: 12px; height: 53px }
+  .hero-search .search-submit { padding-inline: 19px; font-size: 1rem }
+  .suggestions { gap: 12px }
+  .suggestions button + button::before { left: -8px }
+  .tools { gap: 7px }
+  .select-control { padding-inline: 10px; gap: 6px }
+  .select-control svg:last-of-type { margin-left: 0 }
+  .view-switch { margin-left: 0 }
+  .tabs { gap: 13px }
+  .tabs button { gap: 7px; font-size: 1.125rem }
+  .tabs button + button::before { margin-right: 6px }
+  .catalog-card { padding: 18px 16px 0 }
+  .card-top .food-art, .card-top .outlet-art { width: 46px; height: 46px }
+  .identity h3 { font-size: 1.125rem }
+  .card-top { gap: 10px }
+  .list .catalog-card { grid-template-columns: minmax(195px, .85fr) 1.15fr 98px 67px; gap: 10px }
+  .list .issue { font-size: .875rem }
+  .list .link-row { gap: 4px }
+  .list .link-row .connection { font-size: 0; gap: 0 }
+  .list .card-top .block-button { padding-inline: 7px }
+  .directory { padding-top: 25px }
+  .toolbar { margin-bottom: 16px }
+}
+@media (max-width: 760px) {
+  .container { width: calc(100% - 44px) }
+  .mast-inner { height: 62px }
+  .wordmark { gap: 7px; font-size: 1.35rem }
+  .wordmark img { width: 34px; height: 33px }
+  .mast-actions { gap: 12px }
+  .about-button { width: 33px; justify-content: center }
+  .about-button svg { width: 19px; height: 19px }
+  .about-button span { display: none }
+  .my-list { height: 37px; font-size: .875rem; padding-inline: 11px; gap: 6px }
+  .mast-inner nav { margin-left: 28px; gap: 22px }
+  .mast-inner nav button { font-size: .9375rem }
+  .hero-inner { display: block; position: relative; padding-block: 32px 24px }
+  .hero h1 { font-size: 2.125rem }
+  .hero-copy > p { font-size: .9375rem; margin: 9px 0 23px }
+  .hero-art { position: absolute; margin: 0; width: 36%; right: 0; top: 24px }
+  .hero-search { height: 54px }
+  .suggestions { gap: 14px }
+  .suggestions button + button::before { left: -9px }
+  .directory { padding-top: 21px }
+  .toolbar { flex-wrap: wrap; gap: 14px }
+  .tabs { gap: 17px }
+  .tabs button { min-height: 32px; font-size: 1.125rem }
+  .tabs button + button::before { margin-right: 10px }
+  .tools { width: 100%; gap: 10px }
+  .select-control { font-size: .875rem; min-height: 37px; gap: 7px; padding-inline: 11px }
+  .tools .view-switch { margin-left: auto }
+  .catalog.cards { grid-template-columns: 1fr }
+  .catalog { gap: 14px }
+  .catalog-card { padding: 20px 21px 0 }
+  .card-top { gap: 13px }
+  .card-top .food-art, .card-top .outlet-art { width: 52px; height: 52px }
+  .identity h3 { font-size: 1.1875rem }
+  .card-top > .block-button { height: 34px; padding-inline: 11px }
+  .link-row { margin-block: 13px 16px; gap: 7px }
+  .chip { font-size: .875rem; min-height: 29px }
+  .issue { margin-top: 16px }
+  .card-bottom { padding-block: 13px; gap: 18px }
+  .site-foot { margin-top: 32px }
+  .site-foot .container { flex-direction: column; align-items: flex-start; gap: 9px; padding-block: 18px 26px }
+  .site-foot, .site-foot button { font-size: .8125rem }
+  .list .catalog-card { grid-template-columns: minmax(0, 1fr) auto; gap: 9px 3px; padding: 15px 16px }
+  .list .card-top { grid-area: 1/1/2/3; min-height: 32px; padding-right: 80px; gap: 10px }
+  .list .card-top > .block-button { top: 15px; margin: 0 }
+  .list .card-top .food-art, .list .card-top .outlet-art { width: 37px; height: 37px; border-radius: 8px }
+  .list .issue { grid-area: 2/1/3/3; gap: 7px }
+  .list .link-row { grid-area: 3/1/4/3; gap: 5px }
+  .list .card-bottom { grid-area: 1/2; align-self: start; display: none }
+  .list .identity { flex-direction: row; align-items: center; gap: 11px }
+  .list .identity h3 { font-size: 1.0625rem }
+  .list .link-row .connection { font-size: .8125rem; gap: 4px }
+  .list .chip { font-size: .8125rem; min-height: 26px }
+}
+@media (max-width: 610px) {
+  .container { width: calc(100% - 36px) }
+  .mast-inner nav { margin-left: 20px; gap: 15px }
+  .mast-actions { gap: 8px }
+  .hero-art { width: 194px; top: 16px }
+  .hero-inner { padding-top: 27px; padding-bottom: 19px }
+  .hero-copy > p { margin-top: 12px; margin-bottom: 17px; font-size: .875rem }
+  .hero h1 { font-size: 1.9375rem }
+  .hero-search .search-submit { padding-inline: 19px }
+  .hero-search { height: 52px; border-radius: 11px; padding-block: 5px; padding-right: 5px }
+  .hero-search > svg { width: 20px }
+  .hero-search input::placeholder { font-size: .9375rem }
+  .suggestions { margin-top: 9px; font-size: .8125rem; gap: 12px }
+  .list .identity { flex-direction: column; align-items: flex-start; gap: 1px }
+  .list .identity p { font-size: .75rem }
+}
+@media (max-width: 520px) {
+  .mast-inner { height: 59px }
+  .mast-inner nav { margin-left: auto; gap: 13px }
+  .mast-inner nav button { font-size: .875rem; padding-inline: 0 }
+  .mast-inner nav button[aria-current]::after { right: 0; left: 0 }
+  .wordmark { font-size: 1.25rem; gap: 5px }
+  .wordmark img { width: 31px; height: 31px }
+  .my-list { padding-inline: 10px; height: 35px; font-size: .8125rem; gap: 5px; border-radius: 9px }
+  .my-list svg { width: 15px }
+  .my-list strong { font-size: .75rem; height: 18px; min-width: 18px; padding: 0 4px; border-radius: 5px; margin: 0 }
+  .about-button { display: none }
+  .hero h1 { font-size: 1.875rem; -webkit-text-stroke: .55px }
+  .hero-art { width: 41%; right: -3px; top: 12px; max-width: 175px }
+  .hero-copy > p { margin-top: 12px; font-size: .875rem; letter-spacing: -.02em }
+  .hero-search { gap: 8px }
+  .hero-search .search-submit { padding-inline: 15px }
+  .directory { padding-top: 18px }
+  .toolbar { gap: 12px; margin-bottom: 14px }
+  .tabs { gap: 14px }
+  .tabs button { gap: 7px; font-size: 1.0625rem }
+  .tabs button + button::before { margin-right: 7px; height: 16px }
+  .tabs button span { font-size: .8125rem; min-width: 24px; padding-inline: 6px }
+  .tools { gap: 8px }
+  .select-control { padding-inline: 10px; gap: 6px; border-radius: 8px }
+  .view-switch button { width: 32px; height: 29px }
+  .catalog-card { padding: 17px 16px 0 }
+  .card-top { gap: 11px; min-height: 48px }
+  .card-top .food-art, .card-top .outlet-art { width: 47px; height: 47px }
+  .identity h3 { font-size: 1.125rem }
+  .identity { gap: 4px }
+  .identity p { gap: 7px }
+  .card-top > .block-button { margin-top: 0; padding-inline: 9px }
+  .card-bottom { gap: 13px }
+  .card-bottom .with-icon { gap: 4px }
+  .link-row { gap: 5px; margin-block: 12px 15px }
+  .chip { font-size: .8125rem; padding-inline: 7px }
+  .issue { font-size: .9375rem }
+  .filters { gap: 7px }
+}
+@media (max-width: 389px) {
+  .container { width: calc(100% - 28px) }
+  .wordmark { font-size: 1.125rem }
+  .wordmark img { width: 27px }
+  .mast-inner nav { gap: 11px }
+  .mast-inner nav button { font-size: .8125rem }
+  .my-list { padding-inline: 8px }
+  .my-list svg { display: none }
+  .hero-inner { padding-top: 24px }
+  .hero h1 { font-size: 1.7rem }
+  .hero-art { width: 39%; top: 13px }
+  .hero-copy > p { font-size: .8125rem }
+  .hero-search { gap: 6px; padding-left: 10px }
+  .hero-search input::placeholder { font-size: .875rem }
+  .hero-search .search-submit { padding-inline: 14px }
+  .suggestions { gap: 10px }
+  .suggestions button + button::before { left: -7px }
+  .select-control { padding-inline: 8px; gap: 4px; font-size: .8125rem }
+  .catalog-card { padding-inline: 14px }
+  .card-top .food-art, .card-top .outlet-art { width: 41px; height: 41px }
+  .identity h3 { font-size: 1rem }
+  .card-top { gap: 9px }
+  .card-top > .block-button { padding-inline: 8px; font-size: .8125rem }
+  .card-bottom { gap: 10px }
+  .card-bottom .ref-count svg, .link-row .connection svg { display: none }
+  .trace-link { font-size: .8125rem; gap: 4px }
+  .chip { padding-inline: 6px }
+  .tools { gap: 6px }
+  .tools .view-switch button { width: 29px }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::after, *::before { transition-duration: 0s!important; animation-duration: .001ms!important; scroll-behavior: auto!important }
+}
+/* Compact masthead; keep room for a 4-digit personal count. */
+.mast-inner, .mast-actions, .wordmark { white-space: nowrap }
+@media (max-width: 1020px) {
+  .timeline-card { grid-template-columns: 192px minmax(0, 1fr) 192px; gap: 14px; padding-inline: 18px }
+  .timeline-count { display: none }
+}
+@media (max-width: 875px) {
+  .page-title { align-items: flex-start; flex-wrap: wrap; padding-bottom: 18px }
+  .sub-page { padding-top: 32px }
+  .timeline-card { grid-template-columns: 1fr 210px; gap: 8px }
+  .timeline-top { grid-area: 1/1 }
+  .timeline-supplier { grid-area: 1/2/3; justify-self: end }
+  .timeline-card h3 { grid-area: 2/1 }
+}
+@media (max-width: 760px) {
+  .sub-page { padding-top: 28px }
+  .page-title h1 { font-size: 1.875rem }
+  .page-title p { font-size: .9375rem }
+  .archive .page-title .subtle { display: none }
+  .archive-tools { gap: 9px; padding-block: 14px }
+  .archive-tools small { display: none }
+  .archive-tools .search-box { max-width: none }
+  .archive-tools .search-box input::placeholder { font-size: .875rem }
+  .timeline h2 { margin-top: 14px }
+  .personal-list { padding: 0 15px }
+  .personal-list li { padding-block: 16px; gap: 10px }
+  .personal-list .food-art, .personal-list .outlet-art, .personal-list .manual-art { width: 36px; height: 36px; border-radius: 10px }
+  .personal-name button { font-size: 1rem }
+  .personal-name p { font-size: .8125rem }
+  .row-actions { gap: 8px }
+  .row-actions .subtle { width: 30px; min-height: 34px }
+  .row-actions .subtle span { display: none }
+  .row-actions .small { padding-inline: 11px; font-size: .8125rem }
+}
+@media (max-width: 640px) {
+  .timeline-card { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 16px }
+  .timeline-card h3 { order: 2; width: 100%; font-size: 1rem }
+  .timeline-top { font-size: .8125rem; gap: 7px }
+  .timeline-supplier { font-size: .8125rem; margin-left: auto; gap: 5px }
+  .timeline-supplier .food-art { width: 25px; height: 25px }
+  .timeline-count { display: none }
+  .timeline-top svg { display: none }
+  .archive-tools .select-control { padding-inline: 9px }
+  .empty { padding: 42px 20px }
+  .empty h3 { font-size: 1.0625rem }
+  .empty p { font-size: .9375rem }
+  .list-actions { margin-top: 4px; gap: 8px }
+  .list-actions button, .empty-actions button { height: 39px; font-size: .875rem; padding-inline: 13px; gap: 5px }
+  .page-title p { margin-top: 8px }
+  .about-intro { padding: 14px }
+}
+@media (max-width: 570px) {
+  .drawer { border-radius: 0 }
+  .modal-head { padding: max(12px, env(safe-area-inset-top)) 15px 12px 19px; gap: 9px }
+  .modal-head h2 { font-size: 1.125rem }
+  .modal-scroll { padding: 18px 19px 24px }
+  .modal-foot { padding: 13px 18px max(15px, env(safe-area-inset-bottom)); gap: 10px }
+  .drawer .modal-foot > button { padding-inline: 9px; font-size: .9375rem }
+  .profile { gap: 13px; padding-top: 3px }
+  .profile h3 { font-size: 1.25rem }
+  .profile .food-art, .profile .outlet-art { width: 52px; height: 52px }
+  .profile p, .profile-meta { font-size: .875rem }
+  .incident { margin-top: 18px; padding: 15px }
+  .incident > p, .about-text p { font-size: .9375rem }
+  .detail-subhead { margin-top: 22px }
+  .inline-citations { gap: 3px 12px }
+  .inline-citations a { min-height: 28px }
+  .connection-row { padding-left: 15px }
+  .relation-title, .supplier-label { font-size: 1rem; gap: 6px }
+  .supplier-label .food-art { width: 34px; height: 34px }
+  .connection-row .block-button, .upstream-panel .block-button { padding-inline: 8px }
+  .upstream-panel { padding: 15px }
+  .batch-head { gap: 6px }
+  .batch-head b { font-size: .9375rem }
+  .batch-list label { gap: 10px }
+  .batch-list label b { font-size: .9375rem }
+  .toast { font-size: .875rem; padding: 11px 14px; gap: 12px }
+  .hero-art { top: 8px; width: min(39%, 178px) }
+}
+@media (max-width: 520px) {
+  .long-nav { display: none }
+  .mast-inner nav { gap: 22px }
+  .mast-inner nav button { font-size: .9375rem }
+  .my-list { height: 37px; font-size: .875rem }
+  .hero-art { top: 12px; width: 41% }
+}
+@media (max-width: 389px) {
+  .mast-inner nav { gap: 18px }
+  .mast-inner nav button { font-size: .875rem }
+  .hero-art { top: 13px; width: 39% }
+  .timeline-card { padding: 14px 12px; gap: 8px }
+  .timeline-top .status { font-size: .75rem; padding-inline: 5px }
+  .archive-tools .select-control svg:first-child { display: none }
+  .modal-scroll { padding-inline: 15px }
+  .modal-foot { padding-inline: 14px }
+  .modal-foot .primary, .modal-foot .secondary { font-size: .875rem; padding-inline: 11px }
+  .profile .food-art, .profile .outlet-art { width: 45px; height: 45px }
+  .upstream-panel .supplier-label .food-art { display: none }
+}
+@media (max-width: 355px) {
+  .tools .select-control svg:first-child, .hero-extra, .timeline-supplier .food-art { display: none }
+  .hero-search input::placeholder { font-size: .8125rem; letter-spacing: -.055em }
+  .hero-search .search-submit { padding-inline: 11px; font-size: .9375rem }
+  .mast-inner nav { gap: 13px }
+  .mast-inner nav button, .my-list { font-size: .8125rem }
+  .my-list { padding-inline: 7px }
+  .tools .select-control { gap: 6px; padding-inline: 10px }
+  .card-top > .block-button.is-blocked svg { display: none }
+  .card-top .identity p { gap: 4px }
+  .identity p .with-icon { gap: 3px }
+  .identity p .with-icon svg { display: none }
+  .list-actions button, .empty-actions button { padding-inline: 10px }
+  .timeline-top, .timeline-supplier { font-size: .75rem }
+  .profile h3 { font-size: 1.125rem }
+  .drawer .modal-foot > button { padding-inline: 6px; font-size: .875rem }
+  .batch-list label { gap: 7px }
+  .batch-list .status { font-size: .75rem; padding-inline: 5px }
+  .about-intro svg { display: none }
+}
+@media (min-width: 761px) and (max-width: 835px) {
+  .list .catalog-card { grid-template-columns: minmax(218px, .9fr) 1.15fr 96px 72px; padding-inline: 14px }
+  .list .card-top { gap: 8px }
+  .list .card-top .food-art, .list .card-top .outlet-art { width: 38px; height: 38px }
+}
+@media (min-width: 1101px) and (max-width: 1279px) {
+  .cards .card-top { gap: 9px }
+  .cards .identity p { gap: 5px }
+}
+/* Preserve complete business names as the directory switches column counts. */
+.cards .supplier-card { container-type: inline-size }
+@container (max-width: 325px) {
+  .link-row .connection { font-size: .8125rem; margin-right: 0 }
+  .link-row .connection svg { display: none }
+  .link-row .chip { padding-inline: 6px; font-size: .8125rem }
+  .link-row { gap: 5px }
+}
+@container (max-width: 282px) {
+  .link-row { gap: 3px }
+  .link-row .chip { padding-inline: 4px }
+}

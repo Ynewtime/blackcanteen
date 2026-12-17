@@ -1,0 +1,168 @@
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
+import {
+  Ban, CalendarDays, Check, ChevronDown, ExternalLink, FileText, MapPin, Search,
+  SearchX, Store, X, type LucideIcon,
+} from 'lucide-react'
+import { dotDate } from './catalog.ts'
+import type { Art, Source, Subject } from './data/schema.ts'
+import { useApp } from './state.ts'
+
+// Center of each food spot in the original 1254 × 1254 illustration, plus crop width.
+const artCrops: Record<Art, [number, number, number]> = {
+  pig: [170,195,263], steak: [475,198,273], cabbage: [776,195,258], fish: [1077,202,302],
+  chicken: [161,494,263], pickle: [472,497,257], shrimp: [761,501,277], cracker: [1078,502,271],
+  cow: [173,787,300], pea: [468,789,278], bread: [762,790,280], ham: [1077,791,305],
+  milk: [172,1090,264], oil: [472,1087,269], eggs: [755,1099,254], sheep: [1072,1091,285],
+}
+
+export function FoodArt({ art }: { art: Art }) {
+  const [cx, cy, size] = artCrops[art]
+  const pos = (c: number) => (c - size / 2) * 100 / (1254 - size) + '%'
+  return <span aria-hidden="true" className="food-art" style={{
+    backgroundSize: 125400 / size + '%',
+    backgroundPosition: pos(cx) + ' ' + pos(cy),
+  }} />
+}
+
+export function OutletArt() {
+  return <span className="outlet-art"><Store size={24} strokeWidth={1.7} /></span>
+}
+
+export function Wordmark() {
+  const { go } = useApp()
+  return <button className="wordmark" onClick={() => go('home')} aria-label="黑食堂首页">
+    <img src="/mark.svg" width="43" height="42" alt="" />
+    <span>黑食堂</span>
+  </button>
+}
+
+export function BlockButton({ item, wide = false }: { item: Subject; wide?: boolean }) {
+  const { selected, toggle } = useApp()
+  const active = selected.has(item.id)
+  const label = active ? (wide ? '移出黑名单' : '已拉黑') : (wide ? '加入黑名单' : '拉黑')
+  return <button
+    className={'block-button' + (active ? ' is-blocked' : '') + (wide ? ' wide' : '')}
+    onClick={() => toggle(item)}
+    title={(active ? '取消拉黑' : '拉黑') + item.name}
+    aria-label={label + item.name + (active && !wide ? '，点击取消拉黑' : '')}
+    aria-pressed={active}
+  >
+    {active ? <Check size={16} /> : <Ban size={15} />}
+    {label}
+  </button>
+}
+
+export function Status({ children }: { children: string }) {
+  let style = 'neutral'
+  if (['抽检不合格', '调查中', '已通报'].includes(children)) style = 'attention'
+  if (['已整改', '抽检合格'].includes(children)) style = 'good'
+  if (['已判决', '已处罚'].includes(children)) style = 'resolved'
+  return <span className={'status ' + style}>{children}</span>
+}
+
+export function Area({ children }: { children: string }) {
+  return <span className="with-icon"><MapPin size={14} />{children}</span>
+}
+
+export function DateText({ value }: { value: string }) {
+  return <time className="with-icon date" dateTime={value}>
+    <CalendarDays size={14} />{dotDate(value)}
+  </time>
+}
+
+export function Sources({ items }: { items: Source[] }) {
+  return <ul className="sources">
+    {items.map(s => <li key={s.url}>
+      <a href={s.url} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">
+        <FileText size={18} />
+        <span><b>{s.title}</b><small>{s.publisher} · {dotDate(s.date)}</small></span>
+        <ExternalLink size={15} />
+      </a>
+    </li>)}
+  </ul>
+}
+
+type SelectProps<T extends string> = {
+  value: T; onChange: (value: T) => void; label: string; icon?: LucideIcon
+  options: readonly { value: T; label: string }[]
+}
+
+export function SelectControl<T extends string>({ value, onChange, label, icon: Icon, options }: SelectProps<T>) {
+  return <label className={'select-control' + (options[0].value !== value ? ' has-value' : '')}>
+    {Icon && <Icon size={16} />}
+    <span>{options.find(option => option.value === value)?.label}</span>
+    <ChevronDown size={15} />
+    <select aria-label={label} value={value} onChange={e => onChange(e.currentTarget.value as T)}>
+      {options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
+    </select>
+  </label>
+}
+
+export function SearchBox({ query, update, placeholder, onSubmit, large } : {
+  query: string; update: (value: string) => void; placeholder: string
+  onSubmit?: () => void; large?: boolean
+}) {
+  const ref = useRef<HTMLInputElement>(null)
+  return <form role="search" className={'search-box' + (large ? ' hero-search' : '')}
+    onSubmit={e => { e.preventDefault(); ref.current?.blur(); onSubmit?.() }}>
+    <Search size={large ? 23 : 19} />
+    <input ref={ref} type="search" value={query} onChange={e => update(e.target.value)}
+      aria-label={placeholder} placeholder={placeholder} autoComplete="off" spellCheck="false" maxLength={100}
+      enterKeyHint="search" />
+    {query && <button className="icon-button clear" type="button" aria-label="清空搜索"
+      onClick={() => { update(''); ref.current?.focus() }}><X size={17} /></button>}
+    {large && <button className="primary search-submit">查询</button>}
+  </form>
+}
+
+export function Empty({ title, hint, actions, icon: Icon = SearchX }: {
+  title: string; hint: string; actions?: ReactNode; icon?: LucideIcon
+}) {
+  return <div className="empty">
+    <Icon size={34} strokeWidth={1.65} />
+    <h3>{title}</h3><p>{hint}</p>
+    {actions && <div className="empty-actions">{actions}</div>}
+  </div>
+}
+
+export function Modal({ title, close, children, before, footer, drawer = false }: {
+  title: string; close: () => void; children: ReactNode; before?: ReactNode
+  footer?: ReactNode; drawer?: boolean
+}) {
+  const ref = useRef<HTMLDialogElement>(null)
+  const label = useId()
+  const startedOutside = useRef(false)
+  useLayoutEffect(() => {
+    const el = ref.current!
+    el.showModal()
+    return () => el.close()
+  }, [])
+  return <dialog ref={ref} className={drawer ? 'drawer' : 'modal'} aria-labelledby={label}
+    onCancel={e => { e.preventDefault(); close() }}
+    onPointerDown={e => { startedOutside.current = e.target === e.currentTarget }}
+    onClick={e => { if (startedOutside.current && e.target === e.currentTarget) close() }}>
+    <div className="modal-content">
+      <header className="modal-head">
+        {before}<h2 id={label}>{title}</h2>
+        <button className="icon-button" onClick={close} aria-label="关闭"><X size={21} /></button>
+      </header>
+      <div className="modal-scroll">{children}</div>
+      {footer && <footer className="modal-foot">{footer}</footer>}
+    </div>
+  </dialog>
+}
+
+export function Notice() {
+  const { notice, overlay, focus } = useApp()
+  const [parent, setParent] = useState<Element>(document.body)
+  useEffect(() => {
+    // After React commits, the previous dialog may have been removed.
+    setParent(document.querySelector('dialog.modal[open]') || document.querySelector('dialog[open]') || document.body)
+  }, [overlay, focus, notice])
+  if (!notice) return null
+  return createPortal(<div className="toast" role="status">
+    <span>{notice.message}</span>
+    {notice.undo && <button onClick={notice.undo}>撤销</button>}
+  </div>, parent)
+}

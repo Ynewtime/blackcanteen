@@ -1,0 +1,15 @@
+import { chaqi, husi, jinrui, senang, tianyang } from './dining.ts'
+import { furun, huakang } from './furun.ts'
+import { chuanniufu, mingyang, shufuxiang } from './processing.ts'
+import { dingyuan, fuluosida, haitianxia, hema, hongxuan, qiming, siqixiang, tianyuan, wujia, xunxin, yanglin } from './sampling.ts'
+import type { Supplier } from './schema.ts'
+
+export const reviewedOn = '2026-12-17'
+
+// Curated order for browsing. Never a score or a ranking of safety.
+export const suppliers: Supplier[] = [
+  furun, husi, chaqi, shufuxiang, qiming, chuanniufu,
+  hema, hongxuan, wujia, tianyang, senang, xunxin,
+  dingyuan, fuluosida, huakang, jinrui, siqixiang, mingyang,
+  yanglin, haitianxia, tianyuan,
+]
