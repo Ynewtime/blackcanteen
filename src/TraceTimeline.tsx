@@ -1,3 +1,4 @@
+import { sampleContext } from './sampleContext.ts'
 import { useState } from 'react'
 import { CalendarDays, ChevronDown, FileText, Handshake, ListFilter, Store } from 'lucide-react'
 import { timeKinds } from './downstream.ts'
@@ -16,29 +17,31 @@ type Props = {
 function DateLabel({ edge, published }: {edge: TraceEdge; published: boolean}) {
   return <div className="chron-date">
     <strong>{published || !edge.trade ? dotDate(edge.disclosed) : edge.when}</strong>
-    {(published || edge.trade?.latest.timing !== 'unknown') &&
-      <small>{published || !edge.trade ? '资料披露' : timeKinds[edge.trade.latest.timing]}</small>}
+    {(published || edge.record?.timing !== 'unknown') &&
+      <small>{published || !edge.trade ? '资料披露' : timeKinds[edge.record.timing]}</small>}
   </div>
 }
 
 function Event({edge, published, select}: {edge: TraceEdge; published: boolean; select: () => void}) {
   const [open, set] = useState(false)
-  const source = edge.trade?.latest.refs[0] ?? edge.samples?.[0].sources[0]
+  const context = edge.trade && sampleContext(edge.trade)
+  const source = edge.record?.refs[0] ?? edge.samples?.[0].sources[0]
   return <li className={'chron-entry' + (open ? ' expanded' : '')}>
     <DateLabel edge={edge} published={published} />
     <div className="chron-card">
       <button className="chron-open" aria-expanded={open} onClick={() => { if (!open) select(); set(!open) }}>
         <span className="chron-path">
           <span className="chron-name"><FoodArt art={edge.supplier.art}/>{edge.supplier.name}</span>
-          <span className={'chron-mid' + (edge.basis === '抽检关联' ? ' sampled' : '')}>
-            <span>{edge.via ? <><Handshake size={15}/>经 {edge.via}</> : edge.basis}</span>
+          <span className={'chron-mid' + (edge.basis === '抽检关联' || edge.record?.sale ? ' sampled' : '')}>
+            <span>{edge.via ? <><Handshake size={15}/>经 {edge.via}</> : edge.record?.sale ? '财报客户' : edge.basis}</span>
           </span>
           <span className="chron-name"><Store size={17}/>{edge.target.name}</span>
         </span>
         <EdgeBadge edge={edge}/><ChevronDown size={18}/>
       </button>
       <div className="chron-sub">
-        <div>{edge.product}
+        <div>{edge.product}{context && <span className={'timeline-role role-label ' + context.role}>
+            {context.shortLabel}</span>}
           {(!edge.trade || published) && <span> · {edge.when}{published && edge.via && edge.trade ? ' ' + edge.basis : ''}</span>}
         </div>
         {source && <a href={source.url} target="_blank" rel="noopener noreferrer" title={source.title}>

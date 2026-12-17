@@ -17,6 +17,7 @@ import './filters.css'
 import './downstream.css'
 import './traces.css'
 import './workbench.css'
+import './sampleNotice.css'
 
 function Masthead() {
   const { page, go, setOverlay, entries } = useApp()

@@ -1,3 +1,5 @@
+import { sampleContext, scopes } from './sampleContext.ts'
+import { SampleNotice, Connection } from './SampleNotice.tsx'
 import { Disclosure } from './Disclosure.tsx'
 import { TraceSwitch, TraceViews } from './TraceViews.tsx'
 import { TraceTimeline } from './TraceTimeline.tsx'
@@ -16,7 +18,7 @@ import type { Review, Supply, SupplyStatus } from './data/downstream/schema.ts'
 import {
   activeCount, recentFrom, byUpstream, countBuyers, coverages, covered, defaultDirectory, directoryHash, directoryReviews,
   directoryRows, directoryCsv, kinds, locations, orderings, parseDirectory, reviewsCsv, reviewIndex,
-  statusAt, statuses, timeKinds, whenLabel, type DirectoryFilter, type Relation,
+  statusAt, statusLabel, statuses, timeKinds, whenLabel, type DirectoryFilter, type Relation,
 } from './downstream.ts'
 import { byName } from './regions.ts'
 import { csvText, downloadCsv } from './merchantCsv.ts'
@@ -29,6 +31,7 @@ const supplierOptions = [{ label: '全部供应商', value: '' }, ...suppliers.m
 const regionOptions = [{ label: '下游地区', value: '' }, ...locations.map(s => ({ label: s, value: s })),
   { label: '地区未列明', value: 'unknown' }]
 const kindOptions = [{ label: '全部业态', value: '' }, ...Object.entries(kinds).map(([value, label]) => ({ value, label }))]
+const scopeOptions = [{ label: '全部关系', value: '' }, ...Object.entries(scopes).map(([value, label]) => ({ value, label }))]
 const timingOptions = [{ label: '时间依据', value: '' }, ...Object.entries(timeKinds).map(([value, label]) => ({ value, label }))]
 const sortOptions = Object.entries(orderings).map(([value, label]) => ({ value, label }))
 const statusKeys: (SupplyStatus | '')[] = ['', 'current', 'recent', 'history', 'uncertain', 'ended']
@@ -104,28 +107,29 @@ function RelationRow({ row }: { row: Relation }) {
   const { supplier, latest: s, records } = row
   const status = statusAt(s, reviewedOn)
   const ref = s.refs[0]
+  const context = sampleContext(row)
   const location = s.place || '地区未列明'
   const label = s.timing === 'unknown' ? timeKinds.unknown : whenLabel(s)
   return <li className={'flow-row' + (expanded ? ' expanded' : '')}>
     <div className="flow-columns">
       <div className="flow-customer">
         <button aria-expanded={expanded} aria-controls={contentId} onClick={() => toggle(!expanded)}
-          aria-label={s.name + '与' + supplier.name + '的供货依据'}>
+          aria-label={s.name + '与' + supplier.name + (s.sale ? '的交易依据' : '的供货依据')}>
           {s.name}
         </button>
         <small>{kinds[s.kind]} · {location}</small>
       </div>
       <div className="flow-producer">
         <FoodArt art={supplier.art} />
-        <div><strong>{supplier.name}</strong><small>{s.product}</small></div>
+        <div><strong>{supplier.name}</strong><small>{s.via ? '经中间商 · ' : s.sale ? '财报客户 · ' : ''}{s.product}</small></div>
       </div>
       <div className="flow-time">
         <strong>{label}</strong>
         <small>{s.basis}{records.length > 1 && ' · 共 ' + records.length + ' 条'}</small>
       </div>
       <div className="flow-state">
-        <span className={'supply-badge ' + status}>{statuses[status]}</span>
-        {s.via && <small>经中间商</small>}
+        <span className={'supply-badge ' + status}>{statusLabel(s, status)}</span>
+        <small className={'role-label ' + context.role}>{context.shortLabel}</small>
       </div>
       <div className="flow-publisher">
         <a href={ref.url} target="_blank" rel="noopener noreferrer" title={ref.title + ' · ' + ref.locator}>
@@ -137,14 +141,15 @@ function RelationRow({ row }: { row: Relation }) {
     </div>
     <div className="flow-details" id={contentId} hidden={!expanded}>
       {expanded && <>
-        <div className="flow-route">
-          <span>{supplier.fullName}</span><ArrowRight size={16} />
+        <div className="flow-inspection"><SampleNotice row={row}/><Connection row={row}/></div>
+        <div className={'flow-route' + (s.sale ? ' reported' : '')}>
+          <span>{supplier.fullName}</span>{s.sale ? <Link2 size={16} /> : <ArrowRight size={16} />}
           {s.via && <><span>经 {s.via}</span><ArrowRight size={16} /></>}
           <span>{s.full}</span>
         </div>
         {records.map((item,i) => <Observation item={item} key={i} />)}
         <div className="flow-jump">
-          <button className="subtle" onClick={() => open({ side: 'supplier', id: supplier.id })}>查看上游抽检档案</button>
+          <button className="subtle" onClick={() => open({ side: 'supplier', id: supplier.id, date:context.incident.date })}>查看上游抽检档案</button>
           <button className="trace-link" onClick={() => go('downstream', { supplier: supplier.id })}>
             该供应商全部下游<ArrowRight size={15} />
           </button>
@@ -208,6 +213,10 @@ function DirectoryFilters({ f, close, apply }: {
       </fieldset>
       <fieldset>
         <legend>记录</legend>
+        <div className="field-line"><span>与不合格样品的关系</span>
+          <SelectControl label="抽检关联" value={draft.scope} options={scopeOptions}
+            onChange={scope => set({ ...draft, scope:scope as DirectoryFilter['scope'] })}/>
+        </div>
         <div className="field-line"><span>时间依据</span>
           <SelectControl label="时间依据" value={draft.timing} options={timingOptions}
             onChange={timing => set({ ...draft, timing:timing as DirectoryFilter['timing'] })}/>
@@ -263,6 +272,8 @@ function DirectoryContent({ f }: { f: DirectoryFilter }) {
   const nearby = all.filter(r => statusAt(r.latest) === 'recent').length
   const noActive = !activeCount && f.status === 'current'
   const size = isReview ? checks.length : filtered.length
+  const otherTrades = !size && f.scope === 'linked' && !isReview
+    ? directoryRows({...f,scope:''}).filtered.length : 0
   const exportSize = timeline?.shown.length ?? size
   const visual = !isReview && f.view !== 'list'
   function change(patch: Partial<DirectoryFilter>) { filterDirectory({ ...f, focus: '', ...patch }) }
@@ -281,14 +292,17 @@ function DirectoryContent({ f }: { f: DirectoryFilter }) {
   }
 
   const chips: [string, Partial<DirectoryFilter>][] = []
+  if (f.scope) chips.push([scopes[f.scope], { scope:'' }])
   if (f.supplier) chips.push([index.get(f.supplier)!.name, { supplier:'' }])
   if (f.category) chips.push([f.category, { category:'' }])
   if (f.kind) chips.push([kinds[f.kind], { kind:'' }])
   if (f.region) chips.push([f.region === 'unknown' ? '地区未列明' : f.region, { region:'' }])
   if (f.timing) chips.push([timeKinds[f.timing], { timing:'' }])
   if (f.sort !== defaultDirectory.sort && f.view !== 'timeline') chips.push([orderings[f.sort], { sort:defaultDirectory.sort }])
+  const onlySales = filtered.length > 0 && filtered.every(r => r.latest.sale)
   const total = isReview ? size + ' 家供应商' : timeline
     ? new Set(timeline.shown.map(e => e.key)).size + ' 条供货关系 · ' + exportSize + ' 条记录'
+    : onlySales ? countBuyers(filtered) + ' 家财报客户'
     : size + ' 条供货关系 · ' + countBuyers(filtered) + ' 个下游名称'
 
   return <section className={'flow-page workbench' + (visual ? ' is-visual' : '')}>
@@ -341,12 +355,13 @@ function DirectoryContent({ f }: { f: DirectoryFilter }) {
       {!isReview && selected && (!visual || !size) && <ReviewCard review={selected}
         clear={() => change(f.supplier ? { supplier: '' } : { q: '' })}/>}
       {!size ? <Empty icon={FileSearch}
-        title={noActive ? '尚无可确认的当前供货' : selected && !byUpstream.get(selected.id)!.length
+        title={otherTrades ? '未查到能对应不合格样品的记录' : noActive ? '尚无可确认的当前供货' : selected && !byUpstream.get(selected.id)!.length
           ? '这家供应商的下游尚未确认' : '没有符合条件的记录'}
-        hint={noActive ? '历史交易、品牌合作或单次中标都不能证明仍在供货。未能确认，也不代表已经停供。'
+        hint={otherTrades ? '有公开往来记录，但没有证据把这些往来与不合格样品联系起来。' : noActive ? '历史交易、品牌合作或单次中标都不能证明仍在供货。未能确认，也不代表已经停供。'
           : selected && !byUpstream.get(selected.id)!.length ? '上方保留了本次查到的公开资料和未列入名单的原因。'
           : '可以改用企业全称、品牌名或商品名搜索，或清除筛选条件。'}
-        actions={noActive && all.length ?
+        actions={otherTrades ? <button className="secondary" onClick={() => change({scope:''})}>查看其他往来（{otherTrades}）</button>
+          : noActive && all.length ?
           <>{!!nearby && <button className="primary" onClick={() => change({status:'recent',year:''})}>查看近期供货（{nearby}）</button>}
             <button className="secondary" onClick={() => change({ status: '', year:'' })}>查看已有供货记录</button></>
           : <button className="secondary" onClick={() => filterDirectory({ view: f.view })}>查看全部</button>}
@@ -370,13 +385,15 @@ function DirectoryContent({ f }: { f: DirectoryFilter }) {
     </Modal>}
     {rules && <Modal title="怎样确认供货关系？" close={() => setRules(false)}>
       <div className="about-text">
+        <h3>交易与抽检分开看</h3><p>在「筛选」中可按抽检关联查询。受检单位以通报中列出的被抽样单位为准。经手方由同一批次的通报或追溯材料明确列出。纯销售关系不能证明买家收到该批产品，品牌和其他分店也不能套用检验结论。</p>
+        <p>「通报可追溯的批次」只保留有明确样品依据的记录，时间和次数按匹配的交易计算。「未证实关联问题批次」只列所有记录都未匹配的上下游组合。图中虚线连接的财报客户只表示公司销售往来。历史交易按时间归入「历史供货」，不能据此确认具体交货。</p>
         <h3>当前供货</h3><p>截至 {dotDate(reviewedOn)}，有覆盖该日的实际履约记录或供需方对持续供货的明确确认。仅有合同、入围或最近一次采购都不够。</p>
         <h3>近期供货</h3><p>以核查日为准，往前推六个月，含 {dotDate(recentFrom)} 和 {dotDate(reviewedOn)}。购销、配送或当时明确在供的记录落在期间内即可。只给出范围时，整个可确认区间须落在近半年内。不能据此认定今天仍在供货。</p>
         <h3>历史供货与时间待核</h3><p>能确认最近一次记录早于 {dotDate(recentFrom)}，标为历史供货。仅确认曾供货，日期缺失或统计期跨过分界日，标为时间待核。半年报不按报告发布日计入近期。</p>
         <h3>曾停采</h3><p>资料明确记载曾经停止采购，未必永久停止，仅限所列主体。</p>
         <h3>时间和来源</h3><p>优先显示实际购销时间。报告期只说明期内有销售，在供披露只说明当时的情况。批次、抽样、采访和通报日期不会填作送货日。点击下游名称可查看完整路径和出处。</p>
         <h3>统计范围</h3><p>同一供应商与下游按披露全称合并，分店分开。下游名称按公司、门店或品牌原名去重，不等同于独立法人数量。品牌记录不推及所有门店。地区按披露的下游所在地筛选。默认先看当前和近期供货，再按业态、可确认时间排列。上游品类以抽检档案为准。时间线逐条展示所选关系的资料，按年份筛选和导出单条记录。精确到年或月时保留原精度，区间按截止日排序，不能视作送货日。</p>
-        <p>下游资料单独整理，不纳入不合格样品和批量拉黑。公开资料不能覆盖全部订单，未收录不代表没有往来。</p>
+        <p>供货关系本身不计入不合格样品，也不参与批量拉黑。公开资料不能覆盖全部订单，未收录不代表没有往来。</p>
       </div>
     </Modal>}
   </section>

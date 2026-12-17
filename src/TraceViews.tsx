@@ -1,3 +1,5 @@
+import { SampleNotice } from './SampleNotice.tsx'
+import { sampleContext } from './sampleContext.ts'
 import { useEffect, useRef, useState } from 'react'
 import { ChevronDown, ChartNoAxesGantt, Columns3, ArrowRightLeft, Route, LayoutGrid, List, Network, Store, Warehouse } from 'lucide-react'
 import { Disclosure } from './Disclosure.tsx'
@@ -111,16 +113,18 @@ export function TraceViews({mode,rows,focus,pivot,onSelect}: Props) {
     label:'切换' + primary, value:String(index), options, onChange:(n:string) => choose(groups[Number(n)][0]),
   } : undefined
   const title = trade ? '供货' : '抽检'
+  const salesOnly = trade && current.every(edge=>!!edge.record?.sale)
   return <section className={'trace-stage ' + (list ? 'split-stage' : 'graph-stage')} aria-label={title + (list ? '分栏对照' : '关系图')}>
     <div className="trace-browser">
       <header className="trace-bar">
         <div className="trace-context">
-          <h2><Route size={19}/>{title}{list ? '对照' : '路径'}</h2>
+          <h2><Route size={19}/>{salesOnly ? '客户关系' : title + (list ? '对照' : '路径')}</h2>
           {!list && <span>{current.length} 个{secondary}</span>}
         </div>
         <button className="trace-turn" onClick={turn}><ArrowRightLeft size={15}/>{reverse ?
           trade ? '从供应商查' : '从上游查' : trade ? '从下游查' : '从商户查'}</button>
       </header>
+      {active.trade && <SampleNotice row={active.trade}/>}
       <div className="trace-stage-body" ref={rails}>
         {list ? <>
           <div className="trace-rail rail-one">
@@ -137,7 +141,7 @@ export function TraceViews({mode,rows,focus,pivot,onSelect}: Props) {
             <div className="trace-rail-list" role="region" aria-label={secondary + '列表'} tabIndex={0}>
               {current.map(edge => <button key={edge.key} aria-pressed={edge.key === active.key} onClick={() => select(edge)}>
                 <EntityName edge={edge} upstream={reverse}/>
-                <span className="rail-path">{edge.via ? '经 ' + edge.via + ' · ' : ''}{edge.product}</span>
+                <span className="rail-path">{edge.via ? '经 ' + edge.via + ' · ' : ''}{edge.product}{edge.trade && ' · ' + sampleContext(edge.trade).shortLabel}</span>
                 <span className="rail-date"><EdgeBadge edge={edge}/>{edge.when}{edge.count > 1 && ' 等 ' + edge.count + ' 条'}</span>
               </button>)}
             </div>
@@ -146,7 +150,7 @@ export function TraceViews({mode,rows,focus,pivot,onSelect}: Props) {
       </div>
     </div>
     <EvidenceColumn edge={active} reverse={reverse} pivot={turn} outside={outside}/>
-    {show && <Modal title={title + '路径与凭据'} close={() => setShow(false)} drawer>
+    {show && <Modal title={active.record?.sale ? '客户关系与凭据' : title + '路径与凭据'} close={() => setShow(false)} drawer>
       <TraceEvidence edge={active} reverse={reverse} close={() => setShow(false)} pivot={turn} outside={outside}/>
     </Modal>}
   </section>

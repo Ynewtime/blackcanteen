@@ -14,14 +14,14 @@ const reports = {
   '2021': ['AN202204291562344585', '2022-04-29', 14],
 } as const
 
-const brands: Record<string, Citation> = {
+const brands: Record<string, Citation & {brand: string}> = {
   '深圳秦海餐饮管理有限公司': {
-    publisher: '绵阳职业技术学院就业信息网', title: '深圳秦海餐饮管理有限公司招聘介绍', date: '2026-10-27',
+    brand: '老碗会', publisher: '绵阳职业技术学院就业信息网', title: '深圳秦海餐饮管理有限公司招聘介绍', date: '2026-10-27',
     url: 'https://jyc.mypt.edu.cn/index/index/employjobdetail.html?data=MDAwMDAwMDAwMJG6n3_Ed6imi4qQtLh6lt2KubKXxoi3i7igr7-BZHxnkLZ9i8WGpNOaaKLSxKCalom6mNs',
     locator: '企业介绍中的老碗会，仅用于核对品牌',
   },
   '江苏和府餐饮管理有限公司': {
-    publisher: '澎湃新闻', title: '和府捞面客服回应及企业背景', date: '2026-01-07',
+    brand: '和府捞面', publisher: '澎湃新闻', title: '和府捞面客服回应及企业背景', date: '2026-01-07',
     url: 'https://m.thepaper.cn/newsDetail_forward_32335140',
     locator: '末段援引官网与小程序，仅用于核对和府捞面与江苏和府餐饮的品牌关系',
   },
@@ -41,7 +41,8 @@ function sale(when: keyof typeof reports, name: string, full: string, amount: st
   }
   const coverage = kind === '其他' ? '未披露具体品项、交付日期及后续买家。' : '仅确认公司层面的交易，未披露具体门店、品项或交付日期。'
   return {
-    id: 'longsheng', name, full, kind, place, product: '公司销售额（品项未披露）',
+    id: 'longsheng', name, full, kind, place, product: '品项未披露',
+    sale: { amount, brand: brands[full]?.brand },
     timing: 'report', when, basis: '销售报告期', state: 'history',
     note: '龙盛股份披露对该客户的销售额为 ' + amount + ' 元。' + coverage,
     refs: brands[full] ? [ref, brands[full]] : [ref],

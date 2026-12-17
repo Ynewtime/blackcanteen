@@ -12,7 +12,7 @@ for (const scope of ['home','downstream']) {
     const broken:Record<string,number[]> = {}
     const paths = scope==='home' ?
       ['mode=graph&focus=fengshi%2Fnalati','mode=columns&side=partner','mode=timeline&side=partner'] :
-      ['view=graph&supplier=fengshi','view=graph&pivot=down&q=上海盒马物联网','view=columns&pivot=down','view=timeline']
+      ['view=graph&supplier=fengshi','view=graph&region=广东+·+深圳','view=graph&pivot=down&q=上海盒马物联网','view=columns&pivot=down','view=timeline']
     for (const path of paths){
       await page.goto('/#/'+scope+'?'+path)
       await page.locator('.trace-stage,.chronology').waitFor()
@@ -27,7 +27,7 @@ for (const scope of ['home','downstream']) {
             '.lookup-inner','.lookup-controls','.workspace-nav','.workspace-options','.flow-page','.flow-actions','.query-chips','.flow-check',
             '.trace-switch','.trace-switch button','.trace-bar','.trace-browser','.trace-turn','.disclosure-trigger',
             '.map-root','.map-stage','.map-board','.map-group','.map-leaf','.map-leaf-meta','.map-key','.middle-purchase',
-            '.trace-steps','.trace-evidence','.trace-facts','.trace-summary','.trace-rail','.trace-rail-list','.trace-rail-list > button','.trace-name','.trace-name strong',
+            '.inspection-note','.inspection-line','.connection-note','.trace-facts dt','.trace-steps','.trace-evidence','.trace-facts','.trace-summary','.trace-rail','.trace-rail-list','.trace-rail-list > button','.trace-name','.trace-name strong',
             '.chronology','.chron-overview','.chron-years','.chron-tools','.chron-entry','.chron-open','.chron-name','.chron-sub',
             '.modal-content','.modal-scroll','.supply-badge','.flow-filter-toggle','.trace-origin','.merchant-intro','.search-box',
             '.select-control','.trace-context b','.trace-rail h3','.trace-proof-pane','.rail-date','.trace-date']

@@ -65,10 +65,10 @@ test('all claims have sources, references are deduplicated and use dated HTTPS l
 test('public material equals the failed samples from the source, including trade records and penalties', () => {
   const expected = sourceSuppliers.flatMap(s => s.links.filter(l => (l.test ?? l.evidence) === '抽检不合格'))
   assert.deepEqual(suppliers.flatMap(s => s.links), expected)
-  assert.equal(expected.length, 64)
-  assert.equal(outlets.size, 59)
+  assert.equal(expected.length, 68)
+  assert.equal(outlets.size, 63)
   assert.equal(suppliers.length, 53)
-  assert.equal(reports.length, 62)
+  assert.equal(reports.length, 65)
   for (const { supplier, event } of reports) {
     assert.ok(supplier.links.some(l => l.eventDate === event.date))
   }
@@ -123,7 +123,7 @@ test('documented intermediaries are explanatory only, cannot become unstated fai
     assert.deepEqual(connectedTo(id), [])
     assert.ok(!connectedTo('fengshi').some(p=>p.id===id))
   }
-  assert.equal(find('冯氏').partners.length, 4)
+  assert.equal(find('冯氏').partners.length, 8)
   assert.deepEqual(find('小邓蔬菜店').partners, [])
   assert.deepEqual(connectedTo('nalati').map(p=>p.id), ['fengshi'])
   assert.ok(!connectedTo('qr-qinling').some(p=>p.id==='qr-rantun'))
@@ -175,12 +175,12 @@ test('sorting after intersections is stable and counts unique merchants separate
     const dates = searchCatalog('', '', sort).partners.map(p=>recordDate(p.incoming[0]))
     assert.deepEqual(dates, sort === 'earliest' ? dates.toSorted() : dates.toSorted().reverse())
   }
-  assert.equal(searchCatalog('冯氏 姜', '', 'latest').partners.length, 3)
+  assert.equal(searchCatalog('冯氏 姜', '', 'latest').partners.length, 6)
   assert.deepEqual(find('').found.map(s=>s.supplier), suppliers)
 })
 
 test('trade and shop subsets, and every CSV data row include a failed sample', () => {
-  for (const [kind, n, m] of [['stores',32,35],['shops',19,21]] as const) {
+  for (const [kind, n, m] of [['stores',36,39],['shops',19,21]] as const) {
     const { partners } = searchCatalog('', '', 'latest', { ...noFilters, kind, proof:'trade' })
     assert.equal(partners.length,n)
     assert.equal(partners.flatMap(p=>p.incoming).length,m)

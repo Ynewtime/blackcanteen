@@ -28,7 +28,7 @@ test('the dated supplier audit covers the same 53 suppliers, including negative 
   }
   assert.equal(select({ supplier: 'qiming' }).length, 0)
   assert.equal(select({ q: '大福来' }).length, 0)
-  assert.equal(outlets.size, 59)
+  assert.equal(outlets.size, 63)
   assert.ok(![...entities.values()].some(e => e.name === '海底捞'))
   assert.doesNotMatch(JSON.stringify(supplies), /抽检合格|深圳大福来|DBJ26440300003772161|黑胡椒粉/)
 })
@@ -139,7 +139,10 @@ test('each CSV row is one distinct relationship or one supplier and carries its 
   const reviewRows = reviewsCsv(reviews)
   assert.equal(reviewRows.find(r => r[0] === '福州齐明食品有限公司')!.at(-1), '未确认下游')
   const order = directoryCsv(select({q: '瑞江 橙子'}))[1]
-  assert.match(order.at(-3)!, /橙子/)
+  assert.equal(order[csv[0].indexOf('商品或记录范围')], '橙子')
+  assert.equal(order[csv[0].indexOf('同一关系的其他记录')], '')
+  assert.equal(select({q:'瑞江 草莓 橙子'}).length,0)
+  assert.equal(select({q:'瑞江 草莓'})[0].records[0].sample,undefined)
   for (const {supplier,latest} of relationships) {
     const buyers = reviewRows.find(row => row[0] === supplier.fullName)!.at(-1)!
     assert.ok(buyers.includes(latest.full) && buyers.includes(whenLabel(latest)))

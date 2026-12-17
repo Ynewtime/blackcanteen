@@ -1,3 +1,4 @@
+import { sampleRole, sampleSummary, scopes, type Scope } from './sampleContext.ts'
 import type { TimelineFilters, TraceMode } from './tracing.ts'
 import { categories, dotDate, index, matches, namesOf } from './catalog.ts'
 import { byName } from './regions.ts'
@@ -9,6 +10,12 @@ import type { Category, Supplier } from './data/schema.ts'
 export const statuses = {
   current: '当前供货', recent: '近期供货', history: '历史供货', uncertain: '时间待核', ended: '曾停采',
 } as const
+// Reports confirm historical sales at company level. The date filter still
+// groups these with other dated history, without implying a specific delivery.
+export function statusLabel(item: Supply, status: SupplyStatus = statusAt(item)) {
+  return item.sale && status === 'history' ? '历史交易' : statuses[status]
+}
+
 export const kinds = {
   '餐饮': '餐饮品牌与门店', '商超': '生鲜与商超', '小店': '小店与摊位', '其他': '其他企业',
 } as const
@@ -127,6 +134,7 @@ export const timeKinds = { trade: '购销时间', report: '销售报告期', sta
 export const coverages = { known: '已查到下游', missing: '未确认下游' } as const
 
 export type DirectoryFilter = TimelineFilters & {
+  scope: Scope | ''
   category: Category | ''
   pivot: 'up' | 'down'
   focus: string
@@ -137,7 +145,7 @@ export type DirectoryFilter = TimelineFilters & {
 }
 export const defaultDirectory: DirectoryFilter = {
   axis: 'trade', direction: 'newest', year: '',
-  category: '', pivot: 'up', focus: '', q: '', supplier: '', kind: '', region: '', status: '', sort: 'priority', view: 'list', coverage: '', timing: '',
+  scope: '', category: '', pivot: 'up', focus: '', q: '', supplier: '', kind: '', region: '', status: '', sort: 'priority', view: 'list', coverage: '', timing: '',
 }
 
 export function directoryHash(fields: Partial<DirectoryFilter> = {}) {
@@ -155,6 +163,7 @@ export function parseDirectory(hash: string): DirectoryFilter | undefined {
   const next = { ...defaultDirectory, ...Object.fromEntries(p) }
   if (Object.keys(next).some(k => !Object.hasOwn(defaultDirectory, k))
     || (next.supplier && !reviewIndex.has(next.supplier))
+    || (next.scope && !Object.hasOwn(scopes, next.scope))
     || (next.status && !Object.hasOwn(statuses, next.status))
     || (next.kind && !Object.hasOwn(kinds, next.kind))
     || (next.region && !locations.includes(next.region) && next.region !== 'unknown')
@@ -167,7 +176,7 @@ export function parseDirectory(hash: string): DirectoryFilter | undefined {
     || (next.focus && !relationships.some(row => row.key === next.focus))
     || (next.timing && !Object.hasOwn(timeKinds, next.timing))
     || (next.coverage && !Object.hasOwn(coverages, next.coverage))
-    || (next.view === 'reviews' ? !!(next.focus || next.category || next.pivot !== 'up' || next.timing || next.status || next.kind || next.region || next.supplier || next.sort !== defaultDirectory.sort) : !!next.coverage)
+    || (next.view === 'reviews' ? !!(next.focus || next.scope || next.category || next.pivot !== 'up' || next.timing || next.status || next.kind || next.region || next.supplier || next.sort !== defaultDirectory.sort) : !!next.coverage)
     || next.q.length > 100) return undefined
   return next
 }
@@ -184,14 +193,25 @@ const sorts: Record<DirectoryFilter['sort'], (a: Relation, b: Relation) => numbe
 }
 
 export function directoryRows(f: DirectoryFilter) {
-  const all = relationships.filter(({ supplier, latest, records }) => {
-    if (f.category && supplier.category !== f.category) return false
-    if (f.supplier && supplier.id !== f.supplier) return false
-    if (f.kind && latest.kind !== f.kind) return false
-    if (f.timing && latest.timing !== f.timing) return false
-    if (f.region === 'unknown' ? !!latest.place : (f.region && latest.place !== f.region && !latest.place.startsWith(f.region + ' · '))) return false
-    return matches(f.q, ...namesOf(supplier), supplier.category, latest.name, latest.full, latest.place, kinds[latest.kind],
-      ...records.flatMap(s => [s.product, s.via, s.basis]))
+  // Match an actual observation before date ordering. A later, unrelated
+  // purchase must not replace the inspected transaction in a batch-only view.
+  const rows = f.scope === 'unlinked' ? relationships.filter(row => sampleRole(row) === 'unlinked')
+    : f.scope ? groupSupplies(supplies.filter(s => s.sample && (f.scope === 'linked' || s.sample.role === f.scope)))
+    : relationships
+  // Match all search terms on a single record. A search for strawberries
+  // must not inherit a shop's failed inspection of oranges from another day.
+  const all = rows.flatMap(row => {
+    const { supplier, latest, records } = row
+    if (f.category && supplier.category !== f.category) return []
+    if (f.supplier && supplier.id !== f.supplier) return []
+    if (f.kind && latest.kind !== f.kind) return []
+    if (f.region === 'unknown' ? !!latest.place : (f.region && latest.place !== f.region && !latest.place.startsWith(f.region + ' · '))) return []
+    if (!f.q.trim() && !f.timing) return [row]
+    const found = records.filter(s => (!f.timing || s.timing === f.timing) && matches(f.q,
+      ...namesOf(supplier), supplier.category, s.name, s.full, s.place, kinds[s.kind],
+      s.product, s.via, s.basis, s.sale && '财报客户 公司销售额'))
+    if (!found.length) return []
+    return [found.length === records.length ? row : {...row, records:found, latest:found[0]}]
   }).sort(sorts[f.sort])
   const filtered = f.status ? all.filter(r => statusAt(r.latest, reviewedOn) === f.status) : all
   return { all, filtered }
@@ -206,18 +226,20 @@ export function countBuyers(rows: Relation[]) {
   return new Set(rows.map(r => r.latest.full)).size
 }
 
-export const method = '人工核查至 ' + reviewedOn + '。近期供货指 ' + recentFrom + ' 至 ' + reviewedOn + ' 有明确供货记录，不代表持续供货。供货记录不能证明收到了问题批次。未见续供证据，也不能推定已停供。'
+export const method = '人工核查至 ' + reviewedOn + '。近期供货指 ' + recentFrom + ' 至 ' + reviewedOn + ' 有明确供货记录，不代表持续供货。单凭交易不能认定收到问题批次。抽检与经手情况仅限注明的样品。未见续供证据，也不能推定已停供。'
 
 export function directoryCsv(rows: Relation[]) {
   const header = ['供应商', '下游名称', '下游全称或品牌', '业态', '下游地区', '关系状态', '最近可确认时间', '时间含义',
-    '中间商', '商品或记录范围', '其他时间信息', '供货说明', '主要来源', '主要来源日期', '原文定位', '原文链接', '补充来源', '资料条数', '同一关系的其他记录', '状态依据', '核查说明']
-  return [header, ...rows.map(({ supplier, latest: s, records }) => {
+    '中间商', '商品或记录范围', '其他时间信息', '供货说明', '主要来源', '主要来源日期', '原文定位', '原文链接', '补充来源', '资料条数', '同一关系的其他记录', '状态依据',
+    '与不合格样品的关系', '关联说明', '上游收录原因（限该样品）', '实际受检单位', '抽检样品所列时间', '抽检披露日', '抽检原文定位', '抽检原文', '核查说明']
+  return [header, ...rows.map(row => {
+    const { supplier, latest: s, records } = row
     const [ref, ...rest] = s.refs
     const extra = [...rest, ...records.slice(1).flatMap(r => r.refs)].map(r => r.publisher + ' ' + r.date + ' ' + r.locator + ' ' + r.url)
     const earlier = records.slice(1).map(r => [whenLabel(r), r.basis, r.product, r.refs[0].locator].join(' · '))
     return [supplier.fullName, s.name, s.full, kinds[s.kind], s.place || '未列明', statuses[statusAt(s, reviewedOn)],
       whenLabel(s), s.basis === timeKinds[s.timing] ? s.basis : timeKinds[s.timing] + ' · ' + s.basis, s.via || '', s.product, s.context || '', s.note,
-      ref.publisher + '《' + ref.title + '》', ref.date, ref.locator, ref.url, [...new Set(extra)].join(' / '), String(records.length), earlier.join(' / '), timingNote(s), method]
+      ref.publisher + '《' + ref.title + '》', ref.date, ref.locator, ref.url, [...new Set(extra)].join(' / '), String(records.length), earlier.join(' / '), timingNote(s), ...sampleSummary(row), method]
   })]
 }
 

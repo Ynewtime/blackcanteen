@@ -39,7 +39,7 @@ function incident(ref: ReturnType<typeof bulletin>, title: string, summary: stri
 export const shenzhen: Supplier[] = [
   {
     id: 'yongyi', name: '东莞永益食品', fullName: '东莞市永益食品有限公司',
-    place: place('广东', '东莞'), category: '调味配料', food: '调味品', art: 'sauce',
+    labelledProducer: true, place: place('广东', '东莞'), category: '调味配料', food: '调味品', art: 'sauce',
     keywords: ['凤球唛'],
     events: [
       incident(sz251231, '辣椒油过氧化值不合格', '正君远帆餐饮新桥佳华店的一份辣椒油样品标称由东莞永益食品生产。过氧化值项目不合格。详见附件 1 第 6099 项。'),
@@ -91,7 +91,7 @@ export const shenzhen: Supplier[] = [
   },
   {
     id: 'shengxuan', name: '东莞盛轩食品', fullName: '东莞市盛轩食品有限公司',
-    place: place('广东', '东莞'), category: '茶饮及冷食', food: '茶叶', art: 'tea',
+    labelledProducer: true, place: place('广东', '东莞'), category: '茶饮及冷食', food: '茶叶', art: 'tea',
     keywords: ['盛軒园', '盛轩园', '绿茶'],
     events: [
       incident(sz261216, '精选绿茶吡虫啉复检不合格', '百里桥商店的一份精选绿茶样品标称由东莞盛轩食品生产。吡虫啉项目不合格。复检维持原结论。详见附件 1 第 2952 项。'),
@@ -122,7 +122,7 @@ export const shenzhen: Supplier[] = [
   },
   {
     id: 'xiaoyuer', name: '四川小渝儿食品', fullName: '四川小渝儿食品有限责任公司',
-    place: place('四川', '广安', '武胜县'), category: '肉禽及制品', food: '凤爪', art: 'chicken',
+    labelledProducer: true, place: place('四川', '广安', '武胜县'), category: '肉禽及制品', food: '凤爪', art: 'chicken',
     events: [
       incident(sz251219, '山椒凤爪菌落总数不合格', '宏佰时尚百货的一份山椒凤爪样品标称由四川小渝儿食品生产。菌落总数项目不合格。详见附件 1 第 6964 项。'),
     ],
@@ -137,9 +137,9 @@ export const shenzhen: Supplier[] = [
   },
   {
     id: 'longsheng', name: '山东龙盛食品', fullName: '山东龙盛食品股份有限公司',
-    place: place('山东', '德州', '乐陵市'), category: '调味配料', food: '香辛料', art: 'spices',
+    labelledProducer: true, place: place('山东', '德州', '乐陵市'), category: '调味配料', food: '香辛料', art: 'spices',
     events: [
-      incident(sz251219, '五香粉二氧化硫残留不合格', '禾承达供应链的一份五香粉调味料系列样品标称由山东龙盛食品生产。二氧化硫残留量项目不合格。异议不成立，维持原结论。详见附件 1 第 3502 项。'),
+      incident(sz251219, '五香粉二氧化硫残留量不合格', '禾承达供应链的一份五香粉调味料系列样品标称由山东龙盛食品生产。二氧化硫残留量项目不合格。异议不成立，维持原结论。详见附件 1 第 3502 项。'),
     ],
     links: [
       result(sz251219, 3502, 'DBJ25440300003758589',
@@ -158,7 +158,7 @@ export const shenzhen: Supplier[] = [
   },
   {
     id: 'chunshui', name: '广东春水堂茶业', fullName: '广东春水堂茶业有限公司',
-    place: place('广东', '佛山', '南海区'), category: '茶饮及冷食', food: '茶叶', art: 'tea',
+    labelledProducer: true, place: place('广东', '佛山', '南海区'), category: '茶饮及冷食', food: '茶叶', art: 'tea',
     keywords: ['红茶'],
     events: [
       incident(sz261216, '红茶柠檬黄、亮蓝项目不合格', '平湖鑫瀜港批发商行的一份阿萨姆红茶样品标称由广东春水堂茶业生产。柠檬黄、亮蓝项目不合格。详见附件 1 第 857 项。'),
@@ -174,7 +174,7 @@ export const shenzhen: Supplier[] = [
   },
   {
     id: 'jinchunwang', name: '广东金春旺食品', fullName: '广东金春旺食品有限公司',
-    place: place('广东', '揭阳', '普宁市'), category: '果蔬及制品', food: '酸菜', art: 'pickle',
+    labelledProducer: true, place: place('广东', '揭阳', '普宁市'), category: '果蔬及制品', food: '酸菜', art: 'pickle',
     keywords: ['东春旺', '澄海酸菜'],
     events: [
       incident(sz251231, '澄海酸菜二氧化硫残留不合格', '炎淼餐饮店的一份澄海酸菜（免切）样品标称由广东金春旺食品生产。二氧化硫残留量项目不合格。详见附件 1 第 8762 项。'),
@@ -190,7 +190,7 @@ export const shenzhen: Supplier[] = [
   },
   {
     id: 'lishihao', name: '福建利是好食品', fullName: '福建利是好食品有限公司',
-    place: place('福建', '泉州', '石狮市'), category: '茶饮及冷食', food: '棒冰', art: 'popsicle',
+    labelledProducer: true, place: place('福建', '泉州', '石狮市'), category: '茶饮及冷食', food: '棒冰', art: 'popsicle',
     keywords: ['优の雪', '雪糕', '红豆棒冰'],
     events: [
       incident(sz251219, '红豆棒冰大肠菌群不合格', '上南太空蜗便利店的一份老红豆棒冰样品标称由福建利是好食品生产。大肠菌群项目不合格。详见附件 1 第 6786 项。'),
@@ -221,7 +221,7 @@ export const shenzhen: Supplier[] = [
   },
   {
     id: 'cailaotou', name: '惠州菜老头食品', fullName: '菜老头（惠州）食品科技有限公司',
-    place: place('广东', '惠州', '惠阳区'), category: '果蔬及制品', food: '酱腌菜', art: 'pickle',
+    labelledProducer: true, place: place('广东', '惠州', '惠阳区'), category: '果蔬及制品', food: '酱腌菜', art: 'pickle',
     keywords: ['酸豆角', '潮州咸菜'],
     events: [
       incident(sz261216, '潮州咸菜防腐剂混用比例不合格', '景鸿优选超市的一份潮州咸菜样品标称由惠州菜老头食品生产。防腐剂混合使用时各自用量占其最大使用量的比例之和项目不合格。详见附件 1 第 2206 项。'),
@@ -242,7 +242,7 @@ export const shenzhen: Supplier[] = [
   },
   {
     id: 'shuangyi', name: '重庆双亿食品', fullName: '重庆双亿食品有限公司',
-    place: place('重庆', '', '合川区'), category: '粮食及糕点', food: '土豆粉', art: 'noodles',
+    labelledProducer: true, place: place('重庆', '', '合川区'), category: '粮食及糕点', food: '土豆粉', art: 'noodles',
     keywords: ['粉道客', '粉丝'],
     events: [
       incident(sz251219, '土豆粉铝残留复检不合格', '维也纳厨嫂当家湘菜馆的一份土豆粉样品标称由重庆双亿食品生产。铝的残留量（干样品，以 Al 计）项目不合格。复检维持原结论。详见附件 1 第 7939 项。'),
@@ -255,7 +255,7 @@ export const shenzhen: Supplier[] = [
   },
   {
     id: 'zengqiao', name: '重庆曾巧食品', fullName: '重庆市曾巧食品有限公司',
-    place: place('重庆', '', '合川区'), category: '肉禽及制品', food: '鸡翅', art: 'wing',
+    labelledProducer: true, place: place('重庆', '', '合川区'), category: '肉禽及制品', food: '鸡翅', art: 'wing',
     keywords: ['乖媳妇'],
     events: [
       incident(sz251219, '糊辣鸡翅菌落总数不合格', '聚佳豪百货的一份糊辣鸡翅样品标称由重庆曾巧食品生产。菌落总数项目不合格。详见附件 1 第 8690 项。'),

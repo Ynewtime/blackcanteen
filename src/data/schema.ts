@@ -56,6 +56,8 @@ export type Link = {
   /** Attachment, row and published identifier. Never show a sample ID as a product barcode. */
   locator?: string
   sampleId?: string
+  /** Precise finding when one dated event covers different products or analytes. */
+  finding?: string
   mark?: string
 }
 
@@ -84,6 +86,8 @@ export type Supplier = Subject & {
   food: string
   art: Art
   scope?: string
+  /** The published inspection names this entity as the labelled producer. */
+  labelledProducer?: boolean
   /** Newest first. A link need not concern any of these problem batches. */
   events: [Incident, ...Incident[]]
   links: Link[]

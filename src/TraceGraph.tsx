@@ -1,5 +1,6 @@
 import { type CSSProperties, useId, useLayoutEffect, useRef, useState } from 'react'
 import { ChevronDown, Handshake, Layers3, Package, Store } from 'lucide-react'
+import { sampleContext, sampleRole } from './sampleContext.ts'
 import { placeName } from './regions.ts'
 import { connected, explainEdge, graphPages, productLabel, type Branch, type TraceEdge } from './tracing.ts'
 import { EdgeBadge } from './TraceEvidence.tsx'
@@ -16,7 +17,7 @@ type Props = {
 
 // Align connectors with the rendered nodes, including wrapped names and zoom.
 // DOM buttons remain keyboard navigable. SVG is only the visual layer.
-type Wire = { path: string; active: boolean; sample: boolean }
+type Wire = { path: string; active: boolean; sample: boolean; report: boolean }
 
 function Links({ groups, active, reverse }: {groups: Branch[]; active: TraceEdge; reverse: boolean}) {
   const ref = useRef<SVGSVGElement>(null)
@@ -39,7 +40,7 @@ function Links({ groups, active, reverse }: {groups: Branch[]; active: TraceEdge
         const end = b.left - origin.left, bottom = b.top + b.height / 2 - origin.top
         const mid = (x + end) / 2
         items.push({ path: ['M',x,y,'C',mid,y,mid,bottom,end - 3,bottom].join(' '),
-          active: highlighted, sample: evidence.basis === '抽检关联' })
+          active: highlighted, sample: evidence.basis === '抽检关联', report: !!evidence.record?.sale })
       }
       let index = 0
       groups.forEach((branch,i) => {
@@ -67,9 +68,9 @@ function Links({ groups, active, reverse }: {groups: Branch[]; active: TraceEdge
       refX="5.5" refY="3.5" orient="auto" markerUnits="userSpaceOnUse">
       <path d="M0 0L7 3.5 0 7 1.7 3.5Z" fill={kind === 'selected' ? '#cb481e' : '#91a39c'}/>
     </marker>)}</defs>
-    {wires.map(({path,active:chosen,sample},i) => <path key={i} d={path} fill="none"
-      stroke={chosen ? '#cb481e' : '#a8b7b0'} strokeWidth={chosen ? 2.1 : 1.45}
-      strokeDasharray={sample ? '4 4' : undefined} markerEnd={sample ? undefined : 'url(#' + id + (chosen ? 'selected':'plain') + ')'} />)}
+    {wires.map(({path,active:chosen,sample,report},i) => <path key={i} d={path} fill="none"
+      stroke={chosen ? (report ? '#357464' : '#cb481e') : '#a8b7b0'} strokeWidth={chosen ? 2.1 : 1.45}
+      strokeDasharray={report || sample ? '5 4' : undefined} markerEnd={report || sample ? undefined : 'url(#' + id + (chosen ? 'selected':'plain') + ')'} />)}
   </svg>
 }
 
@@ -77,11 +78,11 @@ function Middle({ branch, active, pick, style }: {
   branch: Branch; active: TraceEdge; pick: (edge: TraceEdge) => void; style?: CSSProperties
 }) {
   const { leaves: [first], middle } = branch
-  const report = first.trade?.latest.timing === 'report'
+  const report = first.record?.timing === 'report'
   const Via = first.via ? Handshake : report ? Layers3 : Package
-  const className = 'map-group' + (connected(branch,active) ? ' chosen' : '')
+  const className = 'map-group' + (report ? ' reported' : '') + (connected(branch,active) ? ' chosen' : '')
   const inner = <>
-    <span><Via size={15} />{first.via ? '经手方' : report ? '销售记录' : first.trade ? '商品' : '抽检样品'}</span>
+    <span><Via size={15} />{first.via ? '经手方' : report ? '财报客户' : first.record?.sample && branch.leaves.every(e=>e.record?.sample) ? '抽检商品' : first.trade ? '商品' : '抽检样品'}</span>
     <strong>{first.via || productLabel(first)}</strong>
     {first.via && <small>{productLabel(first)}</small>}
   </>
@@ -96,10 +97,14 @@ function Counterpart({ edge, reverse, active, pick }: {
 }) {
   const title = reverse ? edge.supplier.name : edge.target.name
   const area = reverse ? placeName(edge.supplier.place, true) : edge.target.place
-  return <button type="button" className="map-leaf" aria-pressed={edge === active}
+  const context = edge.trade && sampleContext(edge.trade)
+  return <button type="button" className={'map-leaf' + (edge.record?.sale ? ' reported' : '')} aria-pressed={edge === active}
       onClick={() => pick(edge)} title={title + ' · ' + (area || explainEdge(edge))}>
     <span className="map-leaf-name">{reverse ? <FoodArt art={edge.supplier.art}/> : <Store size={15}/>}
       <strong>{title}</strong></span>
+    {context && <span className={'leaf-role role-label ' + context.role}>
+      {edge.record?.sale ? '仅公司交易，未证实涉及该批次' : context.shortLabel}
+    </span>}
     <span className="map-leaf-meta"><EdgeBadge edge={edge}/><span>{edge.when}{edge.count > 1 && ' 等 ' + edge.count + ' 条'}</span></span>
   </button>
 }
@@ -111,18 +116,19 @@ export function TraceGraph({rows, active, reverse, pick, select, selector}: Prop
   const branches = pages[page]
   const visible = branches.flatMap(group => group.leaves)
   const many = pages.length > 1
+  const mixed = new Set(visible.map(e=>e.trade && sampleRole(e.trade))).size > 1
   const title = reverse && rows.some(e => e.target.name !== target.name) ? target.full : target.name
   const root = <>
     <span className="root-art">{reverse ? <Store size={29}/> : <FoodArt art={supplier.art}/>}</span>
     <small>{reverse ? trade ? '下游主体' : '被抽样商户' : trade ? '供应商' : '关联上游'}{selector && <ChevronDown size={14}/>}</small>
     <strong>{reverse ? title : supplier.name}</strong>
-    <span className="root-area">{reverse ? target.role : placeName(supplier.place, true)}</span>
+    <span className="root-area">{reverse ? active.record?.sale ? '财报客户' : target.role : placeName(supplier.place, true)}</span>
     {selector && <select aria-label={selector.label} value={selector.value} onChange={e => selector.onChange(e.currentTarget.value)}>
       {selector.options.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
     </select>}
   </>
   let start = 1
-  return <div className={'map-stage' + (trade ? '' : ' sample') + (reverse ? ' reverse' : '')}>
+  return <div className={'map-stage' + (trade ? active.record?.sale ? ' report' : '' : ' sample') + (reverse ? ' reverse' : '') + (mixed ? ' mixed' : '')}>
     <div className="map-board" style={{gridTemplateRows:'repeat(' + visible.length + ', minmax(5.4rem, auto))'}}>
       <div className="map-root" style={{gridColumn:reverse ? 3 : 1, gridRow:'1/-1'}}>{root}</div>
       {branches.map(branch => {
@@ -136,7 +142,7 @@ export function TraceGraph({rows, active, reverse, pick, select, selector}: Prop
     </div>
     <div className="map-narrow">
       <div className="map-root">{root}</div>
-      {branches.map(branch => <div key={branch.leaves[0].key} className={'mobile-branch' + (connected(branch,active) ? ' chosen' : '')}>
+      {branches.map(branch => <div key={branch.leaves[0].key} className={'mobile-branch' + (branch.leaves[0].record?.sale ? ' reported' : '') + (connected(branch,active) ? ' chosen' : '')}>
         <Middle branch={branch} active={active} pick={pick}/>
         {branch.leaves.map(edge => <Counterpart edge={edge} reverse={reverse} active={active} pick={pick} key={edge.key}/>)}
       </div>)}

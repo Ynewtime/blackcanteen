@@ -88,10 +88,10 @@ const sharedFields = new Map(suppliers.map(s => {
   const shared = labels.filter(label => !matches(label, ...products))
   return [s.id, [...searchTerms({ ...s, keywords: [] }), s.category, ...shared]]
 }))
-const eventFields = (e: Incident) => [e.title, e.status, e.date, '抽检不合格']
+const eventFields = (e: Incident, link?: Link) => [link?.finding ?? e.title, e.status, e.date, '抽检不合格']
 export const edgeFields = (edge: Link) => [
   ...searchTerms(edge.target), edge.target.kind, edge.item, edge.period, edge.evidence,
-  edge.sampleId, edge.locator, edge.mark, edge.test, hasTrade(edge) ? '购销记录 采购记录 进货记录' : '',
+  edge.sampleId, edge.locator, edge.mark, edge.finding, edge.test, hasTrade(edge) ? '购销记录 采购记录 进货记录' : '',
 ]
 
 // A standalone place means "near here". Do not make a city name inside a
@@ -238,7 +238,7 @@ export function searchCatalog(query: string, category: Category | '', sort: Sort
         if (!matchesKind(l.target, kind) || !matchesProof(l, proof) || !inRegion(l.target.place, partnerRegion)) return false
         if (allRows) return true
         const associated = incidentFor(s, l)
-        return matches(query, ...edgeBase, ...edgeFields(l), ...(associated ? eventFields(associated) : []))
+        return matches(query, ...edgeBase, ...edgeFields(l), ...(associated ? eventFields(associated, l) : []))
       })
       const events = s.events.filter(e => matches(query, ...fields, ...eventFields(e)))
       const linked = s.events.filter(e => links.some(l => l.eventDate === e.date))

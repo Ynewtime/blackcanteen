@@ -15,6 +15,10 @@ export type Supply = {
   kind: CustomerKind
   place: string
   product: string
+  /** Customer-table disclosure. Brand identification is separate from the sale. */
+  sale?: { amount: string; brand?: string }
+  /** An explicit cross-reference to one failed sample. A sale never implies a match. */
+  sample?: { target: string; date: string; role: 'tested' | 'handled' }
   state: RecordedState
   timing: TimeKind
   /** A transaction, bounded shipment window, sales period or confirmation of supply.

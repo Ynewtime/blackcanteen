@@ -5,8 +5,8 @@ import type { Citation, CustomerKind, Supply } from './schema.ts'
 
 // The inspection catalogue and the commercial relationship directory are
 // independent projections. A supplier name on the packaging by itself is never
-// evidence of a sale. Do not carry test results or personal data into this view.
-const enrolled = new Set(suppliers.map(s => s.id))
+// evidence of a sale. Only an explicit pointer can link the two projections.
+const enrolled = new Map(suppliers.map(s => [s.id, s.links]))
 const additionalReceipt: Citation = {
   publisher: '施甸县市场监管局', date: '2026-05-27',
   title: '云市监保施处罚〔2026〕18号', url: 'https://shidian.gov.cn/info/4501/3837343.htm',
@@ -35,7 +35,8 @@ function purchaseRefs(link: Link): [Citation, ...Citation[]] {
 export const purchases: Supply[] = []
 for (const s of sourceSuppliers) {
   // Separate citations for Furun and Xunxin below / in the additional disclosures.
-  if (!enrolled.has(s.id) || s.id === 'furun' || s.id === 'xunxin') continue
+  const failed = enrolled.get(s.id)
+  if (!failed || s.id === 'furun' || s.id === 'xunxin') continue
   for (const l of s.links) {
     if (l.purchase !== true) continue
     const p = l.target
@@ -46,9 +47,18 @@ for (const s of sourceSuppliers) {
     }).join(' → ')
     const place = [...new Set([p.place?.province, p.place?.city, p.place?.district])].filter(Boolean).join(' · ')
     const date = l.through || l.period.slice(0, 10).replaceAll('.', '-')
+    // Original source object for the inspected unit, or an explicitly named step
+    // on this same notice's route. Never associate by customer or date alone.
+    const matches = failed.filter(row => row === l || (row.via?.includes(p.id) && row.eventDate === l.eventDate &&
+      row.sources.some(ref => l.sources.some(other => other.url === ref.url))))
+    if (matches.length > 1) throw Error('核实该笔进货所涉的样品 ' + p.name)
+    const sample = matches[0] && {
+      target: matches[0].target.id, date: matches[0].eventDate!,
+      role: matches[0] === l ? 'tested' as const : 'handled' as const,
+    }
     const common = {
-      id: s.id, kind: kindOf(p), name: p.name, full: p.fullName || p.name, place, product: l.item,
-      state: 'history' as const, refs: purchaseRefs(l), via,
+      id: s.id, kind: kindOf(p), name: p.name, full: p.fullName || p.name, place, product: l.item, sample,
+      state: p.id === 'qr-changchun' ? 'ended' as const : 'history' as const, refs: purchaseRefs(l), via,
     }
 
     if (s.id === 'yn-qichun') {
@@ -68,6 +78,10 @@ for (const s of sourceSuppliers) {
       const details: Record<string, string> = {
         'xiaodeng': '小邓蔬菜店从冯氏购姜，次日售给那拉提西域餐饮店。',
         'nalati': '门店从小邓蔬菜店进货，留有进货单。监管部门追溯到前一天的冯氏配送。',
+        'dennis-yuqian': '新郑市监管部门查明该店从万邦农产品物流园的冯氏配送购入。门店保存了购进凭证和供货商营业执照。',
+        'qr-taishan': '新郑市通报列出 6 月 21 日的购进记录和供货企业。6 月 23 日为抽样日。',
+        'qr-shijiu': '通告第四项标题写「第十九大街店店」，正文写「第十九店」。同项只记一家。',
+        'qr-changchun': '通报列明购进日与数量。该店整改时曾停止向这一批姜的原采购处采买，未披露确切停采日。仅限这家店。',
         'qr-xizhan': '门店留有冯氏配送的销货清单和进货单，通报明确记载购进日期和数量。',
         'dennis-lt': '中原区市场监管局通过协查确认分公司从冯氏配送购入，次日送至' + (date === '2024-07-01' ? '秦岭路二店。' : '冉屯西路店。'),
         'xushui': '莲菜网于 2025 年 10 月 9 日和 12 日向该店配送两次，共 4 公斤。这里列最近一次收货日。',

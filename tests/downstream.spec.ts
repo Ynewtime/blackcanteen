@@ -92,7 +92,7 @@ test('search from home, verify a dated source and return from a supplier profile
   expect(sample).not.toContain('探鱼')
   await page.goto('/#/home/supplier/longsheng')
   await page.locator('.directory-link').click()
-  await expect(results(page)).toContainText('20 条供货关系')
+  await expect(results(page)).toContainText('20 家财报客户')
   await expect(rows(page).first().locator('.flow-time')).toContainText('2026 年上半年')
   await expect(rows(page).first().locator('.flow-publisher a')).toHaveAttribute('href', /#page=69$/)
   await expect(main(page)).not.toContainText('大福来')

@@ -1,5 +1,6 @@
 import { byMerchant, bySupplier, groupBy, hasTrade, type Side, type searchCatalog } from './catalog.ts'
 import { intermediaries } from './data/index.ts'
+import type { Supply } from './data/downstream/schema.ts'
 import type { Link, Partner, Supplier } from './data/schema.ts'
 import { placeName } from './regions.ts'
 import { kinds, relationships, statusAt, supplySortDate, whenLabel, type Relation } from './downstream.ts'
@@ -19,15 +20,17 @@ export type TraceEdge = {
   order: string
   disclosed: string
   count: number
-} & ({ trade: Relation; samples?: never } | { trade?: never; samples: Link[]; shop: Partner })
+} & ({ trade: Relation; record: Supply; samples?: never } | { trade?: never; record?: never; samples: Link[]; shop: Partner })
 
 const intermediates = new Map(relationships.map(({latest}) => [latest.full, latest.name]))
 
 export function tradeEdges(rows: Relation[]): TraceEdge[] {
   return rows.map(row => {
-    const { latest: s, supplier } = row
+    // The diagram must not pair the latest unrelated purchase with a failed lot.
+    // Keep the actual latest record on the relation for sorting and display.
+    const s = row.records.find(item => item.sample) ?? row.latest
     return {
-      trade: row, supplier, key: row.key, product: s.product, count: row.records.length,
+      trade: row, record: s, supplier: row.supplier, key: row.key, product: s.product, count: row.records.length,
       target: { key: s.full, name: s.name, full: s.full, role: kinds[s.kind], place: s.place },
       via: s.via && (intermediates.get(s.via) ?? s.via), when: whenLabel(s), basis: s.basis,
       order: supplySortDate(s), disclosed: s.refs[0].date,
@@ -59,7 +62,6 @@ export function groupEdges(edges: TraceEdge[], pivot: Pivot) {
 }
 
 export function productLabel(edge: TraceEdge) {
-  if (edge.trade?.latest.timing === 'report') return '公司销售额'
   const names = edge.samples?.map(s => s.item) ?? [edge.product]
   return [...new Set(names.map(s => s.split(' · ')[0]))].join('、')
 }
@@ -74,7 +76,7 @@ export function graphPages(rows: TraceEdge[], reverse: boolean) {
   const named = new Map<string, TraceEdge>()
   if (!reverse) {
     for (const edge of rows) {
-      const full = edge.trade?.latest.via
+      const full = edge.record?.via
       if (!full) continue
       const purchase = rows.find(e => e.trade && !e.via && e.target.full === full &&
         e.supplier.id === edge.supplier.id && productLabel(e) === productLabel(edge))
@@ -84,7 +86,7 @@ export function graphPages(rows: TraceEdge[], reverse: boolean) {
   const hubs = new Set(named.values())
   const leaves = rows.filter(e => !hubs.has(e))
   const branches = groupBy(leaves, e => JSON.stringify([
-    e.trade?.latest.via || e.via, productLabel(e), e.trade ? e.trade.latest.timing === 'report' : e.basis,
+    e.record?.via || e.via, productLabel(e), e.record ? e.record.timing === 'report' : e.basis,
   ]))
   const pages: Branch[][] = []
   let space = 0
@@ -133,7 +135,7 @@ export function timelineData(edges: TraceEdge[], options: TimelineFilters) {
 export function explainEdge(edge: TraceEdge) {
   if (!edge.trade) return edge.via ? '通报列明中间环节' : edge.basis === '抽检关联' ? '抽检列名，不推断直接采购' : '通报列明购销记录'
   if (edge.via) return '经中间商供货'
-  const s = edge.trade.latest
+  const s = edge.record
   if (s.timing === 'report') return '客户销售额，品项未披露'
   if (s.timing === 'window') return '区间内列名，单日未披露'
   if (s.timing === 'unknown') return '供货日未披露'
@@ -141,5 +143,5 @@ export function explainEdge(edge: TraceEdge) {
 }
 
 export function edgeStatus(edge: TraceEdge) {
-  return edge.trade ? statusAt(edge.trade.latest) : 'failed' as const
+  return edge.trade ? statusAt(edge.record) : 'failed' as const
 }

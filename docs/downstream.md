@@ -35,7 +35,24 @@
 - [关系图](https://black-canteen.glossy-vine-6352.chatgpt.site/#/downstream?view=graph&supplier=fengshi)从供应商查买家，也能选下游反查供应商。商品和经手方在中间。仅在上游、下游全称与品项一致，并且当前筛选含独立购入凭据时，允许点击经手方查看其进货。其他情况仅标注原文列出的路径。不同企业之间不能靠名称相似或图上连通推定供货。
 - [分栏](https://black-canteen.glossy-vine-6352.chatgpt.site/#/downstream?view=columns)并排显示主体、交易对象和出处。中小屏点击交易对象查看凭据。反查时保留筛选，若另有同一全称的交易对象，可单独查看完整范围并用后退键返回。
 - [时间线](https://black-canteen.glossy-vine-6352.chatgpt.site/#/downstream?view=timeline)展开 112 条资料。按供货时间和披露时间统计时，2026 年分别有 20 条和 33 条。日期未知的独立列在末尾。状态、业态、品类等先筛选关系，时间线再按年份展示每条记录自身的日期、原文及当次状态。时间线 CSV 按可见记录导出。其他视图按关系合并，附之前的往来记录。
-- [不合格样品图](https://black-canteen.glossy-vine-6352.chatgpt.site/#/home?mode=graph)使用独立的 64 条样品记录，按上游与被抽样商户分为 61 组。虚线表示仅有抽检关联，没有直接购销凭据。抽检时间线按通报日排列。
+- [不合格样品图](https://black-canteen.glossy-vine-6352.chatgpt.site/#/home?mode=graph)使用独立的 68 条样品记录，按上游与被抽样商户分为 65 组。虚线表示仅有抽检关联，没有直接购销凭据。抽检时间线按通报日排列。
+
+## 哪笔交易涉及抽检样品
+
+[山东龙盛与深圳秦海](https://black-canteen.glossy-vine-6352.chatgpt.site/#/downstream?view=graph&q=老碗会)的两份资料回答不同问题。
+
+- [深圳市市场监管局 2025 年第 11 期通告](https://amr.sz.gov.cn/xxgk/qt/ztlm/spaqjg1/spaqcj/cyjytg/content/post_12558203.html)的[附件 1 第 3502 项](https://amr.sz.gov.cn/attachment/1/1665/1665228/12558203.xlsx)记录了五香粉二氧化硫残留量不合格。被抽样单位为深圳市禾承达供应链有限公司，标称生产企业为山东龙盛食品股份有限公司。抽样单号为 DBJ25440300003758589。表列 2025 年 3 月 8 日按批次展示，不作交易日处理。
+- [龙盛股份 2025 年报第 10 页](https://pdf.dfcfw.com/pdf/H2_AN202604151821237357_1.pdf#page=10)披露向深圳秦海餐饮管理有限公司销售 6,895,695.41 元。没有列明商品、门店或批次，无法认定这家公司或老碗会门店收到了上述五香粉。图中虚线只代表财报披露的公司交易，历史交易按报告期归在历史供货时间组。前海秦海为另一主体。
+
+| 下游与不合格样品的关系 | 上下游组合 | 对应记录 | 证据边界 |
+| --- | ---: | ---: | --- |
+| [受检单位](https://black-canteen.glossy-vine-6352.chatgpt.site/#/downstream?scope=tested) | 42 | 43 | 抽样处的特定样品不合格，不能推定责任或扩大到其他门店 |
+| [经手或经销](https://black-canteen.glossy-vine-6352.chatgpt.site/#/downstream?scope=handled) | 5 | 6 | 同一通报明确列明该批食品的经手方，实际受检单位另列 |
+| [未证实关联问题批次](https://black-canteen.glossy-vine-6352.chatgpt.site/#/downstream?scope=unlinked) | 48 | 51 | 该组合没有任何记录能对应问题批次，所列抽检仅说明上游收录原因 |
+
+[通报可追溯的批次](https://black-canteen.glossy-vine-6352.chatgpt.site/#/downstream?scope=linked&view=timeline)合并前两组，保留 47 条关系的 49 笔记录。另有 3 条关系同时含有 12 笔未对应抽检的往来，这 12 笔仅在不限制抽检关联时可见。112 笔原始资料均保留。按商品检索时只展示符合条件的记录。按主体检索时，关系图与分栏优先展示能和样品对应的交易，若最近往来是另一笔，则单列说明。列表与按关系导出的 CSV 保留匹配范围内的最近时间、其他记录及抽检定位。时间线和逐笔 CSV 按单笔记录标注角色。
+
+本次补入抽检目录的 4 份样品均已有购销记录，来源是[新郑市第 9-3 期第七项](https://public.xinzheng.gov.cn/D49Y/10002317.jhtml)、[新郑市第 9-1 期第六项](https://public.xinzheng.gov.cn/D49Y/10002237.jhtml)、[郑州经开区通报第四项](https://public.zzjkq.gov.cn/D49Y/9076648.jhtml)和[郑州市中原区第十六期第十五项](https://public.zhongyuan.gov.cn/D49Y/8890828.jhtml)。同日发布的两份新郑通报按具体门店、商品和项目分别关联。受检记录不等同处罚记录。
 
 ## 可复核的例子
 
@@ -49,7 +66,7 @@
 
 ## 复核与更新
 
-1. [购进记录](../src/data/downstream/purchases.ts)从原始资料中提取购销依据，不输出样品检验结果。监管公示、行政处理决定及所附 PDF、Excel 或 Word 表逐条核对。扫描件文字识别仅帮助查找，需回到原件核查供应商、购进单位和日期栏。
+1. [购进记录](../src/data/downstream/purchases.ts)从原始资料中提取购销依据。受检记录使用同一份原始记录，经手记录由同一通报中的明确路径核对。其他披露只允许人工核实后绑定样品，不能靠同名、同日或同一供应商自动匹配。监管公示、行政处理决定及所附 PDF、Excel 或 Word 表逐条核对。扫描件文字识别仅帮助查找，需回到原件核查供应商、购进单位和日期栏。
 2. [流向调查](../src/data/downstream/tracing.ts)、[销售报告](../src/data/downstream/reports.ts)与[其他披露](../src/data/downstream/disclosures.ts)区分交易主体、品项、品牌归属和中间环节。来源包含网址、日期、发布者与行号、页码或段落说明。个别网站会拦截自动访问，遇到无法打开的链接可按页面列出的标题、发布者与日期复查。
 3. [逐家说明](../src/data/downstream/reviews.ts)保留 53 家核查结果，未确认下游的企业也列出资料和原因。未找到有效续供依据不等于已经停供。检索范围受公开程度、扫描件质量及网站可访问性影响，不包含企业内部订单、完整发货台账或实时库存。
 4. 按[供货数据类型](../src/data/downstream/schema.ts)维护记录。若有在供依据，核对原文覆盖的日期，填写对应的 activeOn，更新核查日并同步回归测试与本说明。旧核查日的在供标记不会自动延续。重新运行项目说明中的构建、离线、浏览器与链接检查。

@@ -33,7 +33,7 @@ function recipient(id: string, name: string): Link {
 }
 
 export const furun: Supplier = {
-  id: 'furun', name: '哈尔滨福润食品', fullName: '哈尔滨福润食品有限公司',
+  id: 'furun', labelledProducer: true, name: '哈尔滨福润食品', fullName: '哈尔滨福润食品有限公司',
   place: place('黑龙江', '哈尔滨', '呼兰区'), category: '肉禽及制品', food: '猪肉', art: 'pig',
   scope: '北京市密云区通报了同一家门店的两份猪肉样品。两份样品分别列出，检验结论仅对应所列批次。',
   aliases: ['福润', 'furun'], keywords: ['呼兰', '生鲜', '兽药残留'],
