@@ -13,14 +13,15 @@ const shipments: Citation = {
 }
 
 function shipment(full: string, when: string, basis: string, note: string): Supply {
+  const period = when.includes('/')
+  const ledger = { ...interview, locator: '报道援引交易记录，列明山东三家收货方及合计发货区间' }
   return {
     id: 'furun', name: full.replace('有限公司', ''), full, kind: '其他', product: '猪胴体',
     place: full.startsWith('临沂') ? '山东 · 临沂' : '山东 · 日照 · 莒县',
-    state: 'history', timing: when ? 'trade' : 'unknown', basis, when,
-    context: '三家合计发货区间为 2026-08-18 至 2026-12-01',
-    note: note + '10 月 26 日三家分别获开检验证书，开证不等于收货。12 月 1 日为合计统计截止日，未披露单家末次收货日。',
-    refs: [shipments,
-      { ...interview, locator: '报道援引交易记录，列明山东三家收货方及合计发货区间' }],
+    state: 'history', timing: period ? 'window' : 'trade', basis, when,
+    context: period ? undefined : '三家合计发货区间为 2026-08-18 至 2026-12-01',
+    note: period ? note : note + '12 月 1 日是三家合计统计截止日，未披露单家末次收货日。',
+    refs: period ? [ledger, shipments] : [shipments, ledger],
   }
 }
 
@@ -40,7 +41,7 @@ export const tracing: Supply[] = [
   },
   shipment('临沂宏康食品有限公司', '2026-10', '跟车到厂卸货', '报道列明 8 月 18 日开始供货。10 月下旬记者跟车到临沂并目击卸货，按月列示。'),
   shipment('临沂宝利食品有限公司', '2026-09-26', '单笔供货', '报道列明当日供货 41,600 公斤。'),
-  shipment('日照福之源食品有限公司', '', '交易明细列名', '报道明确列为山东三家收货方之一，未单列某日交易。'),
+  shipment('日照福之源食品有限公司', '2026-08-18/2026-12-01', '发货区间内列名', '报道将日照福之源列为这一期间的三家收货方之一，未披露该公司的单笔数量和收货日。'),
   store('丹尼斯新郑玉前路店', '郑州丹尼斯生活广场有限公司新郑玉前路分公司', '新郑市',
     '生姜 · 15 公斤', '2025-07-28',
     '新郑市监管部门查明该店从万邦农产品物流园的冯氏配送购入。门店保存了购进凭证和供货商营业执照。',

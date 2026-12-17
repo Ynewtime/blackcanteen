@@ -1,3 +1,4 @@
+import type { TraceMode } from './tracing.ts'
 import { retiredIds, suppliers } from './data/index.ts'
 import { byName, defaultRegion, inRegion, placePath, type Region } from './regions.ts'
 import type { Category, Incident, Link, Partner, Source, Subject, Supplier } from './data/schema.ts'
@@ -140,7 +141,7 @@ export function recommendedSide(query: string): Side {
 }
 
 export type Sort = 'curated' | 'latest' | 'earliest' | 'links' | 'name' | 'records' | 'area'
-export type Mode = 'cards' | 'list'
+export type Mode = 'cards' | 'list' | TraceMode
 
 export const kinds = [
   { value: '', label: '全部类型' },

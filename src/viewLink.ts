@@ -7,12 +7,15 @@ export type View = {
   side: Side
   sort: Exclude<Sort, 'curated'>
   mode: Mode
+  focus?: string
+  year?: string
+  direction?: 'newest' | 'oldest'
   query: string
 }
 
 // The link is only produced when the user requests it. No private list state,
 // notes, browser history, tracking parameters or other URL parameters are copied.
-export function viewHash({ filters, side, sort, mode, query }: View) {
+export function viewHash({ filters, side, sort, mode, query, focus, year, direction }: View) {
   const params = new URLSearchParams()
   if (side === 'partner') params.set('side', 'partner')
   if (filters.region.key) params.set(filters.region.scope, filters.region.key)
@@ -21,6 +24,11 @@ export function viewHash({ filters, side, sort, mode, query }: View) {
   if (filters.category) params.set('category', filters.category)
   if (sort !== 'latest') params.set('sort', sort)
   if (mode !== 'cards') params.set('mode', mode)
+  if (mode === 'timeline') {
+    if (year) params.set('year',year)
+    if (direction === 'oldest') params.set('direction', direction)
+  }
+  if (focus && (mode === 'graph' || mode === 'columns')) params.set('focus',focus)
   if (query.trim()) params.set('q', query.trim().slice(0, 100))
   return '#/home' + (params.size ? '?' + params.toString() : '')
 }
@@ -37,9 +45,17 @@ export function parseView(hash: string): View & { unavailable: boolean } {
     params.getAll('proof').some(p => p !== 'failed' && !proofs.some(o => o.value === p)) ||
     params.getAll('kind').some(k => !kinds.some(o => o.value === k)) ||
     params.getAll('category').some(c => c && !categories.some(o => o === c))
+  const focus = params.get('focus') || ''
+  const [supplier, shop] = focus.split('/')
+  const knownEdge = index.get(supplier)?.links.some(l => l.target.id === shop)
+  const year = params.get('year') || ''
+  const modes: Mode[] = ['cards', 'list', 'graph', 'columns', 'timeline']
   const sorts = ['latest', 'earliest', 'name', 'area', 'records', 'links'] as const
   return {
     unavailable,
+    focus: knownEdge && focus === supplier + '/' + shop ? focus : '',
+    year: /^20\d{2}$/.test(year) ? year : '',
+    direction: params.get('direction') === 'oldest' ? 'oldest' : 'newest',
     filters: {
       region,
       kind: kinds.find(k => k.value === params.get('kind'))?.value ?? '',
@@ -49,6 +65,6 @@ export function parseView(hash: string): View & { unavailable: boolean } {
     query: (params.get('q') ?? '').trim().slice(0, 100),
     side: params.get('side') === 'partner' ? 'partner' : 'supplier',
     sort: sorts.find(s => s === params.get('sort')) ?? 'latest',
-    mode: params.get('mode') === 'list' ? 'list' : 'cards',
+    mode: modes.find(mode => mode === params.get('mode')) ?? 'cards',
   }
 }

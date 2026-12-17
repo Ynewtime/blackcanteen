@@ -15,6 +15,8 @@ import './panels.css'
 import './responsive.css'
 import './filters.css'
 import './downstream.css'
+import './traces.css'
+import './workbench.css'
 
 function Masthead() {
   const { page, go, setOverlay, entries } = useApp()
@@ -60,7 +62,7 @@ function App() {
     </main>
     <footer className="site-foot">
       <div className="container">
-        <span>{page === 'downstream' ? '供货关系仅用于溯源，不代表下游收到问题批次或存在违规。' : '只收录抽检不合格的样品，检验结论仅适用于所列批次。'}</span>
+        <span>{page === 'downstream' ? '供货记录不代表仍在合作，也不能证明下游收到问题批次或存在违规。' : '只收录抽检不合格的样品，检验结论仅适用于所列批次。'}</span>
         <button onClick={() => setOverlay({ type: 'about' })}>{location.protocol === 'file:' && '离线版 · '}数据整理于 {dotDate(reviewedOn)}<CircleHelp size={15} /></button>
       </div>
     </footer>

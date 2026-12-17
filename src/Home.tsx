@@ -1,7 +1,10 @@
+import { TraceViews, TraceSwitch } from './TraceViews.tsx'
+import { TraceTimeline } from './TraceTimeline.tsx'
+import { sampleEdges, timelineData, type TimelineFilters } from './tracing.ts'
 import { defaultRegion, placeName, regionLabel, type Region } from './regions.ts'
 import { useMemo, useRef, useState } from 'react'
 import {
-  ArrowDownWideNarrow, Ban, Download, FileText, LayoutGrid, Link2, List, Plus, RotateCcw,
+  ArrowDownWideNarrow, Ban, Download, FileText, Link2, Plus, RotateCcw,
   ChevronDown, MapPin, SlidersHorizontal, Waypoints, X,
 } from 'lucide-react'
 import {
@@ -9,7 +12,7 @@ import {
   sourcesOf, subjectFocus, type Mode, type Outlet, type Side, type Sort,
 } from './catalog.ts'
 import type { Incident, Link, Supplier } from './data/schema.ts'
-import { categoryOptions, FilterDialog, initialFilters, RegionPicker, type FilterState } from './Filters.tsx'
+import { FilterDialog, initialFilters, RegionPicker, type FilterState } from './Filters.tsx'
 import { useApp } from './state.ts'
 import { parseView, viewHash } from './viewLink.ts'
 import { defaultDirectory, directoryRows } from './downstream.ts'
@@ -134,6 +137,9 @@ export function Home() {
   const [side, setSide] = useState<Side>(initial.side)
   const [sort, setSort] = useState<Exclude<Sort, 'curated'>>(initial.sort)
   const [mode, setMode] = useState<Mode>(initial.mode)
+  const [cursor, setCursor] = useState(initial.focus ?? '')
+  const [dates, setDates] = useState<TimelineFilters>({ axis:'published', year:initial.year || '', direction:initial.direction ?? 'newest' })
+  const visual = mode !== 'list' && mode !== 'cards'
   const [popup, show] = useState<'region' | 'filters'>()
   const results = useRef<HTMLElement>(null)
   const userTab = useRef(location.hash.startsWith('#/home?'))
@@ -142,8 +148,14 @@ export function Home() {
   const beforeRegion = useMemo(() => popup === 'region' ?
     searchCatalog(nonLocationText, category, 'curated', { kind, proof, region: defaultRegion }) : undefined,
     [popup, nonLocationText, category, kind, proof])
+  const edges = useMemo(() => visual ? sampleEdges({ found, partners }, side) : [], [found, partners, side, visual])
+  const timeline = mode === 'timeline' && edges.length ? timelineData(edges, dates) : undefined
+  const visiblePartners = timeline && dates.year ? partners.flatMap(p => {
+    const incoming = p.incoming.filter(link => (link.eventDate ?? link.sources[0].date).startsWith(dates.year))
+    return incoming.length ? [{ ...p, incoming }] : []
+  }) : partners
   const total = side === 'supplier' ? found.length : partners.length
-  const extraCount = Number(!!kind) + Number(!!proof)
+  const extraCount = Number(!!category) + Number(!!kind) + Number(!!proof)
   const filtered = !!(query.trim() || category || region.key || extraCount)
   const jump = () => {
     if (results.current && results.current.getBoundingClientRect().top + 350 > innerHeight) {
@@ -151,7 +163,8 @@ export function Home() {
     }
   }
   async function copyResults() {
-    const hash = viewHash({ filters: { ...filters, region }, query: nonLocationText, side, sort, mode })
+    const hash = viewHash({ filters: { ...filters, region }, query: nonLocationText, side, sort, mode,
+      focus: edges.some(e => e.key === cursor) ? cursor : '', year: dates.year, direction: dates.direction })
     const url = location.origin + location.pathname + hash
     try {
       await navigator.clipboard.writeText(url)
@@ -162,8 +175,8 @@ export function Home() {
   }
   function exportResults() {
     try {
-      downloadMerchants(partners)
-      notify('已生成 ' + partners.length + ' 家商户的 CSV 明细，不含个人标记与备注')
+      downloadMerchants(visiblePartners)
+      notify('已生成 ' + visiblePartners.length + ' 家商户的 CSV 明细，不含个人标记与备注')
     } catch {
       notify('无法导出明细，请检查浏览器的下载权限')
     }
@@ -174,6 +187,8 @@ export function Home() {
   }
   function reset() {
     setQuery('')
+    setDates({axis:'published', year:'', direction:'newest'})
+    setCursor('')
     userTab.current = false
     setFilters(initialFilters)
     setSide('supplier')
@@ -198,7 +213,7 @@ export function Home() {
     return <button className="filter-chip" aria-label={'清除' + label} onClick={clear}>{label}<X size={14} /></button>
   }
   return <>
-    <section className="hero">
+    <section className={'hero' + (visual ? ' trace-hero' : '')}>
       <div className="container hero-inner">
         <div className="hero-copy">
           <h1>食品安全溯源<span className="period" /></h1>
@@ -214,7 +229,7 @@ export function Home() {
         <img className="hero-art" src="/trace.webp" alt="" width="1440" height="553" />
       </div>
     </section>
-    <section className="container directory" ref={results} aria-label="食品供应链查询结果">
+    <section className={'container directory library' + (visual ? ' trace-wide' : '')} ref={results} aria-label="食品供应链查询结果">
       <div className="toolbar">
         <div className="tabs" aria-label="查询类型" role="group">
           {tabs.map(tab => <button key={tab.id} aria-pressed={side === tab.id}
@@ -227,18 +242,15 @@ export function Home() {
             aria-label={(region.key.split('/').at(-1) || '全部地区') + '，地区与城市'} aria-haspopup="dialog" onClick={() => show('region')}>
             <MapPin size={16} /><span>{region.key.split('/').at(-1) || <><span className="region-prefix">全部</span>地区</>}</span><ChevronDown size={15} />
           </button>
-          <div className="category-select">
-            <SelectControl label="食品品类" options={categoryOptions} value={category} onChange={category => setFilters({ ...filters, category })} />
-          </div>
           <button className={'select-control filter-trigger' + (extraCount ? ' has-value' : '')}
             onClick={() => show('filters')} aria-label={extraCount ? '筛选' + extraCount + '项，筛选条件' : '筛选条件'} aria-haspopup="dialog">
             <SlidersHorizontal size={16} /><span>筛选</span>{extraCount > 0 && <b>{extraCount}</b>}
           </button>
-          <SelectControl label="排序方式" icon={ArrowDownWideNarrow} options={sortOptions(side)} value={sort} onChange={setSort} />
-          <div className="view-switch" role="group" aria-label="显示方式">
-            <button aria-label="卡片视图" aria-pressed={mode === 'cards'} onClick={() => setMode('cards')}><LayoutGrid size={17} /></button>
-            <button aria-label="列表视图" aria-pressed={mode === 'list'} onClick={() => setMode('list')}><List size={18} /></button>
-          </div>
+          {mode !== 'timeline' && <SelectControl label="排序方式" icon={ArrowDownWideNarrow} options={sortOptions(side)} value={sort} onChange={setSort} />}
+          <TraceSwitch value={mode} onChange={next => {
+            if (next !== 'timeline') setDates({ axis:'published', year:'', direction:'newest' })
+            setMode(next)
+          }}/>
         </div>
       </div>
       <p className="sr-only" role="status">{'找到 ' + found.length + ' 家供应商、' + partners.length + ' 家品牌与商户'}</p>
@@ -248,28 +260,33 @@ export function Home() {
         {category && chip(category, () => setFilters({ ...filters, category: '' }))}
         {kind && chip(kinds.find(k => k.value === kind)!.label, () => setFilters({ ...filters, kind: '' }))}
         {proof && chip(proofs.find(p => p.value === proof)!.label, () => setFilters({ ...filters, proof: '' }))}
-        <button className="subtle" onClick={reset}><RotateCcw size={14} />重置</button>
+        {filtered && <button className="subtle" onClick={reset}><RotateCcw size={14} />重置</button>}
         {location.protocol !== 'file:' && total > 0 && <button className="subtle share-view"
           title="仅复制当前查询词、筛选和排序，不含个人标记与备注" onClick={copyResults}>
           <Link2 size={15} />复制筛选链接
         </button>}
       </div>}
-      {linkCount > 0 && <button className="flow-match" onClick={() => go('downstream', { q: query })}>
+      {linkCount > 0 && <button className="flow-match" onClick={() => go('downstream', { q: query, view: mode === 'cards' ? 'list' : mode })}>
         <Waypoints size={16} />另有 {linkCount} 条供货关系<span>查看下游名单</span>
       </button>}
       <PersonalMatches query={query} />
       {side === 'partner' && total > 0 && <div className="merchant-intro">
-        <p className="scope-note">共 {partners.reduce((n,p) => n + p.incoming.length, 0)} 条不合格记录。检验结论仅适用于所列样品。</p>
+        <p className="scope-note">共 {visiblePartners.reduce((n,p) => n + p.incoming.length, 0)} 条不合格记录。检验结论仅适用于所列样品。</p>
         <div className="result-actions">
-          <button className="subtle" onClick={exportResults} title="按当前筛选导出单条记录，含来源和抽样编号">
+          <button className="subtle" disabled={!visiblePartners.length} onClick={exportResults} title="按当前筛选导出单条记录，含来源和抽样编号">
             <Download size={15} />导出 CSV
           </button>
-          {filtered && <button className="trace-link" onClick={() => setOverlay({ type: 'selection', partners })}>
+          {filtered && !!visiblePartners.length && <button className="trace-link" onClick={() => setOverlay({ type: 'selection', partners:visiblePartners })}>
             <Ban size={15} />批量拉黑结果
           </button>}
         </div>
       </div>}
-      {total ? <div className={'catalog ' + mode}>
+      {timeline ? <TraceTimeline data={timeline} value={dates} change={patch => setDates(prev => ({ ...prev,...patch }))}
+        select={edge => setCursor(edge.key)}/>
+        : edges.length && (mode === 'graph' || mode === 'columns') ? <TraceViews mode={mode}
+        rows={edges} pivot={side === 'supplier' ? 'up' : 'down'} focus={cursor}
+        onSelect={(key,pivot) => { setCursor(key); selectTab(pivot === 'up' ? 'supplier' : 'partner') }}/>
+        : total ? <div className={'catalog ' + (visual ? 'cards' : mode)}>
         {side === 'supplier' ? found.map(({ supplier, links, event }) =>
           <SupplierCard key={supplier.id} item={supplier} links={links} event={event} />) :
           partners.map(partner => <PartnerCard key={partner.id} item={partner} />)}
@@ -281,6 +298,10 @@ export function Home() {
             <Plus size={17} />手动拉黑
           </button>
         </>} />}
+      {visual && !filtered && location.protocol !== 'file:' && total > 0 && <div className="scope-strip">
+        <span>检验结论仅适用于所列样品。</span>
+        <button className="subtle share-view" onClick={copyResults}><Link2 size={15}/>复制筛选链接</button>
+      </div>}
     </section>
     {manualCopy && <Modal title="复制筛选链接" close={() => setManualCopy('')}>
       <p className="helper">链接包含查询词和筛选条件，不含个人标记与备注。请选中并复制下方链接。</p>

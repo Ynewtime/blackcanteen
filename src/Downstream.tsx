@@ -1,14 +1,20 @@
+import { Disclosure } from './Disclosure.tsx'
+import { TraceSwitch, TraceViews } from './TraceViews.tsx'
+import { TraceTimeline } from './TraceTimeline.tsx'
+import { timelineData, tradeEdges } from './tracing.ts'
+import { categoryOptions } from './Filters.tsx'
+import { Observation } from './TraceEvidence.tsx'
 import { useId, useMemo, useState } from 'react'
 import {
   ArrowDownWideNarrow, ArrowRight, ArrowUp, BookOpenCheck, ChevronDown, CircleHelp,
-  Download, ExternalLink, Factory, FileSearch, Link2, MapPin, RotateCcw, Store, X,
+  Download, ExternalLink, Factory, FileSearch, Link2, MapPin, RotateCcw, SlidersHorizontal, Store, X,
 } from 'lucide-react'
 import { dotDate, index, matches, namesOf } from './catalog.ts'
 import { reviewedOn, suppliers } from './data/index.ts'
 import { supplies } from './data/downstream/index.ts'
 import type { Review, Supply, SupplyStatus } from './data/downstream/schema.ts'
 import {
-  activeCount, byUpstream, countBuyers, coverages, covered, defaultDirectory, directoryHash, directoryReviews,
+  activeCount, recentFrom, byUpstream, countBuyers, coverages, covered, defaultDirectory, directoryHash, directoryReviews,
   directoryRows, directoryCsv, kinds, locations, orderings, parseDirectory, reviewsCsv, reviewIndex,
   statusAt, statuses, timeKinds, whenLabel, type DirectoryFilter, type Relation,
 } from './downstream.ts'
@@ -25,8 +31,8 @@ const regionOptions = [{ label: '下游地区', value: '' }, ...locations.map(s 
 const kindOptions = [{ label: '全部业态', value: '' }, ...Object.entries(kinds).map(([value, label]) => ({ value, label }))]
 const timingOptions = [{ label: '时间依据', value: '' }, ...Object.entries(timeKinds).map(([value, label]) => ({ value, label }))]
 const sortOptions = Object.entries(orderings).map(([value, label]) => ({ value, label }))
-const statusKeys: (SupplyStatus | '')[] = ['', 'current', 'history', 'ended']
-const scopeNote = '未确认不等于停供。供货记录不能证明收到问题批次。'
+const statusKeys: (SupplyStatus | '')[] = ['', 'current', 'recent', 'history', 'uncertain', 'ended']
+const scopeNote = '同一上下游的多笔往来合并展示，点击企业可查原文。'
 const coverageKeys: DirectoryFilter['coverage'][] = ['', 'known', 'missing']
 
 // Show the document publisher or the site actually hosting the material.
@@ -89,20 +95,6 @@ function ReviewCard({ review, clear }: { review: Review; clear?: () => void }) {
           : <span>未确认下游</span>}
     </div>
   </article>
-}
-
-function Observation({ item }: { item: Supply }) {
-  return <div className="flow-proof">
-    <p><b>{whenLabel(item)} · {item.basis}</b>{item.context && <span>{item.context}</span>}</p>
-    <p>{item.product}</p>
-    <p>{item.note}</p>
-    <ul>{item.refs.map(ref => <li key={ref.url + ref.locator}>
-      <a href={ref.url} target="_blank" rel="noopener noreferrer">
-        {ref.publisher}《{ref.title}》<ExternalLink size={13} />
-      </a>
-      <span>{ref.date && dotDate(ref.date) + ' · '}{ref.locator}</span>
-    </li>)}</ul>
-  </div>
 }
 
 function RelationRow({ row }: { row: Relation }) {
@@ -179,97 +171,199 @@ function RelationList({ rows }: { rows: Relation[] }) {
   </>
 }
 
+function DirectoryFilters({ f, close, apply }: {
+  f: DirectoryFilter
+  close: () => void
+  apply: (value: DirectoryFilter) => void
+}) {
+  const [draft, set] = useState(f)
+  const count = directoryRows(draft).filtered.length
+  const reset = () => set({ ...defaultDirectory, q:f.q, status:f.status, view:f.view, pivot:f.pivot })
+  return <Modal title="筛选供货关系" close={close} footer={<>
+    <button className="subtle filter-reset" onClick={reset}><RotateCcw size={15}/>清空条件</button>
+    <button className="primary apply" onClick={() => apply(draft)}>查看 {count} 条关系</button>
+  </>}>
+    <div className="filter-fields">
+      <fieldset>
+        <legend>上游</legend>
+        <div className="field-line"><span>供应商</span>
+          <SelectControl label="选择供应商" icon={Factory} value={draft.supplier} options={supplierOptions}
+            onChange={supplier => set({ ...draft, supplier })} />
+        </div>
+        <div className="field-line"><span>食品品类</span>
+          <SelectControl label="上游食品品类" value={draft.category} options={categoryOptions}
+            onChange={category => set({ ...draft, category })}/>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>下游</legend>
+        <div className="field-line"><span>业态</span>
+          <SelectControl label="下游业态" icon={Store} value={draft.kind} options={kindOptions}
+            onChange={kind => set({ ...draft, kind:kind as DirectoryFilter['kind'] })}/>
+        </div>
+        <div className="field-line"><span>地区与城市</span>
+          <SelectControl label="下游地区" icon={MapPin} value={draft.region} options={regionOptions}
+            onChange={region => set({ ...draft, region })}/>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>记录</legend>
+        <div className="field-line"><span>时间依据</span>
+          <SelectControl label="时间依据" value={draft.timing} options={timingOptions}
+            onChange={timing => set({ ...draft, timing:timing as DirectoryFilter['timing'] })}/>
+        </div>
+        {f.view !== 'timeline' && <div className="field-line"><span>排序方式</span>
+          <SelectControl label="下游排序" icon={ArrowDownWideNarrow} value={draft.sort} options={sortOptions}
+            onChange={sort => set({ ...draft, sort:sort as DirectoryFilter['sort'] })}/>
+        </div>}
+      </fieldset>
+      {(f.status || f.q) && <p className="helper">在当前{f.q && '搜索'}{f.q && f.status && '和'}{f.status && '「' + statuses[f.status] + '」'}结果中筛选。</p>}
+    </div>
+  </Modal>
+}
+
+function SupplyStates({ rows, status, select }: {
+  rows:Relation[]
+  status:DirectoryFilter['status']
+  select:(status:DirectoryFilter['status'])=>void
+}) {
+  const hints = {
+    current:'核查日有明确的在供凭据',
+    recent:dotDate(recentFrom)+' 至 '+dotDate(reviewedOn),
+    history:'最近可确认的记录早于 '+dotDate(recentFrom),
+    uncertain:'供货日未披露，或记录跨过半年分界日',
+    ended:'曾明确停止采购，后续待核实',
+  }
+  return <Disclosure className="state-picker" label={'供货状态，' + (status ? statuses[status] : '全部状态')} active={!!status} trigger={<>
+    {status ? statuses[status] : '全部状态'}<ChevronDown size={15}/>
+  </>}>
+    {statusKeys.map(value => <button key={value} data-status={value} aria-pressed={status === value}
+      onClick={() => select(value)}>
+      <div>{value ? statuses[value] : '全部状态'}{value && <small>{hints[value]}</small>}</div>
+      <span>{value ? rows.filter(r => statusAt(r.latest) === value).length : rows.length}</span>
+    </button>)}
+  </Disclosure>
+}
+
 function DirectoryContent({ f }: { f: DirectoryFilter }) {
   const { go, filterDirectory, notify } = useApp()
   const [manualCopy, setManualCopy] = useState('')
+  const [filtersOpen, setFiltersOpen] = useState(false)
   const [rules, setRules] = useState(false)
   const isReview = f.view === 'reviews'
   const { all, filtered } = useMemo(() => directoryRows(f), [f])
+  const edges = useMemo(() => tradeEdges(filtered), [filtered])
+  const timeline = f.view === 'timeline' ? timelineData(edges, f) : undefined
   const matchingSuppliers = !isReview && !f.supplier && !all.length && f.q.trim()
     ? suppliers.filter(s => matches(f.q, ...namesOf(s))) : []
   const selected = reviewIndex.get(f.supplier || (matchingSuppliers.length === 1 ? matchingSuppliers[0].id : ''))
   const matchingChecks = useMemo(() => directoryReviews(f.q), [f.q])
   const checks = f.coverage ? directoryReviews(f.q, f.coverage) : matchingChecks
   const named = matchingChecks.filter(c => byUpstream.get(c.id)?.length).length
-  const hasFilters = !!(f.q || f.coverage || f.timing || f.kind || f.region || f.status || f.supplier || f.sort !== defaultDirectory.sort)
+  const nearby = all.filter(r => statusAt(r.latest) === 'recent').length
   const noActive = !activeCount && f.status === 'current'
   const size = isReview ? checks.length : filtered.length
-  function change(patch: Partial<DirectoryFilter>) { filterDirectory({ ...f, ...patch }) }
+  const exportSize = timeline?.shown.length ?? size
+  const visual = !isReview && f.view !== 'list'
+  function change(patch: Partial<DirectoryFilter>) { filterDirectory({ ...f, focus: '', ...patch }) }
   function copyLink() {
     const link = location.origin + location.pathname + directoryHash(f)
     if (!navigator.clipboard) return setManualCopy(link)
     navigator.clipboard.writeText(link).then(() => notify('已复制下游名单链接，不含个人标记和备注'), () => setManualCopy(link))
   }
   function exportRows() {
-    const data = isReview ? reviewsCsv(checks) : directoryCsv(filtered)
-    const file = isReview ? '供应商核查' : '下游企业名单'
+    const data = isReview ? reviewsCsv(checks) : timeline
+      ? directoryCsv(timeline.shown.map(edge => edge.trade!)) : directoryCsv(filtered)
+    if (timeline) data[0][6] = '本条记录时间'
+    const file = isReview ? '供应商核查' : timeline ? '供货时间线' : '下游企业名单'
     downloadCsv(csvText(data), '黑食堂-' + file + '-' + reviewedOn + '.csv')
-    notify('已导出 ' + size + ' 条' + (isReview ? '核查记录' : '供货关系') + '，含原文链接')
+    notify('已导出 ' + exportSize + ' 条' + (isReview ? '核查记录' : timeline ? '供货记录' : '供货关系') + '，含原文链接')
   }
 
-  return <section className="container flow-page">
-    <div className="flow-title">
-      <div>
-        <h1>{isReview ? '供应商核查' : '下游企业名单'}<span className="period" /></h1>
-        <span className="flow-date">核查至 {dotDate(reviewedOn)}</span>
+  const chips: [string, Partial<DirectoryFilter>][] = []
+  if (f.supplier) chips.push([index.get(f.supplier)!.name, { supplier:'' }])
+  if (f.category) chips.push([f.category, { category:'' }])
+  if (f.kind) chips.push([kinds[f.kind], { kind:'' }])
+  if (f.region) chips.push([f.region === 'unknown' ? '地区未列明' : f.region, { region:'' }])
+  if (f.timing) chips.push([timeKinds[f.timing], { timing:'' }])
+  if (f.sort !== defaultDirectory.sort && f.view !== 'timeline') chips.push([orderings[f.sort], { sort:defaultDirectory.sort }])
+  const total = isReview ? size + ' 家供应商' : timeline
+    ? new Set(timeline.shown.map(e => e.key)).size + ' 条供货关系 · ' + exportSize + ' 条记录'
+    : size + ' 条供货关系 · ' + countBuyers(filtered) + ' 个下游名称'
+
+  return <section className={'flow-page workbench' + (visual ? ' is-visual' : '')}>
+    <header className="lookup">
+      <div className="trace-wide lookup-inner">
+        <div className="lookup-heading">
+          <h1>{isReview ? '供应商核查' : '下游企业名单'}<span className="period" /></h1>
+          <p className="flow-actions"><span role="status">{total}</span>
+            <span className="as-of">核查至 {dotDate(reviewedOn)}</span></p>
+        </div>
+        <div className="lookup-controls">
+          <SearchBox query={f.q} update={q => change({ q })}
+            placeholder={isReview ? '搜索供应商或核查说明' : '搜索供应商、品牌、门店或商品'} />
+          {isReview ? <button className="secondary" onClick={() => go('downstream')}>
+            <Store size={16} />下游名单</button> :
+            <button type="button" className={'secondary flow-filter-toggle' + (chips.length ? ' active' : '')}
+              aria-haspopup="dialog" aria-label={'筛选' + (chips.length || '') + '供货关系'} onClick={() => setFiltersOpen(true)}>
+              <SlidersHorizontal size={17}/>筛选{!!chips.length && <b>{chips.length}</b>}
+            </button>}
+        </div>
       </div>
-      <button className="secondary" onClick={() => go('downstream', { view: isReview ? 'list' : 'reviews' })}>
-        {isReview ? <><Store size={17} />下游名单</> : <><BookOpenCheck size={17} />逐家核查 · {suppliers.length}</>}
-      </button>
-    </div>
-    <div className="flow-intro">
-      <p>{isReview ? '核查了 ' + suppliers.length + ' 家供应商，其中 ' + covered + ' 家有具名供货记录。未确认下游的也保留来源和原因。' :
-        (activeCount ? '有 ' + activeCount + ' 条关系能确认在供。' : '目前没有可确认的持续供货记录。') + scopeNote}</p>
-      <button className="subtle" onClick={() => setRules(true)}><CircleHelp size={15} />判定标准</button>
-    </div>
-    <div className={'flow-tools' + (isReview ? ' audit' : '')}>
-      <SearchBox query={f.q} update={q => change({ q })}
-        placeholder={isReview ? '搜索供应商或核查说明' : '搜索供应商、品牌、门店或商品'} />
-      {!isReview && <>
-        <SelectControl label="选择供应商" icon={Factory} value={f.supplier} options={supplierOptions}
-          onChange={supplier => change({ supplier })} />
-        <SelectControl label="下游业态" icon={Store} value={f.kind} options={kindOptions}
-          onChange={kind => change({ kind: kind as DirectoryFilter['kind'] })} />
-        <SelectControl label="下游地区" icon={MapPin} value={f.region} options={regionOptions}
-          onChange={region => change({ region })} />
-        <SelectControl label="下游排序" icon={ArrowDownWideNarrow} value={f.sort} options={sortOptions}
-          onChange={sort => change({ sort: sort as DirectoryFilter['sort'] })} />
-      </>}
-    </div>
-    {!isReview && selected && <ReviewCard review={selected}
-      clear={() => change(f.supplier ? { supplier: '' } : { q: '' })} />}
-    {isReview ? <div className="flow-tabs" role="group" aria-label="核查结果">
-      {coverageKeys.map(coverage => <button key={coverage} aria-pressed={f.coverage === coverage} onClick={() => change({ coverage })}>
-        {coverage ? coverages[coverage] : '全部'}
-        <span>{coverage === 'known' ? named : coverage === 'missing' ? matchingChecks.length - named : matchingChecks.length}</span>
-      </button>)}
-    </div> : <div className="flow-tabs" role="group" aria-label="供货状态">
-      {statusKeys.map(status => <button key={status} aria-pressed={f.status === status} onClick={() => change({ status })}>
-        {status ? statuses[status] : '全部'}<span>{status ? all.filter(r => statusAt(r.latest, reviewedOn) === status).length : all.length}</span>
-      </button>)}
-    </div>}
-    <div className="flow-actions">
-      <div role="status">{isReview ? size + ' 家供应商' : size + ' 条供货关系 · ' + countBuyers(filtered) + ' 个下游名称'}
-        {hasFilters && <button className="subtle" onClick={() => filterDirectory({ view: f.view })}><RotateCcw size={13} />重置</button>}
+    </header>
+    <div className="trace-wide workspace-body">
+      <div className="workspace-nav">
+        {f.view === 'reviews' ? <div className="trace-switch audit-switch" role="group" aria-label="核查结果">
+          {coverageKeys.map(coverage => <button key={coverage} aria-pressed={f.coverage === coverage} onClick={() => change({ coverage })}>
+            {coverage ? coverages[coverage] : '全部'}
+            <span>{coverage === 'known' ? named : coverage === 'missing' ? matchingChecks.length - named : matchingChecks.length}</span>
+          </button>)}
+        </div> : <TraceSwitch value={f.view} trade onChange={view => {
+          if (view !== 'cards') filterDirectory({ ...f, view, axis:'trade', year:'', direction:'newest' })
+        }}/>}
+        <div className="workspace-options">
+          {!isReview && <SupplyStates rows={all} status={f.status} select={status => change({ status, year:'' })}/>}
+          <Disclosure label="更多操作" className="record-actions">
+            {!isReview && <button onClick={() => go('downstream', { view:'reviews' })}>
+              <BookOpenCheck size={16}/>逐家核查 · {suppliers.length}</button>}
+            <button onClick={() => setRules(true)}><CircleHelp size={16}/>判定标准</button>
+            {location.protocol !== 'file:' && <button onClick={copyLink}><Link2 size={16}/>复制链接</button>}
+            <button onClick={exportRows} disabled={!exportSize}><Download size={16}/>导出 CSV</button>
+          </Disclosure>
+        </div>
       </div>
-      <div>
-        {!isReview && <SelectControl label="时间依据" value={f.timing} options={timingOptions}
-          onChange={timing => change({ timing: timing as DirectoryFilter['timing'] })} />}
-        {location.protocol !== 'file:' && <button className="subtle" onClick={copyLink}><Link2 size={15} />复制链接</button>}
-        <button className="subtle" onClick={exportRows} disabled={!size}><Download size={15} />导出 CSV</button>
+      {(chips.length > 0 || (f.view === 'timeline' && (f.year || f.direction !== 'newest' || f.axis !== 'trade'))) && <div className="query-chips">
+        {chips.map(([name,patch]) => <button key={name} className="filter-chip" onClick={() => change(patch)}>
+          {name}<X size={13}/></button>)}
+        {!chips.length && <span>已筛选时间线</span>}
+        <button className="subtle reset-all" onClick={() => filterDirectory({ view: f.view })}><RotateCcw size={14}/>重置</button>
+      </div>}
+      {!isReview && selected && (!visual || !size) && <ReviewCard review={selected}
+        clear={() => change(f.supplier ? { supplier: '' } : { q: '' })}/>}
+      {!size ? <Empty icon={FileSearch}
+        title={noActive ? '尚无可确认的当前供货' : selected && !byUpstream.get(selected.id)!.length
+          ? '这家供应商的下游尚未确认' : '没有符合条件的记录'}
+        hint={noActive ? '历史交易、品牌合作或单次中标都不能证明仍在供货。未能确认，也不代表已经停供。'
+          : selected && !byUpstream.get(selected.id)!.length ? '上方保留了本次查到的公开资料和未列入名单的原因。'
+          : '可以改用企业全称、品牌名或商品名搜索，或清除筛选条件。'}
+        actions={noActive && all.length ?
+          <>{!!nearby && <button className="primary" onClick={() => change({status:'recent',year:''})}>查看近期供货（{nearby}）</button>}
+            <button className="secondary" onClick={() => change({ status: '', year:'' })}>查看已有供货记录</button></>
+          : <button className="secondary" onClick={() => filterDirectory({ view: f.view })}>查看全部</button>}
+      /> : f.view === 'reviews' ? <div className="flow-reviews">{checks.map(c => <ReviewCard key={c.id} review={c} />)}</div>
+        : f.view === 'list' ? <RelationList key={directoryHash(f)} rows={filtered} />
+        : f.view === 'timeline' ? <TraceTimeline data={timeline!} value={f} change={change}
+            select={e => change({focus:e.key})}/>
+        : <TraceViews mode={f.view} rows={edges} pivot={f.pivot} focus={f.focus}
+            onSelect={(focus,pivot) => change({ focus,pivot })} />}
+      {visual && selected && !!size && <ReviewCard review={selected} clear={() => change({supplier:''})} />}
+      <div className="scope-strip">
+        <span>{isReview ? '共核查 ' + suppliers.length + ' 家供应商，其中 ' + covered + ' 家有具名下游。' : timeline ? '每条记录按原文标注时间。统计期末不代表交货日。' : scopeNote}</span>
+        {!isReview && <button className="subtle" onClick={() => go('downstream', { view:'reviews' })}><BookOpenCheck size={15}/>逐家核查 · {suppliers.length}</button>}
       </div>
     </div>
-    {!size ? <Empty icon={FileSearch}
-      title={noActive ? '尚无可确认的当前供货' : selected && !byUpstream.get(selected.id)!.length
-        ? '这家供应商的下游尚未确认' : '没有符合条件的记录'}
-      hint={noActive ? '历史交易、品牌合作或单次中标都不能证明仍在供货。未能确认，也不代表已经停供。'
-        : selected && !byUpstream.get(selected.id)!.length ? '上方保留了本次查到的公开资料和未列入名单的原因。'
-        : '可以改用企业全称、品牌名或商品名搜索，或清除筛选条件。'}
-      actions={noActive && all.length ?
-        <button className="secondary" onClick={() => change({ status: '' })}>查看已有供货记录</button>
-        : <button className="secondary" onClick={() => filterDirectory({ view: f.view })}>查看全部</button>}
-    /> : isReview ? <div className="flow-reviews">{checks.map(c => <ReviewCard key={c.id} review={c} />)}</div>
-      : <RelationList key={directoryHash(f)} rows={filtered} />}
+    {filtersOpen && <DirectoryFilters f={f} close={() => setFiltersOpen(false)}
+      apply={draft => { change({ ...draft, focus:'' }); setFiltersOpen(false) }}/>}
     {manualCopy && <Modal title="复制名单链接" close={() => setManualCopy('')}>
       <p className="helper">选中并复制链接。链接包含查询条件，不含个人标记。</p>
       <textarea className="copy-field" readOnly aria-label="名单链接" value={manualCopy} onFocus={e => e.currentTarget.select()} />
@@ -277,9 +371,11 @@ function DirectoryContent({ f }: { f: DirectoryFilter }) {
     {rules && <Modal title="怎样确认供货关系？" close={() => setRules(false)}>
       <div className="about-text">
         <h3>当前供货</h3><p>截至 {dotDate(reviewedOn)}，有覆盖该日的实际履约记录或供需方对持续供货的明确确认。仅有合同、入围或最近一次采购都不够。</p>
-        <h3>历史供货与曾停采</h3><p>历史供货有购销、经销、委托生产或具名供货披露，是否延续待核。曾停采有明确的停采记录，未必永久停止，仅限所列主体。</p>
+        <h3>近期供货</h3><p>以核查日为准，往前推六个月，含 {dotDate(recentFrom)} 和 {dotDate(reviewedOn)}。购销、配送或当时明确在供的记录落在期间内即可。只给出范围时，整个可确认区间须落在近半年内。不能据此认定今天仍在供货。</p>
+        <h3>历史供货与时间待核</h3><p>能确认最近一次记录早于 {dotDate(recentFrom)}，标为历史供货。仅确认曾供货，日期缺失或统计期跨过分界日，标为时间待核。半年报不按报告发布日计入近期。</p>
+        <h3>曾停采</h3><p>资料明确记载曾经停止采购，未必永久停止，仅限所列主体。</p>
         <h3>时间和来源</h3><p>优先显示实际购销时间。报告期只说明期内有销售，在供披露只说明当时的情况。批次、抽样、采访和通报日期不会填作送货日。点击下游名称可查看完整路径和出处。</p>
-        <h3>统计范围</h3><p>同一供应商与下游按披露全称合并，分店分开。下游名称按公司、门店或品牌原名去重，不等同于独立法人数量。品牌记录不推及所有门店。地区按披露的下游所在地筛选。默认优先显示餐饮、商超和小店，同组按最近确认时间排序，区间取末期，日期不明排在最后。</p>
+        <h3>统计范围</h3><p>同一供应商与下游按披露全称合并，分店分开。下游名称按公司、门店或品牌原名去重，不等同于独立法人数量。品牌记录不推及所有门店。地区按披露的下游所在地筛选。默认先看当前和近期供货，再按业态、可确认时间排列。上游品类以抽检档案为准。时间线逐条展示所选关系的资料，按年份筛选和导出单条记录。精确到年或月时保留原精度，区间按截止日排序，不能视作送货日。</p>
         <p>下游资料单独整理，不纳入不合格样品和批量拉黑。公开资料不能覆盖全部订单，未收录不代表没有往来。</p>
       </div>
     </Modal>}

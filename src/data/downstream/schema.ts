@@ -2,8 +2,9 @@ import type { Source } from '../schema.ts'
 
 export type Citation = Source & { locator: string }
 export type CustomerKind = '餐饮' | '商超' | '小店' | '其他'
-export type SupplyStatus = 'current' | 'history' | 'ended'
-export type TimeKind = 'trade' | 'report' | 'statement' | 'unknown'
+type RecordedState = 'current' | 'history' | 'ended'
+export type SupplyStatus = RecordedState | 'recent' | 'uncertain'
+export type TimeKind = 'trade' | 'report' | 'statement' | 'window' | 'unknown'
 
 /** One dated observation of supply. The public catalogue is grouped by supplier
  * and the disclosed customer (branch if given). No inference from network paths. */
@@ -14,9 +15,9 @@ export type Supply = {
   kind: CustomerKind
   place: string
   product: string
-  state: SupplyStatus
+  state: RecordedState
   timing: TimeKind
-  /** Only a transaction, reporting period, or dated statement of supply.
+  /** A transaction, bounded shipment window, sales period or confirmation of supply.
    * Use '' for unknown. Never put sample, production or publication dates here. */
   when: string
   basis: string

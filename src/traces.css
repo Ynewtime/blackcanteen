@@ -1,0 +1,351 @@
+/* Shared view controls. Keep the archive and the supply directory distinct. */
+.trace-wide { --container: 1344px; width: min(var(--container), calc(100% - clamp(56px, 8vw, 144px))) }
+:root:has(.trace-wide) .mast-inner, :root:has(.trace-wide) .site-foot .container, .trace-hero .hero-inner {
+  width: min(1344px, calc(100% - clamp(56px, 8vw, 144px)))
+}
+.trace-hero .hero-inner { display: block; padding-block: 24px }
+.trace-hero .hero-art, .trace-hero .suggestions { display: none }
+.trace-switch [aria-pressed=true] svg { color: var(--accent-text) }
+.flow-page .supply-badge, .supply-badge { font-size: .875rem; font-weight: 580; line-height: 1.5; padding: 2px 7px }
+.supply-badge.recent { color: #135c4a; background: #def2ea }
+.supply-badge.current { background: #115244; color: #fff }
+.supply-badge.uncertain { color: #4b5a74; background: #eaf0f6 }
+.supply-badge.failed { color: #ac3211; background: #ffede5 }
+.trace-note { display: block; margin-top: 6px; color: #5e615a; font-size: .875rem }
+.trace-stage, .chronology, .trace-evidence {
+  --ink-sub: #5c605a; --subtle-bg: #f6f7f3; --edge: #dedfd7; --light-line: #e8eae4;
+  --pine: #195a4c; --pine-soft: #e7f4ee; --ui-radius: 14px;
+  overflow-wrap: anywhere; font-size: 1rem; color: var(--ink);
+}
+.trace-stage {
+  background: white; border: 1px solid var(--edge); border-radius: var(--ui-radius);
+  box-shadow: 0 2px 4px #1b281a04; overflow: clip;
+}
+.trace-stage :is(button, a, h3, div), .chronology :is(button, a, h3, div) { min-width: 0 }
+.trace-stage-body { display: grid; grid-template-columns: minmax(0,1fr) clamp(305px,26vw,350px) }
+.trace-stage-body > * { min-width: 0 }
+.trace-proof-pane > .trace-evidence { position: absolute; inset: 0 0 auto }
+.trace-evidence { background: white; padding: 20px 22px }
+.trace-evidence-top, .trace-evidence-top b, .trace-date, .trace-evidence-actions { display: flex; align-items: center; gap: 7px }
+.trace-evidence-top { justify-content: space-between; font-size: .875rem; color: var(--ink-sub) }
+.trace-evidence-top b { font-weight: 540 }
+.trace-evidence h3 { font-size: 1.1875rem; margin-block: 13px 6px; line-height: 1.5 }
+.trace-date { font-size: .875rem; color: var(--ink-sub); flex-wrap: wrap; column-gap: 10px; row-gap: 3px; font-variant-numeric: tabular-nums }
+.trace-place { color: var(--ink-sub); font-size: .875rem; display: flex; align-items: baseline; margin-bottom: 7px; gap: 4px }
+.trace-place svg { align-self: center }
+.trace-date b { font-size: 1rem; color: var(--ink); font-weight: 580 }
+.trace-steps { background: var(--subtle-bg); margin: 15px 0 0; padding: 12px 14px; border-radius: 10px; font-size: .875rem }
+.trace-steps li { display: flex; gap: 9px; position: relative; padding: 5px 0 5px 15px; isolation: isolate }
+.trace-steps span { color: var(--ink-sub); flex-shrink: 0 }
+.trace-steps strong { font-weight: 550 }
+.trace-steps li::before { content: ''; position: absolute; left: 0px; top: 12px; border-radius: 50%; border: 2px solid #9da49d; height: 4px; width: 4px; background: #fff }
+.trace-steps li:first-child::before { border-color: var(--ink) }
+.trace-steps li:last-child::before { border-color: var(--accent) }
+.trace-steps li:not(:last-child)::after { content: ''; position: absolute; left: 3px; top: 18px; height: calc(100% - 6px); width: 1px; background: #bdc2bc; z-index: -1 }
+.trace-evidence .trace-widen { padding-inline: 5px; color: var(--accent-text); text-align: left }
+.trace-evidence .trace-pivot { color: #215749; padding-inline: 5px; margin-top: 4px }
+.trace-evidence .flow-proof { display: block; padding-block: 12px; margin-top: 8px; font-size: 1rem }
+.trace-evidence .flow-proof p { margin-bottom: 7px; font-size: 1rem }
+.trace-evidence .flow-proof p:first-child span { display: block; margin-left: 0; font-size: .875rem }
+.trace-evidence .flow-proof ul { margin-top: 13px }
+.trace-evidence .flow-proof li { font-size: .875rem; line-height: 1.65 }
+.trace-evidence .flow-proof a { color: #185144; text-decoration: underline; text-decoration-color: #9bb6b0; text-underline-offset: 3px }
+.trace-evidence .flow-proof li span { display: block; color: var(--ink-sub); font-size: .875rem; margin-top: 5px }
+.trace-evidence .record-details { padding: 12px 0; margin-top: 6px; border-top: 1px solid var(--edge) }
+.trace-evidence .relation-meta { flex-wrap: wrap; row-gap: 7px }
+.trace-evidence .relation-meta span { margin-left: 0 }
+.trace-evidence .trace-evidence-actions { border-top: 1px solid var(--light-line); flex-wrap: wrap; margin-top: 8px; padding: 12px 0 0; gap: 4px 12px }
+.trace-evidence .trace-evidence-actions button { color: #484c45 }
+.drawer .trace-evidence { padding-inline: 0 }
+
+/* A. Spatial relationship diagram. */
+.map-stage { background: radial-gradient(#d6dcd2 0.75px, transparent .95px) 2px 4px / 17px 17px, #f8faf6; padding: 19px clamp(18px,1.9vw,30px) 15px }
+.map-board { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,.8fr) minmax(0,1.28fr); column-gap: clamp(46px,5vw,90px) }
+.map-board { position: relative; gap: 11px clamp(46px,5vw,90px); min-height: clamp(354px,39vh,445px); margin-block: 20px; align-items: center; align-content: center }
+.map-wires { position: absolute; width: 100%; height: 100%; inset: 0; pointer-events: none }
+.map-root, .map-group, .map-leaf { z-index: 1; position: relative; background: white; border-radius: 13px; box-shadow: 0 2px 5px #16291709 }
+.map-root { display: flex; flex-direction: column; padding: 21px 15px; background: #1e302b; color: white; text-align: center; align-items: center; gap: 5px; box-shadow: 0 5px 13px #19271e17 }
+.root-art { display: grid; place-items: center; background: #fffcf4; color: var(--pine); width: 64px; height: 64px; border-radius: 50%; margin-bottom: 7px }
+.root-art .food-art { width: 54px; height: 54px }
+.map-root strong { font-size: 1.125rem; line-height: 1.4; text-wrap: balance }
+.map-root small, .map-root > span:last-child { font-size: .875rem; color: #cedcd6 }
+.map-group { display: grid; justify-items: center; gap: 5px; padding: 11px; border: 1px solid #cdd5cf; text-align: center; line-height: 1.45 }
+.map-group.chosen { border-color: #df9b80; background: #fff8f3 }
+.map-group strong { font-size: 1rem; text-wrap: balance; font-weight: 630 }
+.map-group span, .map-group small { display: flex; align-items: center; gap: 5px; color: #545e58; font-size: .875rem }
+.map-group.chosen span { color: #a1411d }
+button.map-group .middle-purchase { font-weight: 560; color: #155647; padding-top: 6px; margin-top: 1px; border-top: 1px solid #dedfd7; font-variant-numeric: tabular-nums }
+button.map-group:focus-visible, button.map-group:hover { border-color: #d44e24 }
+.map-group[aria-pressed=true] .middle-purchase { color: #91310e }
+.map-leaf-name .food-art { flex-shrink: 0 }
+.map-leaf { display: grid; gap: 7px; padding: 12px 14px; width: 100%; border: 1px solid #d5dbd4; grid-column: 3; text-align: left }
+.map-stage.reverse .map-leaf { grid-column: 1 }
+.map-group[aria-pressed=true], .map-leaf[aria-pressed=true] { border-color: #d44e24; box-shadow: 0 0 0 1px #d44e24, 0 3px 7px #ba481710; background: #fffdfa }
+.map-leaf-name, .map-leaf-meta { display: flex; gap: 8px; align-items: center; line-height: 1.45 }
+.map-leaf-name svg { color: #57645c }
+.map-leaf-name strong { font-weight: 625; font-size: 1rem }
+.map-leaf-name .food-art { width: 29px; height: 29px }
+.map-leaf-meta { color: #565e56; font-size: .875rem; font-variant-numeric: tabular-nums; flex-wrap: wrap; gap: 4px 10px }
+.map-key, .map-key > span, .map-pager { display: flex; align-items: center }
+.map-key { font-size: .8125rem; color: #4a564d; gap: 12px 17px; flex-wrap: wrap; min-height: 34px }
+.map-key span { background-color: #f8faf6; gap: 6px }
+.map-key i { width: 23px; border-top: 2px solid #cb481e }
+.map-key .muted-wire { border-color: #748e86 }
+.map-key .dashed-wire { border-color: #748e86; border-style: dashed; border-width: 2px 0 0 }
+.map-pager { margin-left: auto; gap: 12px; font-size: .875rem }
+.map-pager button { background: white; border: 1px solid var(--line); padding: 6px 11px; border-radius: 8px }
+.map-narrow { display: none }
+
+/* B. Linked columns for inspecting one counterparty at a time. */
+.split-stage .trace-stage-body { height: clamp(480px,60vh,760px); grid-template-columns: minmax(0,.91fr) minmax(0,1fr) minmax(0,1.25fr) }
+.trace-rail { display: flex; flex-direction: column; min-height: 0 }
+.trace-rail + .trace-rail { border-left: 1px solid var(--edge) }
+.trace-rail h3, .trace-rail-list > button, .trace-name, .rail-date { display: flex; align-items: center }
+.trace-rail h3 { background: #f5f6f1; color: #404842; font-size: .9375rem; font-weight: 590; gap: 8px; padding: 12px 19px; border-bottom: 1px solid var(--light-line) }
+.trace-rail h3 span { margin-left: auto; color: var(--ink-sub); font-size: .875rem }
+.trace-rail-list { overflow-y: auto; position: relative; padding-bottom: 12px }
+.trace-rail-list > button { position: relative; text-align: left; width: 100%; border-bottom: 1px solid var(--light-line); padding: 15px 18px; column-gap: 12px }
+.trace-rail-list > button:focus-visible { outline-offset: -3px }
+.trace-rail-list > button[aria-pressed=true] { background: #fff4eb; box-shadow: inset 4px 0 #de5425 }
+.trace-rail-list > button[aria-pressed=true] strong { color: #983910 }
+.rail-two .trace-rail-list > button[aria-pressed=true] { background: #eff7f3; box-shadow: inset 4px 0 #26765a }
+.rail-two .trace-rail-list > button[aria-pressed=true] strong { color: #204f3c }
+.trace-name { gap: 13px }
+.trace-name strong { display: block; font-size: 1rem; font-weight: 630 }
+.trace-name small, .rail-date, .rail-path { display: block; font-size: .875rem; color: var(--ink-sub); margin-top: 3px }
+.trace-name .food-art { width: 42px; height: 42px }
+.trace-shop { width: 38px; height: 38px; border-radius: 11px; background: #f1f3ee; display: grid; place-items: center; color: #456458; flex: none }
+.rail-count { margin-left: auto; border: 1px solid #dcddd5; color: var(--ink-sub); font-size: .875rem; padding-inline: 8px; background: white; border-radius: 7px }
+.rail-two .trace-rail-list > button { display: grid; gap: 8px }
+.rail-path { margin: 0; line-height: 1.55; color: var(--ink-soft) }
+.rail-date { margin: 0; display: flex; flex-wrap: wrap; gap: 6px 12px; font-variant-numeric: tabular-nums }
+
+/* C. Actual transaction / sales period and disclosure timelines. */
+.chronology { display: grid; grid-template-columns: 207px minmax(0,1fr); gap: 32px; align-items: start; --track: clamp(128px,14vw,196px) }
+.chronology > aside { position: sticky; top: 16px; background: white; border: 1px solid var(--edge); border-radius: var(--ui-radius); overflow: clip }
+.chron-overview { display: grid; gap: 5px; background: #20372f; color: #fff; padding: 18px 16px }
+.chron-overview span, .chron-years button, .chron-tools, .chron-block h3, .chron-name, .chron-mid, .chron-sub, .chron-sub a { display: flex; align-items: center }
+.chron-overview span { gap: 8px; font-size: 1rem }
+.chron-years { padding: 7px }
+.chron-years button { width: 100%; justify-content: space-between; padding: 10px 12px; color: #575d56; font-size: .9375rem; font-weight: 510; gap: 10px; border-radius: 7px; margin: 2px 0 }
+.chron-years button span { font-size: .875rem; font-weight: 500 }
+.chron-years button[aria-pressed=true] { color: #a73b15; background: #fff0e8; font-weight: 640 }
+.chron-tools { gap: 10px; margin-bottom: 19px }
+@media (min-width: 721px) {
+  .chron-tools { float: right; margin: 0 0 0 18px }
+  .chron-block:first-of-type h3 { min-height: 39px; margin-bottom: 20px }
+  .chron-block ol { clear: both }
+}
+.chron-tools .select-control { background-color: white; color: #363a34; border-color: #dcddd7 }
+.chron-block + .chron-block { margin-top: 25px }
+.chron-block h3 { gap: 10px; line-height: 1.4; font-size: 1.3rem; margin-bottom: 14px }
+.chron-block h3 span { font-size: .875rem; color: #575e58; font-weight: 450 }
+.chron-entry { display: grid; grid-template-columns: var(--track) minmax(0,1fr); column-gap: 24px; position: relative; padding-bottom: 14px }
+.chron-entry:before { content: ''; position: absolute; left: var(--track); top: 0; bottom: 0; border-left: 1px solid #cfd6cd }
+.chron-entry:after { content: ''; position: absolute; left: calc(var(--track) - 5px); top: 27px; height: 7px; width: 7px; border: 2px solid #b94720; background: white; border-radius: 50% }
+.chron-entry:first-child:before { top: 28px }
+.chron-entry:last-child:before { height: 28px }
+.chron-entry:only-child:before { display: none }
+.chron-entry.expanded:after { background: #b94720 }
+.chron-date { padding: 18px 17px 0 0; font-size: 1rem; font-variant-numeric: tabular-nums }
+.chron-date strong { display: block; font-size: 1.03rem; font-weight: 620 }
+.chron-date small { font-size: .875rem; color: var(--ink-sub); margin-top: 4px; display: block }
+.chron-card { border: 1px solid var(--edge); background: white; border-radius: 13px; box-shadow: var(--shadow) }
+.chron-open { width: 100%; padding: 16px 20px 12px; display: flex; align-items: center; gap: 14px; text-align: left; border-radius: inherit }
+.chron-open > svg { color: var(--muted) }
+.chron-open[aria-expanded=true] > svg { transform: rotate(180deg) }
+.chron-path { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0,1fr) minmax(116px, .8fr) minmax(0,1.08fr); align-items: center; gap: 14px }
+.chron-name { text-wrap: balance; font-size: 1rem; font-weight: 630; gap: 9px }
+.chron-name .food-art { width: 42px; height: 42px }
+.chron-name svg { color: #3f665c }
+.chron-mid { position: relative; font-size: .875rem; color: #355948; font-weight: 520; line-height: 1.5; text-align: center; justify-content: center; padding: 0 8px }
+.chron-mid::before { position: absolute; content: ''; top: 50%; left: 0; width: 100%; border-top: 1px solid #83a297 }
+.chron-mid:not(.sampled)::after { content: ''; position: absolute; right: 1px; top: calc(50% - 3px); height: 6px; width: 6px; border-top: 1px solid #648c7d; border-right: 1px solid #648c7d; transform: rotate(45deg) }
+.chron-mid.sampled::before { border-top-style: dashed }
+.chron-mid span { text-wrap: balance; position: relative; background: white; padding-inline: 8px; display: inline-block }
+.chron-mid svg { display: inline; vertical-align: -.15em; margin-right: 3px }
+.chron-sub { justify-content: space-between; gap: 5px 12px; flex-wrap: wrap; color: var(--ink-soft); font-size: .875rem; margin: 0 20px; padding: 11px 0 13px; border-top: 1px solid var(--light-line) }
+.chron-sub a { gap: 6px; color: #375c53; font-size: .875rem }
+.chron-card .trace-evidence { margin-inline: 20px; padding: 14px 0; border-top: 1px solid var(--edge); border-radius: inherit }
+.chron-card .trace-evidence > header { display: none }
+.chron-card .trace-steps { margin: 0 }
+@media (hover: hover) {
+  .trace-rail-list button:hover, .chron-years button:hover { background: #f8f6ef; color: var(--ink) }
+  .map-leaf:hover, .map-pager button:enabled:hover, .chron-card:has(.chron-open:hover) { border-color: #df7f5e }
+  .chron-sub a:hover { text-decoration: underline }
+}
+
+/* Adapt the controls before they can squeeze a company name or a date. */
+.trace-origin { font-size: .875rem; color: #1b594a; display: inline-flex; align-items: center; flex-wrap: wrap; gap: 5px; margin-top: 6px; text-underline-offset: 3px }
+.trace-origin:hover { text-decoration: underline }
+.trace-rail-list:focus-visible { outline-offset: -3px }
+.trace-stage .trace-rail-list, .trace-stage .trace-proof-pane { scrollbar-width: thin; scrollbar-color: #c6c9c0 transparent }
+.chron-years { max-height: calc(100vh - 192px); overflow-y: auto }
+.map-stage .map-root small { color: #cedcd6 }
+@media (max-width: 1300px) {
+  .map-board { column-gap: 45px }
+}
+@media (max-width: 1160px) {
+  .map-board { column-gap: 37px }
+  .map-stage { padding-inline: 15px }
+  .map-root, .map-group, .map-leaf { padding-inline: 10px }
+  .trace-rail-list > button { padding: 13px 14px }
+  .trace-name { gap: 9px }
+  .chronology { grid-template-columns: 183px minmax(0,1fr); gap: 20px }
+  .chron-open { padding-inline: 14px; gap: 10px }
+  .chron-sub { margin-inline: 14px }
+  .chron-path { gap: 9px }
+  .chron-name .food-art { height: 34px; width: 34px }
+}
+@media (max-width: 1050px) {
+  .trace-wide, .trace-hero .hero-inner, :root:has(.trace-wide) .mast-inner, :root:has(.trace-wide) .site-foot .container { width: calc(100% - 48px) }
+  .trace-stage-body { grid-template-columns: minmax(0,1fr) }
+  .split-stage .trace-stage-body { grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); height: clamp(440px,58vh,700px) }
+  .map-stage { padding-inline: 19px }
+  .map-board { column-gap: clamp(41px,6.7vw,72px) }
+  .map-board { min-height: 290px }
+  .map-leaf { padding: 12px 14px }
+  .chronology { grid-template-columns: minmax(0,1fr); gap: 15px; --track: 142px }
+  .chronology > aside { display: none }
+}
+@media (max-width: 880px) {
+  .chronology { --track: 124px }
+  .chron-entry { column-gap: 17px }
+  .chron-date strong { font-size: .9375rem }
+  .chron-path { grid-template-columns: minmax(0,1fr) 108px minmax(0,1.04fr) }
+  .chron-name .food-art, .chron-name svg { display: none }
+  .chron-mid { padding-inline: 5px }
+  .chron-mid span { padding-inline: 3px }
+  .map-leaf { padding: 11px }
+}
+@media (max-width: 800px) {
+  .trace-hero .hero-inner { padding-block: 17px }
+  .map-board { column-gap: 37px }
+  .map-stage { padding-inline: 12px }
+  .map-leaf-name { gap: 5px }
+  .map-leaf-name strong { font-size: .9375rem }
+  .trace-rail-list > button { padding: 12px }
+  .trace-name .food-art, .trace-shop { width: 32px; height: 32px }
+}
+@media (max-width: 720px) {
+  .trace-wide, .trace-hero .hero-inner, :root:has(.trace-wide) .mast-inner, :root:has(.trace-wide) .site-foot .container { width: calc(100% - 32px) }
+  .map-board { display: none }
+  .map-narrow { display: block }
+  .map-stage { padding: 14px 16px }
+  .map-root { display: grid; grid-template-columns: auto 1fr auto; gap: 2px 12px; padding: 13px 15px; text-align: left; align-items: center }
+  .map-root small { grid-column: 2; grid-row: 1 }
+  .map-root strong { grid-column: 2/-1; grid-row: 2; font-size: 1.0625rem; text-wrap: pretty }
+  .map-root .root-art { grid-row: 1/3; grid-column: 1; width: 47px; height: 47px; margin-bottom: 0 }
+  .root-art .food-art { width: 41px; height: 41px }
+  .map-root > span:last-child { grid-column: 3; grid-row: 1; text-align: right }
+  .mobile-branch { margin-left: 23px; position: relative; padding-left: 22px; padding-top: 13px; --branch: #99aca3 }
+  .mobile-branch.chosen { --branch: #cd592c }
+  .mobile-branch::before { content: ''; position: absolute; inset: 0 auto 0 0; border-left: 2px solid var(--branch) }
+  .mobile-branch:last-child::before { bottom: auto; height: 31px }
+  .mobile-branch .map-group { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 4px 10px; width: fit-content; padding: 6px 12px; text-align: left; border-radius: 10px }
+  .mobile-branch .map-group .middle-purchase { border: none; margin-top: 0; padding-top: 0 }
+  .mobile-branch .map-group[aria-pressed=true] { border-color: #d44e24 }
+  .mobile-branch .map-group strong { font-size: .9375rem }
+  .mobile-branch.chosen .map-group { color: #923511; background: #fff6ef; border-color: #e3ad98 }
+  .mobile-branch .map-group::before, .mobile-branch .map-leaf::before { content:''; position: absolute; left: -23px; top: 17px; width: 22px; border-top: 2px solid var(--branch) }
+  .mobile-branch .map-leaf { padding: 11px 14px; margin: 10px 0 0 16px; width: calc(100% - 16px) }
+  .mobile-branch .map-leaf::before { left: -17px; top: -12px; height: calc(50% + 12px); width: 15px; border: 0; border-left: 2px solid var(--branch); border-bottom: 2px solid var(--branch); border-bottom-left-radius: 9px }
+  .mobile-branch .map-leaf:not(:last-child)::after { content:''; position: absolute; top: 30%; height: calc(70% + 1px); left: -17px; border-left: 2px solid var(--branch) }
+  .mobile-branch .map-leaf:not([aria-pressed=true]) { --branch: #99aca3 }
+  .mobile-branch .map-leaf-name { font-size: 1rem; gap: 8px }
+  .mobile-branch .map-leaf-name strong { font-size: 1rem }
+  .mobile-branch .map-leaf-meta { gap: 4px 7px }
+  .mobile-branch .map-leaf-meta span { padding-inline: 0 }
+  .mobile-branch .map-leaf-meta .supply-badge { padding-inline: 6px }
+  .map-key { margin-top: 14px; gap: 11px; min-height: 20px }
+  .map-key i { width: 17px }
+  .map-pager { gap: 15px }
+  .map-stage.sample .mobile-branch :is(.map-leaf, .map-group)::before, .map-stage.sample .mobile-branch::before { border-style: dashed; border-width: 0 0 0 2px }
+  .map-stage.sample .mobile-branch .map-leaf::before { border-bottom-width: 2px }
+  .map-stage.sample .mobile-branch .map-group::before { border-width: 2px 0 0 }
+  .trace-rail h3 { font-size: .875rem; gap: 7px; padding: 11px 13px }
+  .trace-rail-list > button { padding: 12px 13px; gap: 7px }
+  .rail-one .trace-name .food-art, .rail-one .trace-shop { display: none }
+  .chron-entry { grid-template-columns: minmax(0,1fr); padding-left: 21px; padding-bottom: 11px }
+  .chron-entry::before, .chron-entry:first-child::before { left: 6px; top: 0 }
+  .chron-entry:first-child::before { top: 15px }
+  .chron-entry:last-child::before { height: 15px }
+  .chron-entry::after { left: 1px; top: 10px }
+  .chron-date { padding: 3px 0 8px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px }
+  .chron-date small { margin-top: 0 }
+  .chron-block h3 { font-size: 1.125rem; margin-bottom: 7px }
+  .chron-card .trace-evidence { margin-inline: 13px }
+  .chron-open { padding: 11px 14px; column-gap: 8px }
+  .chron-tools { gap: 7px }
+  .chron-tools .select-control { font-size: .875rem }
+}
+@media (max-width: 600px) {
+  .split-stage .trace-stage-body { grid-template-columns: minmax(0, .77fr) minmax(0,1.23fr); height: clamp(410px,63vh,600px) }
+  .trace-rail-list > button { padding-inline: 11px }
+  .trace-rail h3 svg, .trace-name .food-art, .trace-shop { display: none }
+  .trace-name strong { font-size: .9375rem }
+  .rail-one .trace-rail-list > button { display: block }
+  .rail-count { display: none }
+  .rail-one .trace-name small { display: block }
+  .rail-two .trace-rail-list > button { gap: 6px }
+  .rail-date { gap: 4px 6px }
+  .rail-two .supply-badge { padding-inline: 6px }
+  .chron-tools:has([aria-label=时间线日期]) .select-control { flex: 1; padding-inline: 9px }
+  .chron-tools .select-control svg:last-of-type { margin-left: auto }
+  .chron-open { display: grid; grid-template-columns: minmax(0,1fr) auto auto; row-gap: 6px; align-items: center }
+  .chron-open > .supply-badge { grid-column: 2; grid-row: 1; align-self: start; padding: 1px 6px }
+  .chron-open > svg { grid-column: 3; grid-row: 1; align-self: start; margin-top: 4px }
+  .chron-path { display: contents }
+  .chron-name:first-child { grid-column: 1; grid-row: 1; min-height: 26px }
+  .chron-path .chron-mid { grid-column: 1/-1; grid-row: 2 }
+  .chron-name:last-child { grid-column: 1/-1; grid-row: 3 }
+  .chron-name .food-art, .chron-name svg { display: block; width: 21px; height: 21px }
+  .chron-mid { justify-content: flex-start; padding: 0 0 0 25px; text-align: left }
+  .chron-mid::before { height: 100%; width: auto; left: 10px; top: 0; border-top: none; border-left: 1px solid #83a297 }
+  .chron-mid.sampled::before { border-left-style: dashed }
+  .chron-mid:not(.sampled)::after { left: 7px; bottom: 2px; top: auto; transform: rotate(135deg) }
+  .chron-sub { padding-block: 9px 11px; display: grid; gap: 5px }
+  .chron-sub a { display: inline }
+  .chron-sub a svg { display: inline; vertical-align: -.15em; margin-right: 5px }
+  .map-pager { width: 100%; justify-content: space-between }
+}
+@media (max-width: 460px) {
+  .trace-wide, .trace-hero .hero-inner, :root:has(.trace-wide) .mast-inner, :root:has(.trace-wide) .site-foot .container { width: calc(100% - 28px) }
+  .trace-rail h3 { padding-inline: 10px }
+  .map-stage { padding-inline: 11px }
+  .mobile-branch { padding-left: 16px; margin-left: 13px }
+  .mobile-branch .map-group::before { width: 16px; left: -17px }
+  .map-root { padding: 11px 12px; gap: 1px 10px }
+  .trace-rail h3, .trace-rail h3 span { font-size: .875rem }
+  .chron-name { font-size: .9375rem; gap: 7px }
+}
+@media (max-width: 380px) {
+  .trace-rail h3 { gap: 3px; padding-inline: 8px }
+  .trace-rail-list > button { padding-inline: 9px }
+  .chron-entry { padding-left: 16px }
+  .chron-tools .select-control { gap: 5px }
+  .chron-tools .select-control svg:first-child { display: none }
+  .chron-open { padding-inline: 10px; gap: 4px }
+  .chron-open > svg { display: none }
+  .chron-name .food-art, .chron-name svg { width: 17px; height: 17px }
+  .map-root small, .map-root > span:last-child { font-size: .8125rem }
+}
+
+.chron-empty { padding: 28px 0; text-align: center; color: var(--ink-soft) }
+.chron-empty button { color: var(--accent-text) }
+@media (min-width: 1051px) {
+  .chron-tools .select-control:has([aria-label=时间线年份]) { display: none }
+}
+@media (max-width: 720px) {
+  .chron-tools { gap: 8px; margin-bottom: 20px }
+  .chron-tools .select-control, .chron-tools:has([aria-label=时间线日期]) .select-control { display: flex; min-width: 0; flex: 1; padding-inline: 11px; gap: 4px }
+  .chron-tools .select-control:has([aria-label=时间线排序]) svg:first-child { display: none }
+  .chron-tools .select-control svg:last-of-type { margin-left: auto }
+}
+@media(max-width: 400px) {
+  .chron-tools { gap: 6px }
+  .chron-tools .select-control, .chron-tools:has([aria-label=时间线日期]) .select-control { padding-inline: 8px; gap: 2px }
+}
+@media(max-width: 348px) {
+  .chron-tools .select-control, .chron-tools:has([aria-label=时间线日期]) .select-control { padding-inline: 6px }
+}

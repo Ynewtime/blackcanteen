@@ -11,44 +11,7 @@
 .flow-page { padding-top: 42px; --quiet: #65675e; --table-pad: 24px; overflow-wrap: anywhere }
 .flow-page small, .flow-check { color: var(--quiet) }
 .flow-page .subtle { color: #52544d; gap: 6px }
-.flow-title, .flow-title > div, .flow-intro, .flow-tools, .flow-tabs, .flow-tabs button, .flow-actions, .flow-actions > div,
-.flow-producer, .flow-publisher a, .flow-route, .flow-jump, .flow-more, .check-company, .check-sources, .check-actions,
-.check-sources a { display: flex; align-items: center }
-.flow-title, .flow-intro, .flow-actions { justify-content: space-between; gap: 18px }
-.flow-title h1 { font-size: 2.125rem; line-height: 1.4; letter-spacing: -.025em }
-.flow-title > div { gap: 18px; align-items: baseline }
-.flow-title .secondary { font-size: .875rem }
-.flow-date { color: var(--quiet); font-size: .875rem; font-variant-numeric: tabular-nums }
-.flow-intro { margin-top: 6px; color: #565951; font-size: .9375rem; line-height: 1.75 }
-.flow-intro button { flex-shrink: 0 }
-.flow-tools { gap: 10px; margin-top: 24px }
-.flow-tools .search-box { flex: 1; min-width: 0; height: 44px }
-.flow-tools.audit .search-box { max-width: 520px }
-.flow-tools .select-control { display: flex; align-items: center; height: 44px; max-width: 180px }
-.flow-tools .select-control span { text-overflow: ellipsis; overflow: hidden }
-.flow-tools .select-control select { cursor: pointer }
-.flow-tabs { gap: 30px; border-bottom: 1px solid #dbdcd4; margin-top: 19px }
-.flow-tabs button {
-  position: relative; gap: 7px; padding-block: 13px; color: #60625a;
-  font-size: 1rem; font-weight: 530; white-space: nowrap;
-}
-.flow-tabs span { color: #595a52; background: #ecece6; padding: 0 7px; font-size: .8125rem; line-height: 1.7; border-radius: 7px }
-.flow-tabs [aria-pressed="true"] { color: var(--ink); font-weight: 660 }
-.flow-tabs [aria-pressed="true"]::after {
-  content: ""; position: absolute; bottom: -1px; height: 3px; border-radius: 3px; background: var(--accent); width: 100%;
-}
-.flow-tabs [aria-pressed="true"] span { color: var(--accent-text); background: #ffe5d8 }
-.flow-actions { font-size: .875rem; color: var(--quiet); min-height: 63px; padding-block: 10px }
-.flow-actions > div { gap: 18px; flex-wrap: wrap }
-.flow-actions .select-control {
-  display: inline-flex; align-items: center; gap: 2px; background: transparent; border: none;
-  padding-inline: 0; font-size: inherit; font-weight: 550; color: #52544d; box-shadow: none;
-}
-.flow-actions select { cursor: pointer }
-.flow-actions .select-control.has-value { color: var(--accent-text) }
-.flow-actions .select-control:focus-within { outline: 2px solid var(--accent-text); outline-offset: 1px }
-.flow-actions > div:first-child { gap: 12px }
-.flow-actions .subtle { white-space: nowrap }
+.flow-producer, .flow-publisher a, .flow-route, .flow-jump, .flow-more, .check-company, .check-sources, .check-actions, .check-sources a { display: flex; align-items: center }
 .flow-table { border: 1px solid var(--line); border-radius: var(--round); background: #fff; box-shadow: var(--shadow) }
 .flow-columns {
   padding: 20px var(--table-pad); display: grid; align-items: center; column-gap: 18px; position: relative;
@@ -116,22 +79,16 @@
 .flow-check.focused { margin-top: 16px; display: grid; grid-template-columns: minmax(170px,1.1fr) 3fr auto; align-items: center; gap: 24px }
 .flow-check.focused .check-actions { flex-direction: column; border: none; margin: 0; padding: 0; gap: 0 }
 @media (hover: hover) {
-  .flow-customer button:hover, .flow-tabs button:hover, .flow-page .subtle:hover, .directory-link:hover, .flow-match:hover { color: var(--accent-text) }
+  .flow-customer button:hover, .flow-page .subtle:hover, .directory-link:hover, .flow-match:hover { color: var(--accent-text) }
   .flow-row:not(.expanded):hover > .flow-columns { background: #fcfcf8 }
   .flow-page a:hover { text-decoration: underline; text-underline-offset: 3px }
 }
 @media (max-width: 1190px) {
-  .flow-tools .select-control { padding-inline: 10px; gap: 6px; max-width: 160px }
-  .flow-tools .select-control svg:first-child { display: none }
   .flow-page { --table-pad: 18px }
   .flow-columns { column-gap: 13px }
 }
 @media (max-width: 990px) {
   .flow-reviews { grid-template-columns: repeat(2,minmax(0,1fr)) }
-  .flow-tools { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)) }
-  .flow-tools .search-box { grid-column: 1/-1 }
-  .flow-tools .select-control { width: 100%; max-width: none; min-width: 0 }
-  .flow-tools .select-control svg:first-child { display: block }
   .flow-columns { column-gap: 12px; grid-template-columns: 1.35fr 1.1fr 1fr 75px minmax(108px,.87fr) 15px }
   .flow-producer .food-art { display: none }
   .flow-columns > *, .flow-producer > div { min-width: 0 }
@@ -139,28 +96,15 @@
   .flow-time strong { font-size: .875rem }
   .flow-customer button { font-size: 1rem }
   .flow-page { padding-top: 32px; --table-pad: 14px }
-  .flow-title h1 { font-size: 1.875rem }
   .flow-proof { column-gap: 24px }
 }
 @media (max-width: 800px) {
-  .flow-tools .select-control svg:first-child { display: none }
   .flow-check.focused { grid-template-columns: 1fr; gap: 10px; padding: 16px }
   .flow-check.focused .check-actions { flex-direction: row; border-top: 1px solid var(--hairline); padding-top: 7px }
   .flow-check.focused .food-art { width: 40px; height: 40px }
 }
 @media (max-width: 760px) {
   .flow-page { padding-top: 26px }
-  .flow-title h1 { font-size: 1.625rem }
-  .flow-title > div { flex-direction: column; gap: 3px }
-  .flow-title .secondary { font-size: .8125rem; height: 38px; padding-inline: 12px }
-  .flow-intro { align-items: flex-start; flex-wrap: wrap; gap: 0 12px; margin-top: 11px; font-size: .875rem }
-  .flow-date { font-size: .8125rem }
-  .flow-tools { margin-top: 16px; gap: 8px }
-  .flow-tools .select-control { height: 39px; font-size: .8125rem }
-  .flow-actions { flex-wrap: wrap; gap: 0 12px; min-height: 54px }
-  .flow-actions > div { gap: 14px }
-  .flow-tabs { gap: 24px; margin-top: 12px }
-  .flow-tabs button { font-size: .9375rem; padding-block: 11px }
   .flow-reviews { gap: 12px }
   .flow-check { padding: 16px }
   .flow-table { border: none; background: transparent; box-shadow: none }
@@ -193,19 +137,8 @@
 }
 @media (max-width: 645px) {
   .mast-inner nav { margin-left: auto; gap: 14px }
-  .flow-tools { grid-template-columns: repeat(2,minmax(0,1fr)) }
-  .flow-tools .select-control { font-size: .875rem; padding-inline: 9px; justify-content: flex-start }
-  .flow-tools .select-control svg:first-child { display: block }
-  .flow-tools .select-control svg:last-child, .flow-tools .select-control svg:last-of-type { margin-left: auto }
   .flow-reviews { grid-template-columns: 1fr }
-  .flow-tabs { justify-content: space-between; gap: 4px }
-  .flow-tabs button { font-size: .875rem; gap: 4px }
-  .flow-tabs span { font-size: .75rem; padding: 0 5px }
-  .flow-actions, .flow-page .subtle { font-size: .8125rem }
-  .flow-actions > div { gap: 0 12px }
-  .flow-intro { display: block }
-  .flow-intro p { display: inline }
-  .flow-intro button { min-height: 24px; vertical-align: baseline; margin-left: 5px; display: inline-flex }
+  .flow-page .subtle { font-size: .8125rem }
 }
 @media (min-width: 521px) and (max-width: 590px) {
   .mast-inner nav { gap: 15px }
@@ -214,11 +147,6 @@
   .my-list { padding-inline: 8px }
 }
 @media (max-width: 389px) {
-  .flow-title h1 { font-size: 1.4375rem }
-  .flow-title .secondary { padding-inline: 9px }
-  .flow-tabs button { font-size: .8125rem; gap: 3px }
-  .flow-tools .select-control { font-size: .8125rem }
-  .flow-tabs span { font-size: .6875rem; padding: 0 4px }
   .flow-columns { padding: 14px 12px; gap: 12px 7px }
   .flow-producer .food-art { display: none }
   .flow-customer button { font-size: 1rem }
@@ -228,10 +156,4 @@
   .wordmark { font-size: 1.0625rem; gap: 3px }
   .wordmark img { width: 23px }
   .mast-inner nav { gap: 7px }
-  .flow-tools .select-control svg:first-child { display: none }
-  .flow-title .secondary svg { display: none }
-  .flow-tabs button { font-size: .78rem }
-  .flow-actions > div { gap: 0 9px; font-size: .75rem }
-  .flow-actions > div:first-child { gap: 8px }
-  .flow-actions .subtle { font-size: .75rem }
 }

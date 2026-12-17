@@ -137,6 +137,7 @@ test('explicit view links restore filters in a clean browser without personal st
   await press(page, '购销记录')
   await press(page, '查看 4 家商户')
   await page.getByLabel('排序方式').selectOption('area')
+  await page.getByRole('button',{name:/^切换视图/}).click()
   await press(page, '列表视图')
   await expect(page).toHaveURL(/\/$/)
   await press(page, '复制筛选链接')

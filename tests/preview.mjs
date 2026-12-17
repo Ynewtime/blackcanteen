@@ -13,8 +13,16 @@ try {
     const page = await browser.newPage({ viewport: { width, height }, locale: 'zh-CN' })
     page.on('pageerror', error => console.error(error.message))
     await page.goto((process.env.PREVIEW ?? 'http://127.0.0.1:5181/') + (path ? '#/' + path : ''), { waitUntil: 'networkidle' })
+    if (action === 'open') await page.locator('.map-leaf:visible, .rail-two button:visible, .chron-open:visible').first().click()
+    if (action === 'stage') await page.locator('.trace-stage, .chronology').first().evaluate(el => el.scrollIntoView({block:'start'}))
+    if (action === 'tools') await page.locator('.flow-filter-toggle').click()
     if (action === 'flow') await page.locator('.flow-customer button').first().click()
-    if (action === 'list') await page.getByRole('button', { name: '列表视图' }).click()
+    if (action === 'list') {
+      if (await page.getByRole('button',{name:/^切换视图/}).isVisible()) await page.getByRole('button',{name:/^切换视图/}).click()
+      await page.getByRole('button', { name: '列表视图' }).click()
+    }
+    if (action === 'views') await page.getByRole('button',{name:/^切换视图/}).click()
+    if (action === 'states') await page.getByRole('button',{name:/^供货状态/}).click()
     if (action === 'brands') await page.getByRole('button', { name: /品牌与商户 \d+|品牌与商户\d+/ }).click()
     if (action === 'batch') await page.getByRole('button', { name: '批量拉黑' }).click()
     if (action === 'edit') await page.getByRole('button', { name: '手动添加' }).click()

@@ -51,7 +51,7 @@ function recordKey(l: Link) {
   return l.sampleId ?? [l.target.id, l.period, l.item, l.locator].join('/')
 }
 
-function RecordDetails({ link, supplier, upstream = false }: { link: Link; supplier: Supplier; upstream?: boolean }) {
+export function RecordDetails({ link, supplier, upstream = false }: { link: Link; supplier: Supplier; upstream?: boolean }) {
   const { open } = useApp()
   const event = incidentFor(supplier, link)
   return <div className="record-details">

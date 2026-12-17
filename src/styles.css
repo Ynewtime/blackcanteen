@@ -124,7 +124,7 @@ input::placeholder, textarea::placeholder { color: #75766f; opacity: 1 }
 
 /* Directory controls */
 .directory { padding-top: 32px }
-.toolbar, .tools, .tabs, .tabs button, .select-control, .view-switch, .view-switch button, .filters { display: flex; align-items: center }
+.toolbar, .tools, .tabs, .tabs button, .select-control, .filters { display: flex; align-items: center }
 .toolbar { justify-content: space-between; gap: 18px; margin-bottom: 21px }
 .tabs { gap: 23px }
 .tabs button { color: #6b6d65; font-size: 1.25rem; font-weight: 600; line-height: 1.5; gap: 8px; white-space: nowrap; min-height: 39px }
@@ -144,9 +144,6 @@ input::placeholder, textarea::placeholder { color: #75766f; opacity: 1 }
 .select-control svg:last-of-type { margin-left: 3px; color: #65665f }
 .select-control select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0 }
 .select-control.has-value { background-color: #fff6ef; color: var(--accent-text); border-color: #f0c0a9 }
-.view-switch { border: 1px solid #dedfd8; padding: 3px; background: #eeeFEa; border-radius: 9px; gap: 2px; margin-left: 5px }
-.view-switch button { justify-content: center; height: 30px; width: 34px; border-radius: 6px; color: #787a72 }
-.view-switch button[aria-pressed="true"] { background: #fff; color: var(--ink); box-shadow: 0 1px 3px #1619131c }
 .filters { gap: 10px; margin: -5px 0 18px; color: var(--muted); font-size: .875rem; flex-wrap: wrap }
 .filter-chip { font-size: .875rem; background: #eeeee8; border: 1px solid #dddeda; padding: 6px 9px; border-radius: 7px; color: var(--ink-soft); overflow-wrap: anywhere; max-width: 100% }
 .scope-note { font-size: .875rem; margin: -3px 0 20px; color: var(--muted); line-height: 1.7 }
@@ -155,7 +152,7 @@ input::placeholder, textarea::placeholder { color: #75766f; opacity: 1 }
 .personal-match p + p { margin-top: 4px }
 .personal-match button { margin-left: 12px; text-decoration: underline; text-underline-offset: 3px; overflow-wrap: anywhere; text-align: left }
 @media (hover:hover) {
-  .tabs button:hover:not(.active), .view-switch button:hover { color: var(--ink) }
+  .tabs button:hover:not(.active) { color: var(--ink) }
   .select-control:hover { border-color: #aaaca3 }
 }
 

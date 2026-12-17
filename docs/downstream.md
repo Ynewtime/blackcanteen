@@ -11,7 +11,8 @@
 | [购销时间](https://black-canteen.glossy-vine-6352.chatgpt.site/#/downstream?timing=trade) | 50 | 发生购进、销售、配送、到货的日、月或年，按原始精度列出 |
 | [销售报告期](https://black-canteen.glossy-vine-6352.chatgpt.site/#/downstream?timing=report) | 20 | 客户在该年度或上半年有销售发生，不能据此推算最后一单 |
 | [供货披露](https://black-canteen.glossy-vine-6352.chatgpt.site/#/downstream?timing=statement) | 6 | 供需方、监管部门或走访报道当时明确指认的供货关系 |
-| [供货日未披露](https://black-canteen.glossy-vine-6352.chatgpt.site/#/downstream?timing=unknown) | 19 | 资料能指认下游，未给出可核实的交易时间 |
+| [发货区间](https://black-canteen.glossy-vine-6352.chatgpt.site/#/downstream?timing=window) | 1 | 区间内有发往列名企业的记录，不能据此确定具体收货日 |
+| [供货日未披露](https://black-canteen.glossy-vine-6352.chatgpt.site/#/downstream?timing=unknown) | 18 | 资料能指认下游，未给出可核实的交易时间 |
 
 披露日期单列。抽样日、生产批号、合并统计的截止日、回顾往事的采访日都不代替某家下游的交易日期。按最近可确认时间排序时，统计期按期末比较，页面仍显示原期间。日期未知的关系排在本组最后。
 
@@ -20,8 +21,21 @@
 ## 供货状态
 
 - 当前供货需要能覆盖核查日的履约资料，或能确认持续供货的供需方明确说明。仅凭中标、入围、历史合同、应收款、品牌展示或最近一次买卖不足以认定在供。本轮无符合条件的记录。
-- 历史供货有 94 条。只能证明存在过购销、配送、经销、委托生产或供货披露，是否继续履约未知。
+- [近期供货](https://black-canteen.glossy-vine-6352.chatgpt.site/#/downstream?status=recent)有 3 条。以人工核查日往前推六个自然月，含 2026 年 6 月 17 日和 12 月 17 日。能确认发生于这段时间内的购销、到货或明确在供的披露可计入。只披露月份或区间时，需要能把交易限定在近半年内。持续供货仍需另行核实。
+- [历史供货](https://black-canteen.glossy-vine-6352.chatgpt.site/#/downstream?status=history)有 67 条。最近可确认的往来早于 2026 年 6 月 17 日，是否继续履约未知。
+- [时间待核](https://black-canteen.glossy-vine-6352.chatgpt.site/#/downstream?status=uncertain)有 24 条。18 条未披露供货日，另有 5 条只给出 2026 年上半年，1 条只给出 2026 年。后两种情形的交易有可能在界线前或后。
 - 曾停采有 1 条。只标记原文明确记载停止采购的门店，后来是否恢复采购未知。
+
+状态按关系的最近一条记录归类，五种状态互斥。明确的停采记录和覆盖核查日的在供证据优先单列。日期计算使用资料核查日，不随浏览器时钟改变。按年或月的记录保持原始精度，明确区间和销售报告期用期末排序。排序不会改变状态。
+
+## 关系视图
+
+先在顶部搜索或筛选，然后切换视图。点「全部状态」查看各组关系数与日期界线。「⋯」内有逐家核查、判定标准、复制链接和导出功能。抽检查询页从「卡片」菜单切换视图。
+
+- [关系图](https://black-canteen.glossy-vine-6352.chatgpt.site/#/downstream?view=graph&supplier=fengshi)从供应商查买家，也能选下游反查供应商。商品和经手方在中间。仅在上游、下游全称与品项一致，并且当前筛选含独立购入凭据时，允许点击经手方查看其进货。其他情况仅标注原文列出的路径。不同企业之间不能靠名称相似或图上连通推定供货。
+- [分栏](https://black-canteen.glossy-vine-6352.chatgpt.site/#/downstream?view=columns)并排显示主体、交易对象和出处。中小屏点击交易对象查看凭据。反查时保留筛选，若另有同一全称的交易对象，可单独查看完整范围并用后退键返回。
+- [时间线](https://black-canteen.glossy-vine-6352.chatgpt.site/#/downstream?view=timeline)展开 112 条资料。按供货时间和披露时间统计时，2026 年分别有 20 条和 33 条。日期未知的独立列在末尾。状态、业态、品类等先筛选关系，时间线再按年份展示每条记录自身的日期、原文及当次状态。时间线 CSV 按可见记录导出。其他视图按关系合并，附之前的往来记录。
+- [不合格样品图](https://black-canteen.glossy-vine-6352.chatgpt.site/#/home?mode=graph)使用独立的 64 条样品记录，按上游与被抽样商户分为 61 组。虚线表示仅有抽检关联，没有直接购销凭据。抽检时间线按通报日排列。
 
 ## 可复核的例子
 
@@ -30,7 +44,7 @@
 | [巧耕人家](https://black-canteen.glossy-vine-6352.chatgpt.site/#/downstream?supplier=qiaogeng) | [寻乌县政府 2026 年 5 月 13 日走访报道](https://www.xunwu.gov.cn/xwxrmzf/c103705/202605/f255e04517e74208a42ab4dd6b6f9a6f.shtml)点名海底捞、探鱼当时为直供客户，未列明具体门店和期限。 |
 | [山东龙盛](https://black-canteen.glossy-vine-6352.chatgpt.site/#/downstream?supplier=longsheng) | [2026 年半年报第 69 页](https://pdf.dfcfw.com/pdf/H2_AN202608101827805403_1.pdf#page=69)列出上海盒马物联网有限公司的销售额。只确认报告期内对该公司的销售，不能推及某款商品或某家门店。 |
 | [河南冯氏](https://black-canteen.glossy-vine-6352.chatgpt.site/#/downstream?supplier=fengshi) | [新郑市市场监管局 2025 年第 11-1 期第十九项](https://public.xinzheng.gov.cn/D49Y/10002477.jhtml)列出 9 月 3 日小邓蔬菜店进货、4 日那拉提西域餐饮店再购入的路径。[郑州市中原区第十六期第十五项](https://public.zhongyuan.gov.cn/D49Y/8890828.jhtml)另记全日鲜长椿路二店整改时曾停止向该批姜的采购处采买。 |
-| [哈尔滨福润](https://black-canteen.glossy-vine-6352.chatgpt.site/#/downstream?supplier=furun) | [调查报道](https://jinguxun.com/article/news/11228156)和[蓝鲸新闻采访](https://finance.eastmoney.com/a/202612113953919846.html)能指认三家山东收货方及一家北京经销商。三家合计发货的截止日不能用于各家，未具名的餐馆与食堂不列入。 |
+| [哈尔滨福润](https://black-canteen.glossy-vine-6352.chatgpt.site/#/downstream?supplier=furun) | [调查报道](https://jinguxun.com/article/news/11228156)和[蓝鲸新闻采访](https://finance.eastmoney.com/a/202612113953919846.html)能指认三家山东收货方及一家北京经销商。临沂宏康有 2026 年 10 月卸货记录，临沂宝利有 9 月 26 日供货记录。日照福之源只能落在 8 月 18 日至 12 月 1 日之间，不能把区间截止日作为其收货日。北京祥云彩旺的进货日期未披露。未具名的餐馆与食堂不列入。 |
 | [长春代赢果业](https://black-canteen.glossy-vine-6352.chatgpt.site/#/downstream?supplier=jl-daiying) | 瑞江水果摊床的五次购进合并显示，点开可核对各自的日期、商品和吉林省公示附表的页码及行号。 |
 
 ## 复核与更新

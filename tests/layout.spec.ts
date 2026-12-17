@@ -86,10 +86,12 @@ test('layout does not overflow at mobile, tablet and desktop breakpoints', async
     }
   }
   await widthsCheck('cards')
+  await page.getByRole('button',{name:/^切换视图/}).click()
   await page.getByRole('button', { name: '列表视图' }).click()
   await widthsCheck('compact')
   await page.getByRole('button', { name: /^品牌与商户/ }).click()
   await widthsCheck('brands, compact')
+  await page.getByRole('button',{name:/^切换视图/}).click()
   await page.getByRole('button', { name: '卡片视图' }).click()
   await widthsCheck('brands')
   const boundaries = testInfo.project.name === 'phone' ? [320, 350, 390, 440] : [761, 820, 991, 1080, 1200]

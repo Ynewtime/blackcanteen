@@ -1,6 +1,4 @@
 /* Directory controls and geographic drill-down */
-.category-select { display: flex }
-.category-select .select-control svg { margin-left: 0; order: 1 }
 .tools .filter-trigger svg:last-of-type { margin-left: 0; color: inherit }
 .filter-trigger b { background: #ffdfcd; color: var(--accent-text); border-radius: 5px; line-height: 17px; min-width: 17px; font-size: .75rem }
 .region-trigger span { max-width: 7em; text-overflow: ellipsis; overflow: hidden }
@@ -56,44 +54,21 @@
 @media (hover:hover) {
   .geo-provinces button:hover, .choices button:hover, .geo-pick:hover { border-color: #e08d72; color: #a32c08 }
 }
-@media (max-width: 1080px) {
-  .directory .tools { gap: 7px }
-  .directory .select-control { gap: 6px; padding-inline: 10px }
-  .directory .select-control svg:last-of-type { margin-left: 0 }
-  .directory .tabs { gap: 14px }
-  .directory .tabs button { font-size: 1.125rem }
-  .directory .tabs button+button::before { margin-right: 6px }
-  .directory .view-switch { margin-left: 0 }
-}
 @media (max-width: 990px) {
-  .directory .category-select { display: none }
   .tools .region-trigger span { max-width: 4em }
 }
 @media (min-width: 761px) and (max-width: 852px) {
-  .directory .tabs { gap: 10px }
-  .directory .select-control { gap: 5px; padding-inline: 9px }
   .tools .region-trigger svg:first-child { display: none }
-  .directory .tabs button { font-size: 1.0625rem }
-  .directory .tabs button+button::before { margin-right: 3px }
 }
 @media (max-width: 760px) {
-  .directory .view-switch { margin-left: auto }
-  .directory .tools { gap: 9px }
   .cards .link-row { padding-top: 12px }
   .merchant-intro { margin: -3px 0 14px }
   .scope-note { font-size: .8125rem }
-  .directory .select-control { padding-inline: 11px; font-size: .875rem }
 }
 @media (max-width: 505px) {
   .tools .region-trigger .region-prefix { display: none }
   .tools .region-trigger { justify-content: center }
-  .directory .tools { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto; gap: 6px }
-  .directory .select-control { padding-inline: 8px; gap: 5px; min-height: 38px }
-  .directory .select-control svg:first-child:not(:only-of-type) { display: none }
   .directory .tools .region-trigger span { max-width: 4em }
-  .directory .tools .view-switch { margin: 0 }
-  .directory .tabs button { font-size: 1.0625rem }
-  .directory .view-switch button { height: 30px; width: 29px }
   .geo-provinces button, .geo-pick { padding-inline: 8px }
   .geo-provinces { padding-right: 6px }
   .geo-cities { padding-left: 7px }
@@ -108,19 +83,8 @@
   .filters .filter-chip { padding: 5px 7px; font-size: .8125rem }
 }
 @media (max-width: 389px) {
-  .directory .tools { gap: 5px }
-  .directory .select-control { padding-inline: 6px; gap: 4px; font-size: .8125rem }
-  .directory .filter-trigger:has(b) svg { display: none }
-  .directory .tabs { gap: 11px }
-  .directory .tabs button + button::before { margin-right: 3px }
   .geo-provinces button, .geo-pick { font-size: .8125rem; gap: 4px; padding-inline: 5px }
   .geo-provinces button svg { display: none }
-}
-@media (max-width: 340px) {
-  .directory .tools { gap: 4px }
-  .directory .select-control { padding-inline: 4px }
-  .directory .view-switch button { width: 26px }
-  .directory .tabs button { font-size: 1rem }
 }
 /* A business may have several purchases, samples, or reports with different outcomes. */
 .drawer .profile-meta, .outlet-line, .record-id, .drawer .incident-choices { flex-wrap: wrap; white-space: normal }

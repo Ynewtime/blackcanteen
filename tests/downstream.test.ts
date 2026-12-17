@@ -33,7 +33,7 @@ test('the dated supplier audit covers the same 53 suppliers, including negative 
   assert.doesNotMatch(JSON.stringify(supplies), /抽检合格|深圳大福来|DBJ26440300003772161|黑胡椒粉/)
 })
 
-test('all downstream facts have auditable locators, with no date substitution or status inferred by recency', () => {
+test('all downstream facts have auditable locators, with no date substitution or ongoing supply inferred by recency', () => {
   for (const item of supplies) {
     assert.ok(item.name && item.full && item.product && item.note && item.refs.length)
     assert.equal(item.when === '', item.timing === 'unknown', item.name)
@@ -52,13 +52,13 @@ test('all downstream facts have auditable locators, with no date substitution or
     }
     if (last) assert.ok(last <= item.refs[0].date, item.full)
   }
-  const fresh = { ...supplies[0], when: reviewedOn }
-  assert.equal(statusAt(fresh, reviewedOn), 'history')
+  const fresh = { ...supplies[0], timing: 'trade' as const, when: reviewedOn }
+  assert.equal(statusAt(fresh, reviewedOn), 'recent')
   // Only a specifically verified date can make a current row.
   const verified = { ...fresh, state: 'current' as const, activeOn: reviewedOn }
   assert.equal(statusAt(verified, reviewedOn), 'current')
-  assert.equal(statusAt(verified, '2026-12-18'), 'history')
-  assert.equal(statusAt({ ...verified, activeOn: undefined }, reviewedOn), 'history')
+  assert.equal(statusAt(verified, '2026-12-18'), 'recent')
+  assert.equal(statusAt({ ...verified, activeOn: undefined }, reviewedOn), 'recent')
   assert.equal(groupSupplies([fresh, supplies[0]])[0].latest.when, reviewedOn)
 })
 
@@ -79,7 +79,7 @@ test('evidence types, intermediary paths and scope stay distinct', () => {
   assert.equal(select({ q: '大润发 江汉' })[0].latest.when, '')
   assert.equal(select({ q: '宏康' })[0].latest.when, '2026-10')
   assert.equal(select({ q: '临沂宝利' })[0].latest.when, '2026-09-26')
-  assert.equal(select({ q: '福之源' })[0].latest.when, '')
+  assert.equal(select({ q: '福之源' })[0].latest.when, '2026-08-18/2026-12-01')
   assert.equal(select({ q: '祥云彩旺' })[0].latest.when, '')
   assert.equal(select({ q: '祥云彩旺' })[0].latest.via, '未具名批发商')
   assert.equal(select({ q: '那拉提' })[0].latest.via, '新郑市小邓蔬菜店')
@@ -105,10 +105,13 @@ test('search, area, type, status, sorting and links preserve scope', () => {
   assert.equal(select({timing:'trade'}).length, 50)
   assert.equal(select({timing:'report'}).length, 20)
   assert.equal(select({timing:'statement'}).length, 6)
-  assert.equal(select({timing:'unknown'}).length, 19)
+  assert.equal(select({timing:'unknown'}).length, 18)
+  assert.equal(select({timing:'window'}).length, 1)
   assert.ok(select({timing:'trade'}).every(r => r.latest.when && r.latest.timing === 'trade'))
   assert.equal(select({status:'ended'}).length, 1)
-  assert.equal(select({status:'history'}).length, 94)
+  assert.equal(select({status:'history'}).length, 67)
+  assert.equal(select({status:'recent'}).length, 3)
+  assert.equal(select({status:'uncertain'}).length, 24)
   assert.equal(select({sort:'latest'}).at(-1)?.latest.when, '')
   assert.ok(select({region:'unknown'}).every(r => !r.latest.place))
   assert.equal(select({q:'海底捞',region:'上海'}).length,0)
@@ -136,7 +139,7 @@ test('each CSV row is one distinct relationship or one supplier and carries its 
   const reviewRows = reviewsCsv(reviews)
   assert.equal(reviewRows.find(r => r[0] === '福州齐明食品有限公司')!.at(-1), '未确认下游')
   const order = directoryCsv(select({q: '瑞江 橙子'}))[1]
-  assert.match(order.at(-2)!, /橙子/)
+  assert.match(order.at(-3)!, /橙子/)
   for (const {supplier,latest} of relationships) {
     const buyers = reviewRows.find(row => row[0] === supplier.fullName)!.at(-1)!
     assert.ok(buyers.includes(latest.full) && buyers.includes(whenLabel(latest)))
