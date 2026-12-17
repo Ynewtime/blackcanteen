@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { index, outlets, type Focus } from './catalog.ts'
+import { index, outlets, type Focus, type Outlet } from './catalog.ts'
 import type { Subject, Supplier } from './data/schema.ts'
 import { additions, loadEntries, newEntry, storageKey, type Entry } from './personal.ts'
 
@@ -8,6 +8,7 @@ type Route = { page: Page; focus?: Focus; depth: number }
 export type Overlay =
   | { type: 'about' }
   | { type: 'batch'; supplier: Supplier }
+  | { type: 'selection'; partners: Outlet[] }
   | { type: 'import'; items: Entry[] }
   | { type: 'edit'; entry: Entry }
   | { type: 'add'; value?: string }
@@ -27,9 +28,15 @@ function useNavigation() {
   const [route, setRoute] = useState(readRoute)
   const [overlay, setOverlay] = useState<Overlay>()
   const [homeVersion, refreshHome] = useState(0)
+  const lastView = useRef(location.hash.startsWith('#/home?') ? location.hash : '')
   useEffect(() => {
     const handlePop = () => {
       const next = readRoute()
+      if (next.page === 'home' && !next.focus) {
+        const view = location.hash.startsWith('#/home?') ? location.hash : ''
+        if (view !== lastView.current) refreshHome(v => v + 1)
+        lastView.current = view
+      }
       if (next.focus && next.depth === 0) {
         // Normalize a pasted detail URL into the same back stack as an in-app visit.
         const detailHash = location.hash
@@ -49,7 +56,10 @@ function useNavigation() {
     if (url !== location.hash) history.pushState({}, '', url)
     setOverlay(undefined)
     setRoute({ page, depth: 0 })
-    if (page === 'home') refreshHome(v => v + 1)
+    if (page === 'home') {
+      lastView.current = ''
+      refreshHome(v => v + 1)
+    }
     window.scrollTo({ top: 0, behavior: 'instant' })
   }, [])
   const open = useCallback((focus: Focus) => {

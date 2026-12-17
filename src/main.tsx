@@ -12,6 +12,7 @@ import { Notice, Wordmark } from './ui.tsx'
 import './styles.css'
 import './panels.css'
 import './responsive.css'
+import './filters.css'
 
 function Masthead() {
   const { page, go, setOverlay, entries } = useApp()

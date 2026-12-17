@@ -1,8 +1,9 @@
 import { useId, useState, type FormEvent } from 'react'
 import { AlertCircle, Ban, Check, Database, Download, ShieldCheck } from 'lucide-react'
-import { dotDate, entities, matches, namesOf, normalized, outlets, reports, subjectType } from './catalog.ts'
+import { byMerchant, dotDate, entities, matches, matchesProof, namesOf, newestRecord, normalized, outlets, reports, recordCount, subjectType, type Outlet } from './catalog.ts'
+import { placeName } from './regions.ts'
 import { reviewedOn, suppliers } from './data/index.ts'
-import type { Subject, Supplier } from './data/schema.ts'
+import type { Link, Subject, Supplier } from './data/schema.ts'
 import { newEntry, type Entry } from './personal.ts'
 import { useApp, type Overlay } from './state.ts'
 import { Modal, Status } from './ui.tsx'
@@ -18,14 +19,20 @@ function About() {
     <div className="about-intro">
       <Database size={20} />
       <div><b>人工整理于 {dotDate(reviewedOn)}</b>
-        <p>{suppliers.length} 家供应商 · {outlets.size} 家关联品牌与商户 · {reports.length} 条事件记录</p></div>
+        <p>{suppliers.length} 家供应商 · {outlets.size} 家关联品牌与商户 · {reports.length} 条事件 · {recordCount} 条关联记录</p></div>
     </div>
     <div className="about-text">
       <h3>收录了哪些信息？</h3>
       <p>资料选自中国大陆公开的监管通报、抽检表、司法资料、企业声明及媒体调查。每条记录提供原文链接。目录是人工选录，未覆盖全部企业和批次，未收录不代表安全。</p>
       <h3>怎样理解“关联”？</h3>
       <p>交易记录、品牌回应和抽检表能证明的范围不同。抽检表记录标称企业及被抽样单位，未必是直接采购。商户曾使用某家原料，不代表收到了问题批次或仍在合作。</p>
-      <p>目录日期为记录的披露日期，详情另列交易期、样品日期或通报月份。处理状态以所引资料为准，默认顺序不代表风险高低。以监管机构最新公告为准。</p>
+      <p>一份样品只代表对应批次。供货方可能是批发商、配送商或标称生产商，记录不能单独确定哪个环节负有责任。处理状态以所引资料为准。</p>
+      <h3>地区和日期怎么读？</h3>
+      <p>商户按已披露的门店、收货方或被抽样单位所在地筛选，供应商按上游企业所在地筛选。仅有品牌名称的记录不推算门店城市。食品类别按上游档案的主要涉事商品划分。</p>
+      <p>供应商按事件披露日排序，商户按购销、批次或通报所列日期排序，区间取末期。“批次”沿用抽检表的生产、加工、购进日期或批号。检疫日、报道日和采访日按原文单独注明。排序不代表风险高低，同一商户的多个样品合并计数。</p>
+      <h3>怎样只看具体买过的商户？</h3>
+      <p>打开「筛选」，选择「小店与摊位」和「购销记录」。如需同时查看商超和餐饮，改选「门店与摊位」。购销依据包括监管核查的票据、交易披露、商户确认，以及同时列明供应商和购进日期的表格。经过中间商时，请展开供货路径。</p>
+      <p>「导出 CSV」按筛选结果每条记录一行。「复制筛选链接」会带上查询词、筛选条件和排序。两者都不包含个人标记或备注。部分 PDF 文件较大，可先查对应通告和序号。</p>
       <h3>个人黑名单如何保存？</h3>
       <p>拉黑、手动添加和备注保存在当前浏览器。不会改写其他人的记录。跨设备请使用导出和导入。批量拉黑仅加入你勾选的条目，今后新增的商户不会自动加入。</p>
       <h3>没有网络时怎么查？</h3>
@@ -34,14 +41,21 @@ function About() {
   </Modal>
 }
 
-function Batch({ supplier }: { supplier: Supplier }) {
+function choice(item: Subject, records: Link[]) {
+  const [latest] = records
+  const mixed = records.some(l => matchesProof(l, 'passed')) && records.some(l => matchesProof(l, 'failed'))
+  const location = placeName(item.place, true)
+  const info = latest ? latest.period + ' · ' + latest.item + (records.length > 1 ? ' 等 ' + records.length + ' 条' : '') : '上游供应商'
+  return { item, location, info, evidence: mixed ? '结果不同' : latest?.evidence ?? '' }
+}
+
+function Batch(props: { supplier: Supplier } | { partners: Outlet[] }) {
   const { selected, add, setOverlay } = useApp()
   const close = () => setOverlay(undefined)
-  const choices = [
-    { item: supplier as Subject, info: '上游供应商', evidence: '' },
-    ...supplier.links.map(link => ({
-      item: link.target, info: link.period + ' · ' + link.item, evidence: link.evidence,
-    })),
+  const supplier = 'supplier' in props ? props.supplier : undefined
+  const choices = 'partners' in props ? props.partners.map(p => choice(p, p.incoming)) : [
+    choice(props.supplier, []),
+    ...byMerchant(props.supplier.links).map(group => choice(group[0].target, group.sort(newestRecord))),
   ]
   const candidates = choices.filter(c => !selected.has(c.item.id))
   const [checked, setChecked] = useState(new Set(candidates.map(c => c.item.id)))
@@ -58,24 +72,26 @@ function Batch({ supplier }: { supplier: Supplier }) {
       if (add(picked.map(c => newEntry(c.item)))) close()
     }}><Ban size={16} />确认拉黑 {picked.length} 项</button>
   </>}>
-    <p className="batch-warning"><AlertCircle size={18} />包含所有年份的关联记录，也可能有已终止合作或抽检合格的商户。请核对时间和产品，按需勾选。</p>
-    <div className="batch-head"><b>{supplier.name}及关联商户</b>
+    <p className="batch-warning"><AlertCircle size={18} />{supplier ?
+      '包含该供应商所有年份的关联记录，也可能有已终止合作或抽检合格的商户。请按需勾选。' :
+      '仅选择本次筛选出的品牌与商户，不含上游。仅凭历史关联不能认定收到过问题批次。'}</p>
+    <div className="batch-head"><b>{supplier ? supplier.name + '及关联商户' : '筛选结果 · ' + choices.length + ' 家'}</b>
       {candidates.length > 0 && <button className="subtle" onClick={() =>
         setChecked(new Set(candidates.length === picked.length ? [] : candidates.map(c => c.item.id)))}>
         {candidates.length === picked.length ? '取消全选' : '全选'}
       </button>}
     </div>
     <div className="batch-list">
-      {choices.map(({ item, info, evidence }) => {
+      {choices.map(({ item, info, evidence, location }) => {
         const existing = selected.has(item.id)
         return <label key={item.id} className={existing ? 'disabled' : ''}>
           <input type="checkbox" checked={existing || checked.has(item.id)} disabled={existing} onChange={() => mark(item.id)} />
-          <span><b>{item.name}</b><small>{info}</small></span>
+          <span><b>{item.name}</b>{location && <small>{location}</small>}<small>{info}</small></span>
           {existing ? <Status>已拉黑</Status> : evidence && <Status>{evidence}</Status>}
         </label>
       })}
     </div>
-    {!candidates.length && <p className="helper">整条链的商户都已在黑名单中。</p>}
+    {!candidates.length && <p className="helper">以上条目都已在黑名单中。</p>}
   </Modal>
 }
 
@@ -146,6 +162,7 @@ export function OverlayDialog({ overlay }: { overlay: Overlay }) {
   switch (overlay.type) {
     case 'about': return <About />
     case 'batch': return <Batch supplier={overlay.supplier} />
+    case 'selection': return <Batch partners={overlay.partners} />
     case 'edit': return <EntryEditor entry={overlay.entry} />
     case 'add': return <EntryEditor initial={overlay.value} />
     case 'import': return <ImportConfirm items={overlay.items} />

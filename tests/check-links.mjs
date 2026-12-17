@@ -5,20 +5,23 @@ import { distinct, sourcesOf } from '../src/catalog.ts'
 import { suppliers } from '../src/data/index.ts'
 
 const run = promisify(execFile)
-const pool = distinct(suppliers.flatMap(sourcesOf)).map((source, i) => ({ source, i }))
+const pool = distinct(suppliers.flatMap(sourcesOf).map(s => ({ ...s, url: s.url.split("#")[0] }))).map((source, i) => ({ source, i }))
 const results = []
 async function worker() {
   while (pool.length) {
     const { source, i } = pool.shift()
     const url = new URL(source.url)
     try {
-      const args = ['-fsSL', '--max-time', '25', '--connect-timeout', '10', '--max-redirs', '5',
+      // Large scanned bulletins can exceed 190 MB. Request only the first bytes
+      // where supported, and leave time for hosts that ignore Range.
+      const file = /\.(pdf|xlsx?)$/.test(url.pathname)
+      const args = ['-fsSL', ...(file ? ['--range', '0-256'] : []), '--max-time', file ? '180' : '30', '--connect-timeout', '10', '--max-redirs', '5',
         '--proto', '=https', '--retry', '1', '--retry-delay', '2',
         '-A', 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36',
         '-o', '/dev/null', '-w', '%{response_code} %{content_type} %{size_download}', source.url]
       const { stdout } = await run('curl', args)
       results.push([i, source.publisher, url.hostname, stdout])
-      if (!stdout.startsWith('200') || (url.pathname.endsWith('.pdf') && !stdout.includes('application/pdf'))) process.exitCode = 1
+      if (!/^20[06] /.test(stdout) || (url.pathname.endsWith('.pdf') && !stdout.includes('application/pdf'))) process.exitCode = 1
     } catch (error) {
       results.push([i, source.publisher, url.hostname, error.stderr?.slice(0, 200)])
       process.exitCode = 1

@@ -7,6 +7,19 @@ export type Source = {
   url: string
 }
 
+/** Only documented geographic levels are recorded. For municipalities, city = province. */
+export type Place = {
+  province: string
+  city: string
+  district: string
+  site: string
+}
+
+export function place(province: string, city = '', district = '', site = ''): Place {
+  if (!city && ['北京', '上海', '天津', '重庆'].includes(province)) city = province
+  return { province, city, district, site }
+}
+
 export type Subject = {
   id: string
   name: string
@@ -15,10 +28,12 @@ export type Subject = {
   aliases?: string[]
   /** Products, places, sample codes and other terms that are not names of the entity. */
   keywords?: string[]
+  place?: Place
 }
 
 export type Partner = Subject & {
   kind: '餐饮品牌' | '食品品牌' | '生鲜门店' | '商超零售' | '食品企业' | '批发市场' | '商贸企业'
+    | '餐饮门店' | '零售小店' | '市场摊位' | '网店'
 }
 
 export type Link = {
@@ -28,10 +43,20 @@ export type Link = {
   /** Explicitly reported intermediaries, in order. Never traverse the graph to infer these. */
   via?: string[]
   period: string
+  /** End of a documented interval, otherwise the displayed date or month in period. */
+  through?: string
   item: string
   evidence: '抽检合格' | '抽检不合格' | '交易记录' | '曾经供货' | '间接供货' | '终止合作' | '委托生产' | '销往市场' | '前期加工' | '购销记录'
   note: string
   sources: Source[]
+  /** Optional independent evidence of actual purchase or sale beyond a sampling record. */
+  purchase?: boolean
+  /** When a transaction and an outcome are both documented for the same lot. */
+  test?: '抽检合格' | '抽检不合格'
+  /** Attachment, row and published identifier. Never show a sample ID as a product barcode. */
+  locator?: string
+  sampleId?: string
+  mark?: string
 }
 
 export type Status = '调查中' | '已通报' | '已判决' | '已处罚' | '已整改' | '抽检不合格'
@@ -44,14 +69,17 @@ export type Incident = {
   sources: Source[]
 }
 
-export type Category = '肉禽及制品' | '果蔬及制品' | '水产海鲜' | '乳品蛋类' | '饼干糕点' | '调味配料'
+export type Category = '肉禽及制品' | '果蔬及制品' | '水产海鲜' | '乳品蛋类' | '粮食及糕点' | '调味配料' | '茶饮及冷食' | '坚果及炒货'
 
 export type Art = 'pig' | 'steak' | 'cabbage' | 'fish' | 'chicken' | 'pickle' | 'shrimp' | 'cracker'
   | 'cow' | 'pea' | 'bread' | 'ham' | 'milk' | 'oil' | 'eggs' | 'sheep'
+  | 'ginger' | 'chili' | 'mango' | 'cucumber' | 'tea' | 'popsicle' | 'sauce' | 'noodles'
+  | 'orange' | 'bayberry' | 'mulberry' | 'chives' | 'celery' | 'sprouts' | 'seeds' | 'spinach' | 'corn'
+  | 'wing' | 'spices' | 'hotpot' | 'kelp' | 'snowpea' | 'broccoli' | 'carrot' | 'fig'
 
 export type Supplier = Subject & {
   fullName: string
-  area: string
+  place: Place
   category: Category
   food: string
   art: Art

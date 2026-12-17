@@ -14,7 +14,7 @@ const [js, css] = await Promise.all([script, sheet].map(m => readFile(file(m[1])
 let page = html.replace(/\s*<link rel="preload"[^>]*>/, '')
   .replace(sheet[0], () => '<style>' + css + '</style>')
   .replace(script[0], () => '<script type="module">\n' + js.replace(/<\/script/gi, '<\\/script') + '\n</script>')
-for (const [asset, type] of [['mark.svg','svg+xml'], ['trace.webp','webp'], ['food.webp','webp']]) {
+for (const [asset, type] of [['mark.svg','svg+xml'], ['trace.webp','webp'], ['food.webp','webp'], ['produce.webp','webp'], ['fresh.webp','webp']]) {
   if (!page.includes('/' + asset)) throw new Error('Missing image ' + asset)
   const data = (await readFile(file(asset))).toString('base64')
   page = page.replaceAll('/' + asset, () => 'data:image/' + type + ';base64,' + data)

@@ -2,7 +2,8 @@ import { useRef, useState, type ChangeEvent } from 'react'
 import {
   Ban, BookOpen, Download, FileText, ListFilter, Pencil, Plus, RotateCcw, Upload,
 } from 'lucide-react'
-import { entities, findReports, index, matches, reports, searchTerms, statuses, subjectFocus, subjectType } from './catalog.ts'
+import { byName, placeName } from './regions.ts'
+import { byPlace, entities, findReports, index, matches, reports, searchTerms, statuses, subjectFocus, subjectType } from './catalog.ts'
 import { reviewedOn } from './data/index.ts'
 import { additions, downloadBackup, maxBytes, readBackup } from './personal.ts'
 import { useApp } from './state.ts'
@@ -12,7 +13,11 @@ export function Archive() {
   const { open, setOverlay } = useApp()
   const [query, setQuery] = useState('')
   const [status, setStatus] = useState('')
-  const results = findReports(query, status)
+  const [year, setYear] = useState('')
+  const [order, setOrder] = useState('latest')
+  const years = [{ value: '', label: '全部年份' }, ...[...new Set(reports.map(r => r.event.date.slice(0, 4)))].map(value => ({ value, label: value + ' 年' }))]
+  const results = findReports(query, status, year)
+  if (order === 'earliest') results.reverse()
   const options = [{ value: '', label: '全部状态' }, ...statuses.map(s => ({ value: s, label: s }))]
   return <section className="container sub-page archive">
     <header className="page-title">
@@ -24,7 +29,10 @@ export function Archive() {
     </header>
     <div className="archive-tools">
       <SearchBox query={query} update={setQuery} placeholder="搜索事件、公司或品牌" />
+      <SelectControl label="披露年份" value={year} onChange={setYear} options={years} />
       <SelectControl label="处理状态" icon={ListFilter} value={status} onChange={setStatus} options={options} />
+      <SelectControl label="事件排序" value={order} onChange={setOrder}
+        options={[{ value: 'latest', label: '最新披露' }, { value: 'earliest', label: '最早披露' }]} />
       <small role="status">共 {results.length} 条</small>
     </div>
     <div className="timeline">
@@ -41,8 +49,8 @@ export function Archive() {
         </div>
       })}
     </div>
-    {!results.length && <Empty title="没有匹配的事件" hint="试试换个关键词或清除状态筛选。"
-      actions={<button className="secondary" onClick={() => { setQuery(''); setStatus('') }}><RotateCcw size={15} />重置条件</button>} />}
+    {!results.length && <Empty title="没有匹配的事件" hint="试试换个关键词或清除年份和状态筛选。"
+      actions={<button className="secondary" onClick={() => { setQuery(''); setStatus(''); setYear('') }}><RotateCcw size={15} />重置条件</button>} />}
   </section>
 }
 
@@ -50,11 +58,17 @@ export function Blacklist() {
   const { entries, setOverlay, remove, open, notify, go } = useApp()
   const [query, setQuery] = useState('')
   const [kind, setKind] = useState('')
+  const [sort, setSort] = useState('latest')
   const inputFile = useRef<HTMLInputElement>(null)
   const filtered = entries.filter(e => {
     const item = entities.get(e.id)
     const type = index.has(e.id) ? 'supplier' : item ? 'partner' : 'manual'
     return (!kind || type === kind) && matches(query, ...searchTerms(item ?? e), e.note)
+  })
+  filtered.sort((a, b) => {
+    if (sort === 'name') return byName(a.name, b.name)
+    if (sort === 'area') return byPlace(entities.get(a.id) ?? a, entities.get(b.id) ?? b)
+    return (sort === 'latest' ? 1 : -1) * b.createdAt.localeCompare(a.createdAt)
   })
   async function importFromFile(e: ChangeEvent<HTMLInputElement>) {
     const file = e.currentTarget.files?.[0]
@@ -100,6 +114,10 @@ export function Blacklist() {
       <div className="archive-tools">
         <SearchBox query={query} update={setQuery} placeholder="搜索黑名单或私人备注" />
         <SelectControl label="黑名单类型" icon={ListFilter} value={kind} onChange={setKind} options={options} />
+        <SelectControl label="黑名单排序" value={sort} onChange={setSort} options={[
+          { value: 'latest', label: '最近加入' }, { value: 'earliest', label: '最早加入' },
+          { value: 'area', label: '地区拼音' }, { value: 'name', label: '名称拼音' },
+        ]} />
         <small role="status">共 {filtered.length} 项</small>
       </div>
       <ul className="personal-list">
@@ -111,7 +129,7 @@ export function Blacklist() {
             {supplier ? <FoodArt art={supplier.art} /> : item ? <OutletArt /> : <span className="manual-art"><Ban size={20} /></span>}
             <div className="personal-name">
               <button onClick={() => item ? open(subjectFocus(entry.id)) : modify()}>{entry.name}</button>
-              <p>{subjectType(entry.id)} · {new Date(entry.createdAt).toLocaleDateString('zh-CN')} 加入</p>
+              <p>{subjectType(entry.id)}{item?.place && ' · ' + placeName(item.place, true)} · {new Date(entry.createdAt).toLocaleDateString('zh-CN')} 加入</p>
               {entry.note && <p className="user-note">{entry.note}</p>}
             </div>
             <div className="row-actions">

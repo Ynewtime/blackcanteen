@@ -9,17 +9,25 @@ import type { Art, Source, Subject } from './data/schema.ts'
 import { useApp } from './state.ts'
 
 // Center of each food spot in the original 1254 × 1254 illustration, plus crop width.
-const artCrops: Record<Art, [number, number, number]> = {
+const artCrops: Record<Art, [number, number, number, (true | 'fresh')?]> = {
   pig: [170,195,263], steak: [475,198,273], cabbage: [776,195,258], fish: [1077,202,302],
   chicken: [161,494,263], pickle: [472,497,257], shrimp: [761,501,277], cracker: [1078,502,271],
   cow: [173,787,300], pea: [468,789,278], bread: [762,790,280], ham: [1077,791,305],
   milk: [172,1090,264], oil: [472,1087,269], eggs: [755,1099,254], sheep: [1072,1091,285],
+  ginger: [156,188,266,true], chili: [464,181,294,true], mango: [790,183,263,true], cucumber: [1088,190,284,true],
+  tea: [159,488,292,true], popsicle: [471,485,286,true], sauce: [779,485,266,true], noodles: [1091,490,293,true],
+  orange: [205,211,392,'fresh'], bayberry: [610,210,402,'fresh'], mulberry: [1032,210,404,'fresh'],
+  chives: [214,623,408,'fresh'], celery: [625,617,407,'fresh'], sprouts: [1036,625,408,'fresh'],
+  seeds: [204,1043,400,'fresh'], spinach: [615,1035,404,'fresh'], corn: [1041,1035,407,'fresh'],
+  wing: [154,793,285,true], spices: [463,794,281,true], hotpot: [782,780,291,true], kelp: [1091,795,290,true],
+  snowpea: [155,1090,287,true], broccoli: [466,1090,284,true], carrot: [783,1089,293,true], fig: [1090,1092,267,true],
 }
 
 export function FoodArt({ art }: { art: Art }) {
-  const [cx, cy, size] = artCrops[art]
+  const [cx, cy, size, produce] = artCrops[art]
   const pos = (c: number) => (c - size / 2) * 100 / (1254 - size) + '%'
   return <span aria-hidden="true" className="food-art" style={{
+    backgroundImage: produce === 'fresh' ? 'url("/fresh.webp")' : produce ? 'url("/produce.webp")' : undefined,
     backgroundSize: 125400 / size + '%',
     backgroundPosition: pos(cx) + ' ' + pos(cy),
   }} />
@@ -55,7 +63,7 @@ export function BlockButton({ item, wide = false }: { item: Subject; wide?: bool
 
 export function Status({ children }: { children: string }) {
   let style = 'neutral'
-  if (['抽检不合格', '调查中', '已通报'].includes(children)) style = 'attention'
+  if (['抽检不合格', '结果不同', '抽检结果不同', '调查中', '已通报'].includes(children)) style = 'attention'
   if (['已整改', '抽检合格'].includes(children)) style = 'good'
   if (['已判决', '已处罚'].includes(children)) style = 'resolved'
   return <span className={'status ' + style}>{children}</span>

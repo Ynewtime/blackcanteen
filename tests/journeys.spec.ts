@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
 import { suppliers } from '../src/data/index.ts'
-import { outlets, reports } from '../src/catalog.ts'
+import { outlets, reports, index, sourcesOf } from '../src/catalog.ts'
 import { storageKey } from '../src/personal.ts'
 
 const btn = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
@@ -51,15 +51,15 @@ test('supplier shows source links and separately labels Beijing samples and tran
   await expect(cards(page)).toHaveCount(1)
   await btn(page, '哈尔滨福润食品').click()
   const drawer = page.getByRole('dialog')
-  await expect(drawer.locator('.connection-row')).toHaveCount(6)
-  await expect(drawer.locator('.connection-row .status.good')).toHaveCount(2)
+  await expect(drawer.locator('.connection-row')).toHaveCount(11)
+  await expect(drawer.locator('.connection-row .status.good')).toHaveCount(7)
   await expect(drawer).toContainText('917.4 吨')
   await btn(page, '2023 年记录').click()
   await expect(page).toHaveURL(/\/supplier\/furun\/2023-09-01$/)
   await expect(drawer).toContainText('磺胺类')
   await page.locator('details summary').click()
   const sourceLinks = drawer.locator('ul.sources a')
-  await expect(sourceLinks).toHaveCount(6)
+  await expect(sourceLinks).toHaveCount(sourcesOf(index.get('furun')!).length)
   await expect(sourceLinks.first()).toHaveAttribute('target', '_blank')
   expect(await sourceLinks.evaluateAll(els => els.every(a => a.getAttribute('href')?.startsWith('https://')))).toBeTruthy()
   await btn(page, '龙洋腾胜鲜肉店').click()
@@ -89,9 +89,15 @@ test('trace a disclosed intermediate to the brand and flag it without crossing i
 })
 
 test('category, ordering, both layouts, reset, and the downstream directory', async ({ page }) => {
-  await page.getByLabel('食品品类').selectOption('水产海鲜')
+  if (await page.getByLabel('食品品类').isVisible()) {
+    await page.getByLabel('食品品类').selectOption('水产海鲜')
+  } else {
+    await btn(page, '筛选条件').click()
+    await btn(page, '水产海鲜').click()
+    await btn(page, '查看 6 家供应商').click()
+  }
   await page.getByLabel('排序方式').selectOption('earliest')
-  await expect(cards(page)).toHaveCount(3)
+  await expect(cards(page)).toHaveCount(6)
   await expect(cards(page).first()).toContainText('上海海天下')
   await btn(page, '列表视图').click()
   await expect(page.locator('.catalog.list')).toBeVisible()
@@ -131,15 +137,15 @@ test('bulk selection is reversible, explicit, scoped to a single upstream and de
   await btn(page, '哈尔滨福润食品').click()
   await btn(page, '批量拉黑').click()
   const form = page.getByRole('dialog', { name: '批量拉黑' })
-  await expect(form.getByRole('checkbox')).toHaveCount(7)
-  await expect(form.locator('label').nth(1)).toContainText('2025.05.20 · 猪里脊')
-  await expect(form.locator('label').nth(1)).toContainText('抽检合格')
-  await expect(form.locator('label').nth(3)).toContainText('2023.09 公告')
+  await expect(form.getByRole('checkbox')).toHaveCount(12)
+  await expect(form.locator('label').nth(1)).toContainText('2026.12.11 采访 · 白条肉')
+  await expect(form.locator('label').nth(1)).toContainText('购销记录')
+  await expect(form.locator('label').nth(3)).toContainText('2023.06.03 批次')
   await btn(page, '取消全选').click()
   await expect(btn(page, '确认拉黑 0 项')).toBeDisabled()
   await btn(page, '全选').click()
   await form.getByRole('checkbox').nth(1).uncheck()
-  await btn(page, '确认拉黑 6 项').click()
+  await btn(page, '确认拉黑 11 项').click()
   await expect(form).toHaveCount(0)
   await expect(btn(page, '撤销')).toBeVisible()
   await btn(page, '撤销').click()
@@ -147,12 +153,12 @@ test('bulk selection is reversible, explicit, scoped to a single upstream and de
   await btn(page, '拉黑北京林凤御味').click()
   await btn(page, '批量拉黑').click()
   await expect(form.getByRole('checkbox').nth(2)).toBeDisabled()
-  await btn(page, '确认拉黑 6 项').click()
+  await btn(page, '确认拉黑 11 项').click()
   await btn(page, '关闭').click()
   await myList(page).click()
-  await expect(page.locator('.personal-list li')).toHaveCount(7)
+  await expect(page.locator('.personal-list li')).toHaveCount(12)
   await page.getByLabel('黑名单类型').selectOption('partner')
-  await expect(page.locator('.personal-list li')).toHaveCount(6)
+  await expect(page.locator('.personal-list li')).toHaveCount(11)
   await expect(page.locator('.personal-list')).not.toContainText('华康')
 })
 

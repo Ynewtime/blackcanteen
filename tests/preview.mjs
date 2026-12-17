@@ -19,6 +19,12 @@ try {
     if (action === 'edit') await page.getByRole('button', { name: '手动添加' }).click()
     if (action === 'info') await page.getByRole('button', { name: '数据说明' }).click()
     if (action === 'search') await page.getByRole('searchbox').fill('麦当劳')
+    if (action === 'region') {
+      await page.getByRole('button', { name: '地区与城市' }).click()
+      await page.getByRole('button', { name: '广东', exact: true }).click()
+    }
+    if (action === 'filter') await page.getByRole('button', { name: '筛选条件' }).click()
+    if (action === 'miyun') await page.getByRole('searchbox').fill('密云')
     if (action === 'empty') await page.getByRole('searchbox').fill('未收录的生鲜店')
     if (action === 'saved') {
       await page.getByRole('button', { name: '拉黑哈尔滨福润食品', exact: true }).click()

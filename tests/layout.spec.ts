@@ -17,6 +17,12 @@ test('accessibility on the index, profile, selection form and personal list', as
   await page.goto('/')
   await page.locator('.catalog-card').first().waitFor()
   await scan(page, 'home')
+  await page.getByRole('button', { name: /地区与城市/ }).click()
+  await scan(page, 'regions')
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: '筛选条件' }).click()
+  await scan(page, 'filters')
+  await page.keyboard.press('Escape')
   await page.getByRole('button', { name: '哈尔滨福润食品', exact: true }).click()
   await scan(page, 'supplier')
   await page.getByRole('button', { name: '批量拉黑' }).click()
@@ -28,6 +34,12 @@ test('accessibility on the index, profile, selection form and personal list', as
   await scan(page, 'blacklist')
   await page.getByRole('button', { name: '手动添加' }).click()
   await scan(page, 'editor')
+  await page.keyboard.press('Escape')
+  await page.goto('/#/home?side=partner&partner=广东%2F深圳%2F宝安区&kind=stores&proof=passed')
+  await page.locator('.filter-chip').first().waitFor()
+  await scan(page, 'filtered merchants')
+  await page.getByRole('button', { name: '查看溯源' }).first().click()
+  await scan(page, 'merchant sample')
 })
 
 test('layout does not overflow at mobile, tablet and desktop breakpoints', async ({ page }, testInfo) => {
@@ -43,6 +55,7 @@ test('layout does not overflow at mobile, tablet and desktop breakpoints', async
       if (document.body.scrollWidth > innerWidth + 1) bad.push('page')
       const selectors = ['.mast-inner', '.mast-inner nav', '.mast-actions', '.toolbar', '.tools', '.tabs', '.views',
         '.card-top', '.card-bottom', '.identity p', '.link-row', '.chip', '.issue', '.search-box', '.suggestions',
+        '.choices', '.geo-columns', '.connection-tools', '.record-details', '.result-actions', '.filters',
         '.modal-head', '.modal-foot', '.modal-scroll', '.page-title', '.archive-tools', '.list-actions', '.timeline-card']
       for (const el of document.querySelectorAll<HTMLElement>(selectors.join(','))) {
         if (el.offsetWidth && el.scrollWidth > el.clientWidth + 2) bad.push(el.className + ':' + el.textContent?.slice(0,14))
@@ -79,6 +92,21 @@ test('layout does not overflow at mobile, tablet and desktop breakpoints', async
   await widthsCheck('brands, compact')
   await page.getByRole('button', { name: '卡片视图' }).click()
   await widthsCheck('brands')
+  const boundaries = testInfo.project.name === 'phone' ? [320, 350, 390, 440] : [761, 820, 991, 1080, 1200]
+  await page.goto('/#/home?side=partner&partner=广东%2F深圳%2F宝安区&kind=stores&proof=passed')
+  await page.locator('.filter-chip').first().waitFor()
+  await widthsCheck('filtered', boundaries)
+  await page.getByRole('button', { name: /地区与城市/ }).click()
+  await widthsCheck('regions', boundaries)
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: '筛选条件' }).click()
+  await widthsCheck('filters', boundaries)
+  await page.keyboard.press('Escape')
+  await page.goto('/#/home/supplier/fengshi')
+  await page.locator('.record-details').first().waitFor()
+  await widthsCheck('receipts', boundaries)
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
   await page.getByRole('button', { name: '事件档案' }).click()
   await widthsCheck('archive', [320, 390, 570, 670, 865, 960, 1120, 1440])
   await page.getByRole('button', { name: /我的黑名单/ }).click()
