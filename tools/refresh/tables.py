@@ -8,6 +8,7 @@ from zipfile import ZipFile
 
 import openpyxl
 import xlrd
+from openpyxl.cell.rich_text import CellRichText
 
 from http_source import Unavailable
 from pages import parse_date, text
@@ -41,6 +42,29 @@ COLUMNS = {
 }
 
 
+SUPER = str.maketrans("0123456789+-", "⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻")
+SUB = str.maketrans("0123456789+-", "₀₁₂₃₄₅₆₇₈₉₊₋")
+
+
+def formatted_text(value, runs):
+    """Keep exponents as printed. Never turn 10² into 102 or guess an exponent."""
+    if not runs or not isinstance(value, str):
+        return value
+    parts = []
+    cursor = 0
+    for index, (offset, shift) in enumerate(runs):
+        end = runs[index + 1][0] if index + 1 < len(runs) else len(value)
+        if not cursor <= offset <= end <= len(value):
+            raise Unavailable("字符格式位置异常，需核对上下标")
+        parts.append(value[cursor:offset])
+        part = value[offset:end]
+        if shift in (1, 2):
+            part = part.translate(SUPER if shift == 1 else SUB)
+        parts.append(part)
+        cursor = end
+    return "".join(parts)
+
+
 def field(value):
     if value is None:
         return ""
@@ -48,6 +72,17 @@ def field(value):
         return value.isoformat()[:10]
     if isinstance(value, float) and value.is_integer():
         return str(int(value))
+    if isinstance(value, CellRichText):
+        value = "".join(
+            part
+            if isinstance(part, str)
+            else part.text.translate(SUPER)
+            if part.font.vertAlign == "superscript"
+            else part.text.translate(SUB)
+            if part.font.vertAlign == "subscript"
+            else part.text
+            for part in value
+        )
     s = str(value).strip()
     if len(s) > 3200:
         raise Unavailable("表格字段过长")
@@ -71,7 +106,19 @@ def sheet_rows(data: bytes):
                 )
             ):
                 raise Unavailable("附件含宏、加密或解压后过大")
-        book = openpyxl.load_workbook(BytesIO(data), read_only=True, data_only=False, keep_links=False)
+            # openpyxl's streaming reader flattens superscripts in inlineStr
+            # cells, even with rich_text=True. Use the rich reader only for
+            # small books that actually contain inline vertical alignment.
+            inline = any(
+                b"vertAlign" in z.read(f)
+                for f in files
+                if f.filename.startswith("xl/worksheets/") and f.filename.endswith(".xml")
+            )
+            if inline and sum(f.file_size for f in files) > 12_000_000:
+                raise Unavailable("较大工作簿含上下标，需打开原表核实")
+        book = openpyxl.load_workbook(
+            BytesIO(data), read_only=not inline, data_only=False, keep_links=False, rich_text=True
+        )
         try:
             for s in book.worksheets:
                 if s.sheet_state != "visible":
@@ -79,7 +126,10 @@ def sheet_rows(data: bytes):
                 if (s.max_row or 0) > MAX_ROWS:
                     raise Unavailable("表格尺寸超限")
                 # Some publishers write a stale dimension. Stream the actual cells instead.
-                s.reset_dimensions()
+                if not inline:
+                    s.reset_dimensions()
+                elif (s.max_row or 0) * (s.max_column or 0) > MAX_CELLS:
+                    raise Unavailable("表格尺寸超限")
                 rows = []
                 for number, row in enumerate(s.iter_rows(), 1):
                     total += len(row)
@@ -95,7 +145,9 @@ def sheet_rows(data: bytes):
         finally:
             book.close()
     elif data.startswith(b"\xd0\xcf\x11\xe0"):
-        book = xlrd.open_workbook(file_contents=data, on_demand=True, ragged_rows=True)
+        book = xlrd.open_workbook(
+            file_contents=data, on_demand=True, ragged_rows=True, formatting_info=True
+        )
         try:
             for idx in range(book.nsheets):
                 s = book.sheet_by_index(idx)
@@ -105,16 +157,25 @@ def sheet_rows(data: bytes):
                 if s.visibility:
                     continue
 
-                def cell(c):
+                def cell(c, row, col):
                     if c.ctype == xlrd.XL_CELL_DATE:
                         return xlrd.xldate_as_datetime(c.value, book.datemode)
-                    return c.value
+                    runs = s.rich_text_runlist_map.get((row, col), ())
+                    return formatted_text(
+                        c.value, [(pos, book.font_list[i].escapement) for pos, i in runs]
+                    )
 
                 if s.ncols > MAX_COLS and any(
                     c.value not in ("", None) for i in range(s.nrows) for c in s.row(i)[MAX_COLS:]
                 ):
                     raise Unavailable("表格列数超限")
-                yield s.name, [[field(cell(c)) for c in s.row(i)[:MAX_COLS]] for i in range(s.nrows)]
+                yield (
+                    s.name,
+                    [
+                        [field(cell(c, i, j)) for j, c in enumerate(s.row(i)[:MAX_COLS])]
+                        for i in range(s.nrows)
+                    ],
+                )
                 book.unload_sheet(idx)
         finally:
             book.release_resources()
@@ -128,15 +189,21 @@ def column(cell):
 
 def date_info(header, value):
     # A combined production/purchase header does not document a purchase.
-    raw = re.sub(r"日0时$", "日", text(value))
-    m = re.fullmatch(r"(?:(生产|购进|收货|抽样|加工|消毒|检疫|包装)(?:日期)?[：:]?)?(.+?)", raw)
-    if not m:
+    raw = re.sub(r"\s+00:00:00$", "", str(value or "").strip())
+    raw = re.sub(r"日0时$", "日", text(raw))
+    role = r"(生产|购进|收货|抽样|加工|消毒|检疫|包装|订单生成|其他)(?:日期)?"
+    m = re.fullmatch(rf"(?:{role}[：:]?)?(.+?)(?:[（(]{role}[）)])?", raw)
+    if not m or (m[1] and m[3] and m[1] != m[3]):
         return "", ""
     day = parse_date(m[2])
     if not day:
         return "", ""
-    kind = m[1] or (header[:2] if header in {"生产日期", "购进日期", "收货日期", "抽样日期"} else "")
-    return day, kind if kind in {"生产", "购进", "收货", "抽样"} else "批次"
+    kind = (
+        m[1]
+        or m[3]
+        or (header[:2] if header in {"生产日期", "购进日期", "收货日期", "抽样日期"} else "")
+    )
+    return day, kind or "批次"
 
 
 def finding_parts(value, result="", standard="", claim=""):
@@ -147,6 +214,10 @@ def finding_parts(value, result="", standard="", claim=""):
         if re.search(r"[；;\n║‖、]|[|]{2}", value):
             return [], "多项目或混合列，需逐项核对"
         return [[value, result, standard, claim]], ""
+    if len(re.findall(r"║|‖|\|\|", value)) == 2:
+        name, reading, bound = [part.strip() for part in re.split(r"║|‖|\|\|", value)]
+        if name and reading and bound and not re.search(r"[；;、\n]", name):
+            return [[name, reading, re.sub(r"[,，;；]$", "", bound), ""]], ""
     groups = re.split(r"(?:[，,、;；]\s*|\n+)(?=[^║\n,，;；]{1,100}(?:║|‖|\|\|))", value)
     values = []
     for group in groups:
@@ -176,12 +247,15 @@ def isolate(row, columns, headers, has_failure_sheet):
     raw = text("；".join(row))
     if FORMULA in raw:
         # Do not execute or trust an expression for a specimen identifier.
-        if any(
-            v == FORMULA and (i >= len(columns) or columns[i] != "sample") for i, v in enumerate(row)
-        ):
+        expressions = {columns[i] if i < len(columns) else "" for i, v in enumerate(row) if v == FORMULA}
+        if not expressions or expressions - {"sample", "number"}:
             return "hold", None
-        values["sample"] = ""
-        flags.append("编号为公式，留空核对")
+        if "sample" in expressions:
+            values["sample"] = ""
+            flags.append("编号为公式，留空核对")
+        if "number" in expressions:
+            values["number"] = ""
+            flags.append("序号为公式，按表内行核对")
     if DISPUTE.search(raw):
         return "hold", None
     if any(
@@ -311,7 +385,7 @@ def isolate(row, columns, headers, has_failure_sheet):
 def extract(name, rows, caption, held=None):
     stats = Counter()
     result = []
-    if not rows or ("合格" in name and "不合格" not in name):
+    if not rows or not any(any(r) for r in rows) or ("合格" in name and "不合格" not in name):
         return [], {"skipped_sheets": 1}
 
     def score(r):

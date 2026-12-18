@@ -27,7 +27,7 @@ def parse_date(value):
 DAY = r"(?<!\d)20\d\d[年./-]\d{1,2}[月./-]\d{1,2}日?(?!\d)"
 TITLE = re.compile(r"不合格|抽检|监督抽样|抽样检验|你点我检|食品.{0,12}风险控制|核查处置")
 IGNORE = re.compile(
-    r"化妆品|药品|药械|工业产品|检验机构招标|意见征集|抽检计划|监督抽查实施细则|招标公告|招聘|处罚裁量|保健食品广告|邀您参与|征集公告|问卷调查|线上投票|陪同抽检|活动预告"
+    r"化妆品|药品|药械|工业产品|检验机构招标|意见征集|抽检计划|监督抽查实施细则|招标公告|招聘|处罚裁量|保健食品广告|邀您参与|征集公告|问卷调查|线上投票|陪同抽检|活动预告|水质监测|工程质量|建筑材料|建设工程|活动在.+举办"
 )
 DISPOSAL = re.compile(r"核查处置|处置情况|行政处罚|风险控制|案件查处|处罚决定")
 CORRECT = re.compile(r"更正|修正|撤销|勘误|补充说明|撤回|复检合格|澄清|声明|复检.{0,5}推翻")
@@ -149,6 +149,10 @@ def article_path(directory, url):
         or ".." in parsed.path.split("/")
     ):
         return False
+    if directory == "https://www.huangzhong.gov.cn/html/public/spypaq.html":
+        return bool(re.fullmatch(r"/html/spypaq/\d+\.html", parsed.path))
+    if directory == "https://www.qj.gov.cn/html/fdzdgknr/zdlyxxgk/spcj/":
+        return bool(re.fullmatch(r"/html/20\d{2}/spcj_\d{4}/\d+\.html", parsed.path))
     if directory.startswith("https://scjgj.qinghai.gov.cn/Article/ArticlePageSJJ?"):
         return parsed.path == "/Article/FormDetailsSJJ" and parsed.query.startswith("Article_ID=")
     if directory == "https://scjg.hebei.gov.cn/node/1042?attr=270":
@@ -264,7 +268,7 @@ def article(page, listing):
     links = {}
     for a in dom.select("a[href]"):
         href = a["href"].strip()
-        label = text(a.get_text() or a.get("title") or a.get("download"))
+        label = text(a.get_text()) or text(a.get("title")) or text(a.get("download"))
         filename = unquote(href.split("?")[0].split("/")[-1])
         hint = label or filename
         ext = EXTENSION.search(filename) or EXTENSION.search(label)
@@ -283,7 +287,16 @@ def article(page, listing):
         except ValueError:
             flags.append("有无法自动读取的附件链接")
             continue
-        if link not in links or len(label) > len(links[link]["caption"]):
+        if not label and not a.find("img") and not a.get("aria-label"):
+            # An empty editor anchor can point to a superseded draft beside the
+            # public attachment. Keep it for inspection, never ingest it as a list.
+            links.setdefault(link, dict(url=link, caption=hint[:220], ext="unlabelled"))
+            continue
+        if (
+            link not in links
+            or links[link]["ext"] == "unlabelled"
+            or len(label) > len(links[link]["caption"])
+        ):
             links[link] = dict(url=link, caption=hint[:220], ext=ext[1].lower() if ext else "")
     if section:
         # A single announcement can contain dozens of table scans. Record their

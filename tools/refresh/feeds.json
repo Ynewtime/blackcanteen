@@ -629,5 +629,77 @@
     "name": "青海",
     "url": "https://scjgj.qinghai.gov.cn/Article/ArticlePageSJJ?ParentSectionName=%E9%A3%9F%E5%93%81%E6%8A%BD%E6%A3%80%E4%BF%A1%E6%81%AF&section_id=666C81E4-9E71-4405-98D1-A89BE67C661C&page=1&pagesize=15",
     "format": "qinghai"
+  },
+  "xj-wlmq": {
+    "province": "新疆",
+    "level": "市县",
+    "name": "新疆乌鲁木齐",
+    "url": "https://www.wlmq.gov.cn/wlmqs/c119346/common_list.shtml"
+  },
+  "xj-tlf": {
+    "province": "新疆",
+    "level": "市县",
+    "name": "新疆吐鲁番",
+    "url": "https://www.tlf.gov.cn/tlfs/c106313/zfxxgk_zc.shtml"
+  },
+  "sn-xa": {
+    "province": "陕西",
+    "level": "市县",
+    "name": "西安抽查检查",
+    "url": "https://www.xa.gov.cn/gk/spypaq/aqsj/1.html"
+  },
+  "sn-xa-disposal": {
+    "province": "陕西",
+    "level": "市县",
+    "name": "西安核查处置",
+    "url": "https://www.xa.gov.cn/gk/spypaq/hzcfxxgs/1.html"
+  },
+  "sn-cb": {
+    "province": "陕西",
+    "level": "市县",
+    "name": "西安浐灞国际港",
+    "url": "https://cbip.xa.gov.cn/zwgk/jbmsbz/spypjg/1.html"
+  },
+  "hn-qy": {
+    "province": "湖南",
+    "level": "市县",
+    "name": "永州祁阳",
+    "url": "https://qy.gov.cn/qy/cjjgxxgs/list.shtml"
+  },
+  "gz-ky": {
+    "province": "贵州",
+    "level": "市县",
+    "name": "贵阳开阳",
+    "url": "https://www.kaiyang.gov.cn/zwgk/zdlyxxgk/spypjg/xzcfaj/"
+  },
+  "yn-qj": {
+    "province": "云南",
+    "level": "市县",
+    "name": "云南曲靖",
+    "url": "https://www.qj.gov.cn/html/fdzdgknr/zdlyxxgk/spcj/"
+  },
+  "cq-wz": {
+    "province": "重庆",
+    "level": "市县",
+    "name": "重庆万州",
+    "url": "https://www.wz.gov.cn/bmjz_89642/bm/scjdglj/zwgk_94944/zfxxgkml/jczwgk_150472/spyp_150473/jdjc/jcjgjhcz/sp_/"
+  },
+  "qh-hz": {
+    "province": "青海",
+    "level": "市县",
+    "name": "西宁湟中",
+    "url": "https://www.huangzhong.gov.cn/html/public/spypaq.html"
+  },
+  "cq-wl": {
+    "province": "重庆",
+    "level": "市县",
+    "name": "重庆武隆",
+    "url": "https://cqwl.gov.cn/bmfw/"
+  },
+  "hn-yy-zy": {
+    "province": "湖南",
+    "level": "市县",
+    "name": "益阳资阳",
+    "url": "https://www.yiyang.gov.cn/yiyang/36457/36467/36513/"
   }
 }

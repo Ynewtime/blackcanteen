@@ -215,7 +215,8 @@ def projection(report, options, previous=None):
 def markdown(public):
     c = public["counts"]
     window = public["window"]
-    gaps = "、".join(c["regions_unreached"]) or "无"
+    gaps = "、".join(c["regions_unreached"])
+    missing = f"未读到目录的省级行政区包括{gaps}。" if gaps else "各目标地区都有可读目录。"
     lines = [
         "## 黑食堂 · 全国抽检通报核对",
         "",
@@ -224,20 +225,21 @@ def markdown(public):
         "",
         f"- 读到 **{c['read']} / {c['targets']}** 个栏目，含总局 {c['national_read']} 个。"
         f"省级行政区读到 {c['regions_read']} / {c['regions']} 个，{c['regions_with_notices']} 个读到适用公告。",
-        f"- 未读到目录的省级行政区有 {gaps}。{c['stale']} 个栏目最新日期超过 60 天。"
+        f"- {missing}{c['stale']} 个栏目最新日期超过 60 天。"
         f"共 {c['errors']} 项访问或解析异常，{c['skipped']} 篇因单栏上限未读取。",
         f"- 读到 **{c['notices']}** 篇公告，其中核查处置 {c['disposal']} 篇，更正或撤回线索 {c['corrections']} 篇。",
         f"- 尚未与正式库匹配 **{c['unmatched']}** 行，另有 {c['matches']} 行有库内线索。"
         f"已复核同版 {c['earlier']} 行。{c['reopened']} 行需重新复核。",
         f"- 单列异议等 {c['holds']} 行，需人工查页的附件 {c['manual']} 个，无可识别附件的公告 {c['text_only']} 篇。",
-        f"- 只与上一轮成功采集的索引相比，新见原文 {c['first_seen']} 篇，变化的原文或附件 {c['changes']} 项。"
+        f"- 与基准索引相比，新见原文 {c['first_seen']} 篇，变化的原文或附件 {c['changes']} 项。"
         if public["compared"]
         else "- 本轮建立索引，没有可比较的上次结果。",
         "",
         "地区按发布机关归类。目录可读不代表全省覆盖，缺少记录不能推断没有新通报。"
         "候选只供核对，不计入正式库。公开报告不含候选行及其单位名称。",
         "",
-        "下载本次报告，在项目根目录执行 `npm run data:national -- --replay coverage.json` 可按相同范围重新采集。",
+        "下载本次报告，在项目根目录执行 `npm run data:national -- --replay coverage.json` 可按相同范围重新采集。"
+        "加 `--gaps` 只补查未读到或有异常的栏目。",
         "",
         "### 各栏目",
         "",

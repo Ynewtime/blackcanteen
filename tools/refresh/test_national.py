@@ -245,6 +245,10 @@ class Publication(unittest.TestCase):
             new, config = parameters(args, date(2026, 12, 18))
             self.assertEqual(config, opts)
             self.assertEqual(set(new), {"bj", "zj"})
+            args.gaps = True
+            missing, _ = parameters(args, date(2026, 12, 18))
+            self.assertEqual(set(missing), {"zj"})
+            args.gaps = False
             public = json.loads(args.replay.read_text())
             public["feeds"][0]["url"] = "https://attacker.invalid/"
             args.replay.write_text(json.dumps(public))
@@ -254,3 +258,67 @@ class Publication(unittest.TestCase):
             args.replay.write_text(json.dumps(public))
             with self.assertRaises(ValueError):
                 parameters(args, date(2026, 12, 18))
+
+
+class SourcePrecision(unittest.TestCase):
+    def test_dates_are_not_automatically_purchases(self):
+        from tables import date_info
+
+        header = "生产日期/批号"
+        self.assertEqual(date_info(header, "2026-10-10\n（购进日期）"), ("2026-10-10", "购进"))
+        self.assertEqual(date_info(header, "2026-10-10（消毒日期）"), ("2026-10-10", "消毒"))
+        self.assertEqual(date_info(header, "2026-10-10（订单生成日期）"), ("2026-10-10", "订单生成"))
+        self.assertEqual(date_info(header, "2026-10-10 00:00:00"), ("2026-10-10", "批次"))
+        self.assertEqual(date_info(header, "收货日期：2026-10-10（购进日期）"), ("", ""))
+        self.assertEqual(date_info(header, "2026-10-10（不明）"), ("", ""))
+
+    def test_super_sub_and_sampling_plan(self):
+        from tables import finding_parts, formatted_text
+
+        self.assertEqual(formatted_text("M=102CFU/g", [(0, 0), (4, 1), (5, 0)]), "M=10²CFU/g")
+        self.assertEqual(formatted_text("SO2", [(2, 2)]), "SO₂")
+        self.assertEqual(formatted_text("102", []), "102")
+        self.assertEqual(finding_parts("示例║0.33mg/kg║≤0.2mg/kg,")[0][0][2], "≤0.2mg/kg")
+        result = finding_parts("大肠菌群║160；＜10；200；＜10；＜10CFU/g║n=5，c=2，m=10，M=10²CFU/g")
+        self.assertEqual(len(result[0]), 1)
+        self.assertEqual(result[0][0][1].count("；"), 4)
+        self.assertIn("M=10²", result[0][0][2])
+
+    def test_xlsx_inline_rich_text(self):
+        from io import BytesIO
+
+        from openpyxl import Workbook
+        from openpyxl.cell.rich_text import CellRichText, TextBlock
+        from openpyxl.cell.text import InlineFont
+
+        from tables import sheet_rows
+
+        book = Workbook()
+        exponent = TextBlock(InlineFont(vertAlign="superscript"), "3")
+        book.active.append([CellRichText("m=10", exponent, "CFU/g"), "103"])
+        fp = BytesIO()
+        book.save(fp)
+        self.assertEqual(list(sheet_rows(fp.getvalue()))[0][1][0], ["m=10³CFU/g", "103"])
+
+    def test_row_number_is_not_a_verdict(self):
+        from tables import FORMULA, extract
+        from test_refresh import COLS, ROW
+
+        passing = [FORMULA, *ROW[1:6], "", "", "", "合格", ""]
+        failing = [FORMULA, *ROW[1:]]
+        rows, counts = extract("抽检信息", [COLS, passing, failing], "")
+        self.assertEqual(counts, {"pass": 1, "candidate": 1})
+        self.assertEqual(rows[0]["row"], 3)
+        self.assertEqual(rows[0]["number"], "")
+        self.assertEqual(rows[0]["sample"], ROW[1])
+        self.assertIn("序号为公式，按表内行核对", rows[0]["flags"])
+
+    def test_empty_anchor_does_not_introduce_an_alternate_version(self):
+        from pages import article
+        from test_refresh import BUTTON, raw_article
+
+        raw = raw_article(BUTTON + '<a href="./previous.pdf"><span> </span></a>')
+        results = article(doc(raw), {})["attachments"]
+        self.assertEqual([item["ext"] for item in results], ["xlsx", "unlabelled"])
+        alternate = raw_article('<a href="./table.xlsx"></a>' + BUTTON)
+        self.assertEqual(article(doc(alternate), {})["attachments"][0]["ext"], "xlsx")

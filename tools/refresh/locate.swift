@@ -11,7 +11,8 @@ func stopScan(_ message: String) -> Never {
   exit(1)
 }
 
-let root = URL(fileURLWithPath: "var/refresh", isDirectory: true)
+let useNational = CommandLine.arguments.dropFirst().first == "--national"
+let root = URL(fileURLWithPath: useNational ? "var/national" : "var/refresh", isDirectory: true)
 let result = root.appendingPathComponent("ocr", isDirectory: true)
 
 func imagePage(_ index: Int, pdf: CGPDFDocument) throws -> CGImage {
@@ -103,7 +104,7 @@ func scan(_ sha: String) throws {
     to: url, options: .atomic)
 }
 
-let args = CommandLine.arguments.dropFirst()
+let args = CommandLine.arguments.dropFirst(useNational ? 2 : 1)
 guard (1...128).contains(args.count) else { stopScan("请使用 npm run data:locate 指定报告目录或附件摘要。") }
 try FileManager.default.createDirectory(at: result, withIntermediateDirectories: true)
 var failed = 0

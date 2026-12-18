@@ -50,6 +50,9 @@ def parse_cached(reader, doc, caption, *, source=None):
 
 
 def get_item(reader, state, notice, ref, images=False):
+    if ref["ext"] == "unlabelled":
+        ref["manual"] = ["空白附件链接，可能是旧稿，核对可见原件"]
+        return []
     if ref["ext"] == "image" and not images:
         ref["manual"] = ["正文图片，按公告内原图顺序查看"]
         return []
@@ -83,7 +86,19 @@ def get_item(reader, state, notice, ref, images=False):
 
 
 def scan(
-    reader, catalog, feed_items, urls, first, last, limit, state, pages=1, images=False, *, partial=False
+    reader,
+    catalog,
+    feed_items,
+    urls,
+    first,
+    last,
+    limit,
+    state,
+    pages=1,
+    images=False,
+    *,
+    partial=False,
+    image_quota=None,
 ):
     notices, feeds, errors, candidates = [], [], [], []
 
@@ -190,7 +205,9 @@ def scan(
         downloads = 0
         for ref in notice["attachments"]:
             if images and ref["ext"] == "image":
-                if not image_budget:
+                if not image_budget or (
+                    image_quota is not None and not image_quota.acquire(blocking=False)
+                ):
                     ref["manual"] = ["超过本轮图片上限，查看原文"]
                     continue
                 image_budget -= 1

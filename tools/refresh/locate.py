@@ -38,7 +38,7 @@ def index_row(root, ref):
     )
 
 
-def locate(values):
+def locate(values, national=False):
     if not values:
         return 0
     if sys.platform != "darwin":
@@ -47,7 +47,14 @@ def locate(values):
     error = 0
     for n in range(0, len(values), 128):
         ran = subprocess.run(
-            ["swift", str(HERE / "locate.swift"), *values[n : n + 128]], cwd=ROOT, check=False
+            [
+                "swift",
+                str(HERE / "locate.swift"),
+                *(["--national"] if national else []),
+                *values[n : n + 128],
+            ],
+            cwd=ROOT,
+            check=False,
         )
         if ran.returncode:
             error = 2
@@ -60,22 +67,26 @@ def main():
     )
     parser.add_argument("target", nargs="?", help="刷新目录名或 04 表中的附件 SHA256")
     parser.add_argument("--fresh", action="store_true", help="重新识别已处理的文件")
+    parser.add_argument("--national", action="store_true", help="使用全国采集的 var/national 目录")
     args = parser.parse_args()
-    base = CACHE / "runs"
+    root = ROOT / "var" / "national" if args.national else CACHE
+    base = root / "runs"
     oneshot = re.fullmatch(r"[a-f0-9]{64}", args.target or "")
     if oneshot:
         refs = [dict(sha256=args.target, url="", notice="", caption="指定附件")]
     else:
         runs = list(base.glob("*/run.json"))
         if not runs:
-            parser.error("请先运行 npm run data:refresh")
+            parser.error(
+                "请先运行 npm run data:national" if args.national else "请先运行 npm run data:refresh"
+            )
         path = (
             (base / args.target / "run.json").resolve()
             if args.target
             else max(runs, key=lambda f: f.stat().st_mtime_ns)
         )
         if not path.is_file() or path.resolve().parent.parent != base.resolve():
-            parser.error("请输入本地 var/refresh/runs 下面的目录名")
+            parser.error("请提供所选采集目录下的本机报告名")
         report = json.loads(path.read_text(encoding="utf-8"))
         refs = [
             dict(a, notice=n["url"])
@@ -92,11 +103,11 @@ def main():
     for ref in refs:
         sha = ref.get("sha256", "")
         if re.fullmatch("[a-f0-9]{64}", sha) and (
-            args.fresh or not (CACHE / "ocr" / (sha + ".json")).exists()
+            args.fresh or not (root / "ocr" / (sha + ".json")).exists()
         ):
             waiting[sha] = None
-    status = locate(list(waiting))
-    rows = [index_row(CACHE, ref) for ref in refs]
+    status = locate(list(waiting), args.national)
+    rows = [index_row(root, ref) for ref in refs]
     print("只给出待查位置。表头可能产生误匹配，空白结果不能排除不合格。")
     if oneshot:
         row = rows[0]
@@ -109,7 +120,7 @@ def main():
             "文字较少",
             row.get("sparse", []),
         )
-        print(CACHE / "ocr" / (args.target + ".json"))
+        print(root / "ocr" / (args.target + ".json"))
         return status or (0 if row.get("count") else 2)
     output = path.parent / ("08-扫描定位-" + datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ") + ".csv")
     rows.sort(

@@ -4,9 +4,10 @@ import argparse
 import json
 import sys
 from collections import defaultdict
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import date, datetime, timedelta
 from pathlib import Path
+from threading import BoundedSemaphore
 from urllib.parse import urlsplit
 
 from decisions import apply_decisions
@@ -19,7 +20,19 @@ from reports import store, write_run
 NATIONAL = ROOT / "var" / "national"
 
 
-def collect(catalog, feeds, first, last, *, workers=6, limit=24, pages=2, offline=False, root=NATIONAL):
+def collect(
+    catalog,
+    feeds,
+    first,
+    last,
+    *,
+    workers=6,
+    limit=24,
+    pages=2,
+    offline=False,
+    images=False,
+    root=NATIONAL,
+):
     root.mkdir(parents=True, exist_ok=True)
     ledger = root / "state.json"
     state = (
@@ -31,12 +44,26 @@ def collect(catalog, feeds, first, last, *, workers=6, limit=24, pages=2, offlin
     for code, feed in feeds.items():
         groups[urlsplit(feed["url"]).hostname][code] = feed
 
+    image_quota = BoundedSemaphore(100)
+
     def worker(group):
         # Do not share response bodies or mutable state between domain workers.
         reader = Reader(root / "cache", offline, feeds=FEEDS)
         local = dict(pages=state["pages"].copy(), files=state["files"].copy())
-        result = scan(reader, catalog, group, [], first, last, limit, local, pages, partial=True)
-        return result
+        return scan(
+            reader,
+            catalog,
+            group,
+            [],
+            first,
+            last,
+            limit,
+            local,
+            pages,
+            images,
+            partial=True,
+            image_quota=image_quota,
+        )
 
     summary = dict(
         reviewed_on=catalog.reviewed,
@@ -50,10 +77,15 @@ def collect(catalog, feeds, first, last, *, workers=6, limit=24, pages=2, offlin
     # Merge in registry order. A repeated hyperlink or identical attachment may
     # be cited by several authorities. Reconcile across domains exactly once.
     with ThreadPoolExecutor(max_workers=workers) as pool:
-        for result in pool.map(worker, groups.values()):
+        jobs = [pool.submit(worker, group) for group in groups.values()]
+        finished = 0
+        for job in as_completed(jobs):
+            finished += len(job.result()["feeds"])
+            print(f"已检查 {finished}/{len(feeds)} 个栏目", file=sys.stderr, flush=True)
+        for job in jobs:
+            result = job.result()
             for key in ("feeds", "errors", "notices", "candidates"):
                 summary[key].extend(result[key])
-            print(f"已检查 {len(summary['feeds'])}/{len(feeds)} 个栏目", file=sys.stderr, flush=True)
     summary["notices"] = list({n["url"]: n for n in summary["notices"]}.values())
     for notice in summary["notices"]:
         state["pages"][notice["url"]] = notice["content_sha256"]
@@ -71,6 +103,9 @@ def collect(catalog, feeds, first, last, *, workers=6, limit=24, pages=2, offlin
 def parameters(args, today):
     if not 1 <= args.workers <= 8:
         raise ValueError("并行站点数应为 1 至 8")
+    gaps = getattr(args, "gaps", False)
+    if gaps and not args.replay:
+        raise ValueError("补查必须指定公开索引")
     if args.replay:
         if any(v is not None for v in (args.days, args.until, args.pages, args.limit, args.feed)):
             raise ValueError("复查范围与手动日期、栏目、上限不能同时指定")
@@ -79,7 +114,7 @@ def parameters(args, today):
         first = date.fromisoformat(previous["window"]["first"])
         last = date.fromisoformat(previous["window"]["last"])
         limit, pages = previous["window"]["limit"], previous["window"]["pages"]
-        codes = [r["code"] for r in previous["feeds"]]
+        codes = [r["code"] for r in previous["feeds"] if not gaps or not r["pages_read"] or r["errors"]]
     else:
         last = args.until or today
         days = 15 if args.days is None else args.days
@@ -93,7 +128,7 @@ def parameters(args, today):
         raise ValueError("日期范围异常")
     if type(limit) is not int or type(pages) is not int or not (1 <= limit <= 60 and 1 <= pages <= 8):
         raise ValueError("每栏 1 至 60 篇，目录 1 至 8 页")
-    if not codes or not all(isinstance(c, str) and c in FEEDS for c in codes):
+    if (not codes and not gaps) or not all(isinstance(c, str) and c in FEEDS for c in codes):
         raise ValueError("未登记的栏目。只允许从本地清单选择")
     return {c: FEEDS[c] for c in codes}, dict(
         first=first.isoformat(), last=last.isoformat(), pages=pages, limit=limit
@@ -108,6 +143,12 @@ def main(argv=None):
     parser.add_argument("--limit", type=int, help="每个栏目最多读几篇，默认 24")
     parser.add_argument("--workers", type=int, default=6, help="并行站点数，默认 6")
     parser.add_argument("--feed", action="append", choices=sorted(FEEDS))
+    parser.add_argument(
+        "--images", action="store_true", help="在本地附取正文中的表格图片，整轮最多 100 张"
+    )
+    parser.add_argument(
+        "--gaps", action="store_true", help="配合 --replay，只查上次未读到或有异常的栏目"
+    )
     parser.add_argument("--offline", action="store_true", help="本地快照回放，不访问网络")
     parser.add_argument(
         "--strict", action="store_true", help="任一访问、解析异常或覆盖范围缺口均以非零状态退出"
@@ -116,7 +157,7 @@ def main(argv=None):
     mode.add_argument("--baseline", type=Path, help="与上次 coverage.json 比较")
     mode.add_argument("--replay", type=Path, help="按指定 coverage.json 的栏目和日期范围复查")
     args = parser.parse_args(argv)
-    output = NATIONAL / "public"
+    output = NATIONAL / ("gap-report" if args.gaps else "public")
     baseline = args.baseline or args.replay
     if not baseline and (output / "coverage.json").is_file():
         baseline = output / "coverage.json"
@@ -125,7 +166,12 @@ def main(argv=None):
         previous = read_previous(baseline) if baseline else None
     except (ValueError, TypeError, OSError, KeyError, AttributeError, RecursionError, OverflowError):
         parser.error("请核对日期、栏目、上限、并行数及索引格式。可用 --help 查看参数。")
-    report = collect(load_catalog(), feeds, **options, workers=args.workers, offline=args.offline)
+    if not feeds and args.gaps:
+        print("索引中没有访问或解析异常的栏目，不发起请求。")
+        return 0
+    report = collect(
+        load_catalog(), feeds, **options, workers=args.workers, offline=args.offline, images=args.images
+    )
     write_run(NATIONAL, report)
     public = publish(report, options, output, previous)
     print("公开汇总", output / "summary.md")
