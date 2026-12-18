@@ -7,8 +7,8 @@
 [GitHub Actions](https://github.com/Ynewtime/blackcanteen/actions/workflows/national.yml) 可在主分支运行。默认范围是北京时间近 15 天，每栏最多 2 页和 24 篇。运行摘要会列出省级行政区、已读栏目和公告数、访问异常、过旧栏目和达到上限未读的篇数。这里按发布机关统计，与抽检样品所在地是两种口径。读到一个市县的栏目不能说明全省的公告均已覆盖。
 
 1. 在 Actions 选择「全国食品抽检通报核对」和 Run workflow。可选 7、15、30 或 60 天以及 macOS（默认）或 Ubuntu 执行环境。
-2. 下载 `public-coverage` 解压。只有 `summary.md`、`feeds.csv` 和 `coverage.json`。后者按网址摘要与内容摘要比对原文和附件。上轮索引不可用时会说明本轮建立基准。窗口、网络或页面变化都会影响新见数量。
-3. 在本机运行 `npm run data:national -- --replay /路径/coverage.json`，按同一时间范围和栏目重新联网采集。仅接受本地登记的栏目，索引中的链接不会成为请求目标。两次采集可能因网站更新或网络差异而不同。加 `--gaps` 可只补查远端超时或解析异常的栏目，汇总另存于 `var/national/gap-report/`，保留全量报告。
+2. 在仓库根目录执行 `npm run data:gaps`。这一步需要已登录的 [GitHub CLI](https://cli.github.com/)，会下载本仓库主分支最近一次成功的全国报告，核对工作流、分支、压缩包 SHA-256 和栏目编号，仅补查未读到或有异常的栏目。用 `npm run data:gaps -- 50289803126` 可指定运行编号。补查前后按栏目去重的结果保存在 `var/national/gap-report/combined.md`。
+3. 需要完整明细时，执行 `npm run data:national -- --from-actions`，按同一时间范围和全部栏目在本机重新采集。也可以从运行页下载 `public-coverage` 并解压，执行 `npm run data:national -- --replay /路径/coverage.json`。加 `--gaps` 只做补查。请求目标取自本地清单。两次采集可能因网络或网站更新而不同。
 4. 打开输出的 `var/national/runs/<本次目录>/00-本地复核.html`。旧复核的正文摘要、附件摘要、表内行和序号都吻合时归入「已复核」。替换附件、改正文、身份冲突等会触发重核。原公告之外的新处置通报需另行核对。
 
 运行 `npm run data:national` 可在本机直接采集。用 `--feed sz --feed sz-disposal` 限定栏目。用 `--offline` 回放已存本地快照。按域名分队列，最多同时读取 8 个站点。公开版统计在 `var/national/public/` 下。完全未读到目录，或选中公告却因失败全未读到时返回 2。局部异常会在报告中标明，使用 `--strict` 可令范围缺口返回 3。
@@ -17,7 +17,9 @@
 
 另列[温州市市场监管局公开目录](https://data.wenzhou.gov.cn/jdop_front/detail/data.do?iid=12944)。验证了资源编号、数源单位、公开程度和关键字段后，只记录目录更新日和总行数的变化。此资源未列受检单位名称，不能凭地址推断商户，未计入通报覆盖数字。
 
-工作流只读代码和上次运行结果。公开报告保留 30 天，原件、错误正文、候选行和本地审核页都不上传。工作流不使用网站部署凭据。当前主分支为手动触发。[工作流](../.github/workflows/national.yml)第 5、6 行预留每天北京时间 06:23 的定时配置，两行去掉开头的 `# ` 并合入 `main` 后生效。计划任务采用近 15 天重叠窗口，便于补查迟发通告。
+[实测覆盖](coverage.md)分开列出 GitHub 和本机的结果。公开报告保留 30 天，只有 `summary.md`、`feeds.csv` 和 `coverage.json`。以网址和内容的 SHA-256 对照上轮索引，不同时间窗口、网络或页面变化都会影响新见数量。首次运行或上次报告不可用时重新建立基准。工作流只读代码和上次运行结果，不使用网站发布凭据，原件、错误正文、候选行和本地审核页均不上传。
+
+从 GitHub 下载的索引仅存放在本机 `var/national/github/` 下。使用 `npm run data:gaps -- --offline` 从本机最近缓存的运行编号和原件回放。若需要比对早先的报告，在编号后加 `--offline`。缓存缺失会提示补查，不能据此断定该地区没有通报。
 
 ## 开始
 
@@ -105,6 +107,6 @@ npm run data:locate
 
 ## 后续定期更新
 
-[工作流](../.github/workflows/national.yml)已包含手动入口。每日触发配置保留为注释。需要启用时，将 `schedule` 和下一行 `- cron: '23 22 * * *'` 前面的 `# ` 删除后提交到 `main`，对应北京时间每天 06:23。实际开始时间可能受排队影响。参见 [GitHub 的定时触发说明](https://docs.github.com/zh/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)。
+[工作流](../.github/workflows/national.yml)保留手动入口。将[每日触发配置](https://github.com/Ynewtime/blackcanteen/compare/main...enable-daily-checks?expand=1)合入默认分支 `main` 后，GitHub 按北京时间每天 06:23 检查最近 15 天的通报，重叠的窗口用于发现迟发和修订的公告。排队可能造成延迟。公开仓库连续 60 天没有活动，GitHub 会自动停用定时工作流。详见 [GitHub 的定时触发说明](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)。
 
 定期任务只生成待核差异，审核人核实后再单独提交数据变更。未确认的身份、撤回、复检、流水号冲突和新健康释义都需人工审核。不要将缓存、原始表、个人名单或未复核的商户信息放进公开页面、工作流日志或发布包。

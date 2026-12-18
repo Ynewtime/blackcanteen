@@ -56,8 +56,15 @@ def read_previous(path):
     """An artifact is input, never code or a source of URLs to crawl."""
     if path.stat().st_size > 8_000_000:
         raise ValueError("上次索引文件过大")
-    data = json.loads(path.read_text(encoding="utf-8"))
-    if data.get("schema") != 1 or not isinstance(data.get("fingerprints"), dict):
+    return validated_fingerprints(json.loads(path.read_text(encoding="utf-8")))
+
+
+def validated_fingerprints(data):
+    if (
+        not isinstance(data, dict)
+        or data.get("schema") != 1
+        or not isinstance(data.get("fingerprints"), dict)
+    ):
         raise ValueError("上次索引版本不符")
     prior = data["fingerprints"]
     if any(
@@ -256,7 +263,7 @@ def markdown(public):
         "候选只供核对，不计入正式库。公开报告不含候选行及其单位名称。",
         "",
         "下载本次报告，在项目根目录执行 `npm run data:national -- --replay coverage.json` 可按相同范围重新采集。"
-        "加 `--gaps` 只补查未读到或有异常的栏目。",
+        "加 `--gaps` 只补查未读到或有异常的栏目。已登录 GitHub CLI 时，`npm run data:gaps` 会读取最近一次成功的主分支报告并在本机补查。",
         "",
     ]
     for item in public.get("supplements", []):
@@ -298,3 +305,42 @@ def publish(report, options, folder, previous=None):
     csv_path.unlink(missing_ok=True)
     table(csv_path, COLUMNS, public["feeds"])
     return public
+
+
+def gap_summary(baseline, supplement):
+    """Count directory reach once. A successful retry need not add an entire new directory."""
+    before = {r["code"]: r for r in baseline["feeds"]}
+    after = {r["code"]: r for r in supplement["feeds"]}
+    prior = {code for code, row in before.items() if row["pages_read"]}
+    read = {code for code, row in after.items() if row["pages_read"]}
+    all_read = prior | read
+    missing = before.keys() - all_read
+
+    def regions(codes):
+        return {FEEDS[code]["province"] for code in codes} - {"全国"}
+
+    scope = regions(before)
+    still_missing = sorted(scope - regions(all_read))
+    extra = sorted(regions(all_read) - regions(prior))
+    lines = [
+        "## 目录补查对照",
+        "",
+        f"原报告读到 {len(prior)}/{len(before)} 个栏目，补查另读到 {len(read - prior)} 个。"
+        f"合并后读到 {len(all_read)}/{len(before)} 个栏目，涉及 {len(regions(all_read))}/{len(scope)} 个省级行政区。",
+        "",
+        f"- 新读到的地区包括{'、'.join(extra)}。" if extra else "- 没有新读到的地区。",
+        f"- 未读到目录的地区包括{'、'.join(still_missing)}。"
+        if still_missing
+        else "- 本次各地区均有目录可读。",
+        "- 按栏目编号去重。目录可读不代表读完所有公告，两次的公告、附件和样品数量不能直接相加。",
+        "",
+        "| 补查栏目 | 原报告 | 本次 |",
+        "| --- | --- | --- |",
+    ]
+    for code, row in after.items():
+        feed = FEEDS[code]
+        old = "目录未读到" if code not in prior else "部分异常" if before[code]["errors"] else "已读目录"
+        lines.append(f"| [{feed['name']}]({feed['url']}) | {old} | {row['status']} |")
+    if missing:
+        lines += ["", "仍未读到的栏目包括" + "、".join(sorted(FEEDS[c]["name"] for c in missing)) + "。"]
+    return "\n".join(lines) + "\n"

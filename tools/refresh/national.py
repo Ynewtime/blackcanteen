@@ -10,9 +10,10 @@ from pathlib import Path
 from threading import BoundedSemaphore
 from urllib.parse import urlsplit
 
+from actions_index import ReportError, actions_index, check_feeds
 from decisions import apply_decisions
 from http_source import Reader
-from public_report import failure_class, publish, read_previous
+from public_report import failure_class, gap_summary, publish, read_previous
 from reconcile import reconcile
 from refresh import BEIJING, FEEDS, ROOT, load_catalog, scan
 from reports import store, write_run
@@ -171,8 +172,14 @@ def parameters(args, today):
         first = date.fromisoformat(previous["window"]["first"])
         last = date.fromisoformat(previous["window"]["last"])
         limit, pages = previous["window"]["limit"], previous["window"]["pages"]
-        codes = [r["code"] for r in previous["feeds"] if not gaps or not r["pages_read"] or r["errors"]]
-        if gaps and any("updated" not in r for r in previous.get("supplements", [])):
+        rows = previous["feeds"]
+        check_feeds(rows, match_urls=False)
+        codes = [r["code"] for r in rows if not gaps or not r["pages_read"] or r["errors"]]
+        if (
+            gaps
+            and any(r["code"] == "zj" for r in rows)
+            and any("updated" not in r for r in previous.get("supplements", []))
+        ):
             codes.append("zj")
     else:
         last = args.until or today
@@ -206,7 +213,9 @@ def main(argv=None):
         "--images", action="store_true", help="在本地附取正文中的表格图片，整轮最多 100 张"
     )
     parser.add_argument(
-        "--gaps", action="store_true", help="配合 --replay，只查上次未读到或有异常的栏目"
+        "--gaps",
+        action="store_true",
+        help="配合 --replay 或 --from-actions，只查上次未读到或有异常的栏目",
     )
     parser.add_argument("--no-retry", action="store_true", help="不补查暂时无法访问的目录")
     parser.add_argument("--offline", action="store_true", help="本地快照回放，不访问网络")
@@ -216,7 +225,20 @@ def main(argv=None):
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--baseline", type=Path, help="与上次 coverage.json 比较")
     mode.add_argument("--replay", type=Path, help="按指定 coverage.json 的栏目和日期范围复查")
+    mode.add_argument(
+        "--from-actions",
+        nargs="?",
+        const="latest",
+        metavar="RUN_ID",
+        help="通过 gh 校验并读取最近一次成功的全国报告，或指定运行编号",
+    )
     args = parser.parse_args(argv)
+    if args.from_actions is not None:
+        try:
+            args.replay = actions_index(args.from_actions, NATIONAL / "github", args.offline)
+        except ReportError as exc:
+            parser.error(str(exc))
+        print(f"GitHub Actions 运行 {args.replay.stem}，索引 {args.replay}")
     section = "public"
     if args.gaps:
         section = "gap-report"
@@ -229,10 +251,11 @@ def main(argv=None):
     try:
         feeds, options = parameters(args, datetime.now(BEIJING).date())
         previous = read_previous(baseline) if baseline else None
+        original = json.loads(args.replay.read_text(encoding="utf-8")) if args.gaps else None
     except (ValueError, TypeError, OSError, KeyError, AttributeError, RecursionError, OverflowError):
         parser.error("请核对日期、栏目、上限、并行数及索引格式。可用 --help 查看参数。")
     if not feeds and args.gaps:
-        print("索引中没有访问或解析异常的栏目，不发起请求。")
+        print("索引中没有访问或解析异常的栏目，不访问监管网站。此前补查目录保持原样。")
         return 0
     report = collect(
         load_catalog(),
@@ -246,6 +269,10 @@ def main(argv=None):
     write_run(NATIONAL, report)
     public = publish(report, options, output, previous)
     print("公开汇总", output / "summary.md")
+    if args.gaps:
+        comparison = gap_summary(original, public)
+        (output / "combined.md").write_text(comparison, encoding="utf-8")
+        print(comparison.splitlines()[2], "详见", output / "combined.md")
     c = public["counts"]
     print(f"目录可读 {c['read']}/{c['targets']}，省级行政区 {c['regions_read']}/{c['regions']}。")
     if c["read"] == 0 or (

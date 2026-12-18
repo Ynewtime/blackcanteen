@@ -16,6 +16,7 @@
     "data:audit": "node scripts/data/audit.mjs",
     "data:export": "node scripts/export-release.mjs",
     "verify": "npm test && npm run build",
+    "data:gaps": "uv run --locked --project tools/refresh tools/refresh/national.py --gaps --from-actions",
     "data:national": "uv run --locked --project tools/refresh tools/refresh/national.py",
     "data:refresh": "uv run --locked --project tools/refresh tools/refresh/refresh.py",
     "data:test": "uv run --locked --project tools/refresh python -m unittest discover -s tools/refresh",
