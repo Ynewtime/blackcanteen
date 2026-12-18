@@ -8,6 +8,7 @@ from datetime import date
 from http_source import digest
 from refresh import FEEDS
 from reports import store, table
+from supplements import public_supplements
 
 # No article, attachment or spreadsheet strings may be projected into CI output.
 # Titles, redirects, locators, names and even filenames may be controlled by a publisher.
@@ -18,6 +19,8 @@ COLUMNS = dict(
     name="栏目",
     status="结果",
     pages_read="目录页数",
+    retried="补查目录",
+    recovered="补查读到",
     latest="可见最新日期",
     found="识别公告",
     selected="选中",
@@ -139,6 +142,8 @@ def projection(report, options, previous=None):
         metrics = counts[code]
         for key in ("found", "selected", "skipped", "pages_read"):
             metrics[key] = int(item[key])
+        metrics["retried"] = int(bool(item.get("retried")))
+        metrics["recovered"] = metrics["retried"] * int(bool(metrics["pages_read"]))
         totals.update(metrics)
         flags = [label for issue, label in ISSUES.items() if issue in item["issues"]]
         flags.extend(sorted(errors[code]))
@@ -173,6 +178,8 @@ def projection(report, options, previous=None):
         k: totals[k]
         for k in (
             "notices",
+            "retried",
+            "recovered",
             "disposal",
             "first_seen",
             "changes",
@@ -190,7 +197,9 @@ def projection(report, options, previous=None):
             "text_only",
         )
     }
+    supplements = public_supplements(report, fingerprints, previous)
     counters.update(
+        supplement_errors=sum("updated" not in row for row in supplements),
         targets=len(output),
         read=sum(bool(r["pages_read"]) for r in output),
         regions=len(regions),
@@ -208,6 +217,7 @@ def projection(report, options, previous=None):
         compared=previous is not None,
         counts=counters,
         feeds=output,
+        supplements=supplements,
         fingerprints=fingerprints,
     )
 
@@ -225,6 +235,7 @@ def markdown(public):
         "",
         f"- 读到 **{c['read']} / {c['targets']}** 个栏目，含总局 {c['national_read']} 个。"
         f"省级行政区读到 {c['regions_read']} / {c['regions']} 个，{c['regions_with_notices']} 个读到适用公告。",
+        f"- 对 {c['retried']} 个暂时无法访问的目录做了补查，其中 {c['recovered']} 个恢复。",
         f"- {missing}{c['stale']} 个栏目最新日期超过 60 天。"
         f"共 {c['errors']} 项访问或解析异常，{c['skipped']} 篇因单栏上限未读取。",
         f"- 读到 **{c['notices']}** 篇公告，其中核查处置 {c['disposal']} 篇，更正或撤回线索 {c['corrections']} 篇。",
@@ -241,6 +252,21 @@ def markdown(public):
         "下载本次报告，在项目根目录执行 `npm run data:national -- --replay coverage.json` 可按相同范围重新采集。"
         "加 `--gaps` 只补查未读到或有异常的栏目。",
         "",
+    ]
+    for item in public.get("supplements", []):
+        label = f"[{item['name']}市市场监管局]({item['url']})"
+        details = (
+            f"目录显示更新于 {item['updated']}，累计 {item['total']:,} 行。"
+            if "updated" in item else ""
+        )
+        lines.extend([
+            "### 补充数据集",
+            "",
+            f"{label}的食品监督抽查不合格信息。{details}{item['status']}。"
+            "仅核对目录元数据，未计入上述公告、栏目或候选行。未提供受检单位名称，不能凭地址确认商户。",
+            "",
+        ])
+    lines += [
         "### 各栏目",
         "",
         "| 入口 | 结果 | 最新可见 | 已读公告 | 未匹配行 | 异常和范围提示 |",

@@ -52,7 +52,10 @@ def parse(path, caption):
     )
     for number, rows, name in batches:
         if not rows:
-            manual.append(f"第 {number} 页 · {name}" if number else name)
+            if number:
+                manual.append(f"第 {number} 页 · {name}")
+            else:
+                stats["skipped_sheets"] += 1
             continue
         found, counts = extract(name, rows, caption, held)
         stats.update(counts)

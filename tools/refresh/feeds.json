@@ -728,6 +728,21 @@
     "page": "list_{n}.shtml",
     "second": 2
   },
+  "gd-kp": {
+    "province": "广东",
+    "level": "市县",
+    "name": "江门开平",
+    "url": "https://www.kaiping.gov.cn/kpsscjdgljzww/zwgk/tzgg/",
+    "page": "index_{n}.html",
+    "second": 2
+  },
+  "fj-yc": {
+    "province": "福建",
+    "level": "市县",
+    "name": "泉州永春",
+    "url": "https://www.fjyc.gov.cn/zwgk/scjdgl/spypaq/",
+    "page": "index_{n}.htm"
+  },
   "tj-dj": {
     "province": "天津",
     "level": "市县",

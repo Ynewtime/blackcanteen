@@ -19,7 +19,7 @@ const rowsFor=(filter:Partial<AtlasFilter>)=>{
 }
 
 test('each new entry has an identifiable failed product, government publication and a retrievable row, page or case',()=>{
-  assert.equal(added.length,2158)
+  assert.equal(added.length,2175)
   assert.equal(new Set(added.map(l=>l.rowId)).size,added.length)
   const ids = samples.map(r=>r.link!.sampleId).filter(Boolean)
   assert.equal(new Set(ids).size,ids.length)
@@ -55,7 +55,7 @@ test('each new entry has an identifiable failed product, government publication 
     }
   }
   assert.deepEqual(documents,publications)
-  assert.equal(documents.size,506)
+  assert.equal(documents.size,508)
   assert.equal(added.filter(l=>l.outcome).length,123)
   assert.equal(new Set(additionalSuppliers.map(s=>s.fullName)).size,additionalSuppliers.length)
   assert.equal(new Set(suppliers.map(s=>s.fullName)).size,suppliers.length)
@@ -63,7 +63,7 @@ test('each new entry has an identifiable failed product, government publication 
 })
 
 test('label alone never creates a buyer, case outcome never becomes a shipment date',()=>{
-  assert.equal(added.filter(l=>l.origin==='label').length,1619)
+  assert.equal(added.filter(l=>l.origin==='label').length,1636)
   const named=new Set(additionalSupplies.map(r=>r.sample!.rowId))
   assert.equal(named.size,539)
   for (const l of added) {
@@ -112,7 +112,7 @@ test('every sample and every trade occurrence appears exactly once on the map',(
   assert.equal(rowsFor({}).rows.length,counts.samples)
   assert.equal(rowsFor({range:'linked'}).rows.length,583)
   assert.equal(rowsFor({range:'other'}).rows.length,63)
-  assert.equal(rowsFor({range:'labels'}).rows.length,1643)
+  assert.equal(rowsFor({range:'labels'}).rows.length,1660)
   assert.ok(all.every(r=>r.points.some(p=>p.path.length)))
   for(const r of all) {
     assert.equal(matchScope(r,'other'),!r.link)
@@ -171,7 +171,7 @@ test('map links round trip and invalid scopes or repeated fields are rejected',(
 
 test('disclosure windows and dated transactions are independent, including conflicting dates',()=>{
   const window=rowsFor({year:'3y'}).rows
-  assert.equal(window.length,2219)
+  assert.equal(window.length,2236)
   assert.ok(window.every(r=>r.date>='2023-12-18' && r.date<=reviewedOn))
   assert.equal(rowsFor({range:'recent'}).rows.length,19)
   assert.equal(rowsFor({range:'recent',year:'2025'}).rows.length,0)

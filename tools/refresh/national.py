@@ -12,12 +12,50 @@ from urllib.parse import urlsplit
 
 from decisions import apply_decisions
 from http_source import Reader
-from public_report import publish, read_previous
+from public_report import failure_class, publish, read_previous
 from reconcile import reconcile
 from refresh import BEIJING, FEEDS, ROOT, load_catalog, scan
 from reports import store, write_run
+from supplements import check_supplements
 
 NATIONAL = ROOT / "var" / "national"
+
+
+# Revisit unreachable directories after the first pass. Hosts with persistent
+# failures receive one probe only, even when several districts share a domain.
+TRANSIENT = frozenset({
+    "域名解析", "curl 6", "curl 7", "curl 28", "curl 35", "curl 52", "curl 56",
+    "HTTP 500", "HTTP 502", "HTTP 503", "HTTP 504",
+})
+
+
+def retry_directories(report, worker, feeds):
+    missing = {f["code"] for f in report["feeds"] if not f["pages_read"]}
+    retryable = {
+        e["feed"] for e in report["errors"]
+        if e["stage"] == "目录" and (
+            failure_class(e) in TRANSIENT or e["message"] == "TimeoutExpired"
+        )
+    }
+    ordered = [code for code in feeds if code in missing & retryable]
+    if not ordered:
+        return
+    first = ordered[:1]
+    for subset in (first, ordered[1:]):
+        if not subset:
+            break
+        result = worker({c: feeds[c] for c in subset}, retry=True)
+        updates = {f["code"]: f for f in result["feeds"]}
+        for pos, row in enumerate(report["feeds"]):
+            if row["code"] in updates:
+                current = updates[row["code"]]
+                current["retried"] = True
+                report["feeds"][pos] = current
+        report["errors"] = [e for e in report["errors"] if e["feed"] not in subset]
+        for key in ("errors", "notices", "candidates"):
+            report[key].extend(result[key])
+        if not any(f["pages_read"] for f in updates.values()):
+            break
 
 
 def collect(
@@ -31,6 +69,7 @@ def collect(
     pages=2,
     offline=False,
     images=False,
+    retry_timeouts=True,
     root=NATIONAL,
 ):
     root.mkdir(parents=True, exist_ok=True)
@@ -46,9 +85,9 @@ def collect(
 
     image_quota = BoundedSemaphore(100)
 
-    def worker(group):
+    def worker(group, *, retry=False):
         # Do not share response bodies or mutable state between domain workers.
-        reader = Reader(root / "cache", offline, feeds=FEEDS)
+        reader = Reader(root / "cache", offline, feeds=FEEDS, retry=retry)
         local = dict(pages=state["pages"].copy(), files=state["files"].copy())
         return scan(
             reader,
@@ -82,6 +121,13 @@ def collect(
         for job in as_completed(jobs):
             finished += len(job.result()["feeds"])
             print(f"已检查 {finished}/{len(feeds)} 个栏目", file=sys.stderr, flush=True)
+        if retry_timeouts and not offline:
+            checks = [
+                pool.submit(retry_directories, job.result(), worker, group)
+                for job, group in zip(jobs, groups.values())
+            ]
+            for check in checks:
+                check.result()
         for job in jobs:
             result = job.result()
             for key in ("feeds", "errors", "notices", "candidates"):
@@ -94,6 +140,7 @@ def collect(
                 state["files"][ref["url"]] = ref["sha256"]
     summary["candidates"] = reconcile(summary["candidates"], catalog, state["rows"])
     apply_decisions(summary["candidates"], summary["notices"], catalog)
+    summary["supplements"] = check_supplements(root, offline, feeds)
     summary["scanned_at"] = datetime.now(BEIJING).isoformat(timespec="seconds")
     if not offline:
         store(ledger, state)
@@ -115,6 +162,8 @@ def parameters(args, today):
         last = date.fromisoformat(previous["window"]["last"])
         limit, pages = previous["window"]["limit"], previous["window"]["pages"]
         codes = [r["code"] for r in previous["feeds"] if not gaps or not r["pages_read"] or r["errors"]]
+        if gaps and any("updated" not in r for r in previous.get("supplements", [])):
+            codes.append("zj")
     else:
         last = args.until or today
         days = 15 if args.days is None else args.days
@@ -149,6 +198,7 @@ def main(argv=None):
     parser.add_argument(
         "--gaps", action="store_true", help="配合 --replay，只查上次未读到或有异常的栏目"
     )
+    parser.add_argument("--no-retry", action="store_true", help="不补查暂时无法访问的目录")
     parser.add_argument("--offline", action="store_true", help="本地快照回放，不访问网络")
     parser.add_argument(
         "--strict", action="store_true", help="任一访问、解析异常或覆盖范围缺口均以非零状态退出"
@@ -157,7 +207,12 @@ def main(argv=None):
     mode.add_argument("--baseline", type=Path, help="与上次 coverage.json 比较")
     mode.add_argument("--replay", type=Path, help="按指定 coverage.json 的栏目和日期范围复查")
     args = parser.parse_args(argv)
-    output = NATIONAL / ("gap-report" if args.gaps else "public")
+    section = "public"
+    if args.gaps:
+        section = "gap-report"
+    elif args.feed or args.replay or args.offline:
+        section = "replay-report" if args.replay else "partial-report" if args.feed else "offline-report"
+    output = NATIONAL / section
     baseline = args.baseline or args.replay
     if not baseline and (output / "coverage.json").is_file():
         baseline = output / "coverage.json"
@@ -170,7 +225,8 @@ def main(argv=None):
         print("索引中没有访问或解析异常的栏目，不发起请求。")
         return 0
     report = collect(
-        load_catalog(), feeds, **options, workers=args.workers, offline=args.offline, images=args.images
+        load_catalog(), feeds, **options, workers=args.workers, offline=args.offline, images=args.images,
+        retry_timeouts=not args.no_retry,
     )
     write_run(NATIONAL, report)
     public = publish(report, options, output, previous)
@@ -181,7 +237,10 @@ def main(argv=None):
         c["notices"] == 0 and any(f["selected"] for f in report["feeds"]) and report["errors"]
     ):
         return 2
-    if args.strict and (report["errors"] or c["manual"] or any(f["issues"] for f in report["feeds"])):
+    if args.strict and (
+        report["errors"] or c["manual"] or c["supplement_errors"]
+        or any(f["issues"] for f in report["feeds"])
+    ):
         return 3
     return 0
 

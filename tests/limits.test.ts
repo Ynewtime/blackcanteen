@@ -10,8 +10,8 @@ import { profileFor } from '../src/health/profiles.ts'
 test('two papayas, one project and limit, two exposure concentrations but the same project grade', () => {
   const { rows, summary } = audit()
   assert.deepEqual(summary, {
-    reviewedOn: '2026-12-18', samples: 2226, items: 2556, reported: 2313, missing: 243,
-    comparableItems: 875, comparableSamples: 816,
+    reviewedOn: '2026-12-18', samples: 2243, items: 2574, reported: 2331, missing: 243,
+    comparableItems: 881, comparableSamples: 822,
   })
   const cases = rows.filter(r => r.item === '木瓜' && r.project === '噻虫胺' &&
     ['r-b3e29104ce82','r-7950161c4bb8'].includes(r.id))

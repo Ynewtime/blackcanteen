@@ -211,6 +211,22 @@ def finding_parts(value, result="", standard="", claim=""):
     if not value:
         return [], ""
     if result or standard or claim:
+        # Some sheets list several named projects, results and comparators in
+        # three parallel columns. Do not split multi-sample counts or retests.
+        if "；" in value and not claim and result and standard:
+            names, results, limits = [
+                [x.strip() for x in field.split("；")] for field in (value, result, standard)
+            ]
+            valid = (
+                2 <= len(names) == len(set(names)) == len(results) == len(limits) <= 10
+                and all(re.fullmatch(r"[\u4e00-\u9fffA-Za-z()（）0-9-]{2,50}", n) for n in names)
+                and all(re.fullmatch(r"\d+(?:\.\d+)?[mμµ]?g/(?:kg|L|100g|100mL)", v) for v in results)
+                and all(re.fullmatch(r"[≤≥]\d+(?:\.\d+)?[mμµ]?g/(?:kg|L|100g|100mL)", v) for v in limits)
+            )
+            if valid and all(
+                r.lstrip("0123456789.") == s.lstrip("≤≥0123456789.") for r, s in zip(results, limits)
+            ):
+                return [[n, r, s, ""] for n, r, s in zip(names, results, limits)], "多项分列，需按原表顺序核对"
         if re.search(r"[；;\n║‖、]|[|]{2}", value):
             return [], "多项目或混合列，需逐项核对"
         return [[value, result, standard, claim]], ""

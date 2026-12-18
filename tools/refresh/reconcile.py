@@ -58,11 +58,14 @@ def compare_assays(current, previous):
             if not values or not values[0] or not isinstance(values[0], str):
                 return {}
             name = values[0].strip()
+            if name == "防腐剂混合使用时各自用量占其最大使用量的比例之和":
+                name = "防腐剂混用比例"
             if name in records:
                 return {}
             # Superscript notation, units and the separate label claim are significant.
             records[name] = tuple(
-                (v or "").strip().replace("µ", "μ") for v in (list(values[1:4]) + ["", "", ""])[:3]
+                re.sub(r"(?<=[;；,，])\s+", "", (v or "").strip().replace("µ", "μ"))
+                for v in (list(values[1:4]) + ["", "", ""])[:3]
             )
         return records
 

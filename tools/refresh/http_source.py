@@ -60,6 +60,8 @@ def qinghai_list(page: int) -> str:
 
 
 PUBLIC_LISTS.update(qinghai_list(n) for n in range(1, 9))
+WENZHOU = "https://data.wenzhou.gov.cn/jdop_front/detail/data.do?iid=12944"
+PUBLIC_LISTS.add(WENZHOU)
 
 
 def official(url: str) -> str:
@@ -151,7 +153,8 @@ class Document:
 class Reader:
     """Conditional requests, single-host pacing, explicit offline replay, immutable bodies."""
 
-    def __init__(self, root: Path, offline=False, fresh=False, feeds=None):
+    def __init__(self, root: Path, offline=False, fresh=False, feeds=None, *, retry=False):
+        self.retry = retry
         self.root, self.offline, self.fresh = root, offline, fresh
         self.last = {}
         self.memo = {}
@@ -197,9 +200,9 @@ class Reader:
                 "--max-filesize",
                 str(limit),
                 "--max-time",
-                "22",
+                "30" if self.retry else "22",
                 "--connect-timeout",
-                "7",
+                "14" if self.retry else "7",
                 "--silent",
                 "--show-error",
                 "--compressed",
@@ -216,14 +219,14 @@ class Reader:
                             "--header",
                             ("If-None-Match" if name == "ETag" else "If-Modified-Since") + ": " + value,
                         ]
-            for attempt in range(2):
+            for attempt in range(1 if self.retry else 2):
                 time.sleep(max(0, self.last.get(host, 0) + (1.2 if attempt else 0.6) - time.monotonic()))
                 self.last[host] = time.monotonic()
                 if attempt:
                     args[args.index("--resolve") + 1] = f"{host}:443:" + addresses(
                         host, host in self.hosts
                     )
-                run = subprocess.run([*args, "--url", url], capture_output=True, timeout=28, check=False)
+                run = subprocess.run([*args, "--url", url], capture_output=True, timeout=36 if self.retry else 28, check=False)
                 parts = run.stdout.decode("utf-8", "replace").split("\n")
                 code, redirect, etag, modified = (parts + [""] * 4)[:4]
                 if run.returncode == 63 or (

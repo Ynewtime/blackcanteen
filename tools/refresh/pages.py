@@ -50,6 +50,8 @@ def link_date(a, url):
     context = (
         a.find_parent(["li", "tr", "article", "dd"]) or a.find_parent(class_="b-content") or a.parent
     )
+    if urlsplit(url).hostname == "www.kaiping.gov.cn" and a.find_parent(class_="text_intercept"):
+        context = a.find_parent(class_="text_intercept").parent
     # Hebei publishes both a drafting date and a publication date. Read by heading.
     if context.name == "tr" and (table := context.find_parent("table")):
         header = table.find("tr")
@@ -255,6 +257,16 @@ def article(page, listing):
     for el in dom.select("script,style,nav,footer,header"):
         el.decompose()
     section = dom.select_one(".TRS_UEDITOR, .TRS_Editor, .article-content, article, #zoom, .arc-content")
+    # These sites include page counters and navigation outside the notice body.
+    # Keep the title, date and attachment links in the digest independently.
+    article_box = {
+        "www.xa.gov.cn": "#article",
+        "scjgj.qinghai.gov.cn": ".xl_con1",
+    }.get(urlsplit(page.url).hostname)
+    if article_box:
+        boxes = dom.select(article_box)
+        if len(boxes) == 1 and len(text(boxes[0].get_text())) >= 40:
+            section = boxes[0]
     body = text((section or dom).get_text())
     full = text(dom.get_text())
     if (

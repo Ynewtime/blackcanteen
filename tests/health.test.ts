@@ -28,15 +28,15 @@ const lookup=(id:string)=>all.find(r=>r.id===id)!.link!
 
 test('one and only one documented sample for every health view, including stores with repeated notices',()=>{
   const keys=new Set(samples.map(sampleKey))
-  assert.equal(keys.size,2226)
+  assert.equal(keys.size,2243)
   assert.equal(keys.size,samples.length)
   assert.ok(Object.keys(results).every(k=>keys.has(k)))
-  assert.equal(analyses.filter(a=>a.items.some(i=>i.assay[1])).length,2014)
-  assert.equal(checks.filter(i=>i.assay[1]).length,2313)
-  assert.equal(checks.length,2556)
-  assert.equal(analyses.filter(a=>a.items.length>1).length,252)
+  assert.equal(analyses.filter(a=>a.items.some(i=>i.assay[1])).length,2031)
+  assert.equal(checks.filter(i=>i.assay[1]).length,2331)
+  assert.equal(checks.length,2574)
+  assert.equal(analyses.filter(a=>a.items.length>1).length,253)
   assert.equal(analyses.filter(a=>new Set(a.items.map(i=>i.grade)).size>1).length,55)
-  assert.equal(new Set(checks.map(i=>projectName(i.assay[0]))).size,179)
+  assert.equal(new Set(checks.map(i=>projectName(i.assay[0]))).size,181)
   for(const l of samples) {
     const sample=sampleOf(l)
     assert.equal(sample.link,l)
@@ -129,7 +129,7 @@ test('ratios only compare unambiguous readings and never affect severity',()=>{
     ['3mg/kg','1—2mg/kg'],['3mg/kg；5mg/kg','≤2mg/kg'],['1.5×10²mg/kg','≤2mg/kg'],
     ['0.086','≤0.02'],['12CFU/g','n=5,c=2,m=10CFU/g'],['未检出','≤2mg/kg'],
   ]) assert.equal(comparison(['测试',reading,standard]),'')
-  assert.equal(checks.filter(i=>comparison(i.assay)).length,875)
+  assert.equal(checks.filter(i=>comparison(i.assay)).length,881)
   for (const {assay:a} of checks) if(a[4] || !a[1]) assert.equal(comparison(a),'')
 })
 
@@ -150,7 +150,7 @@ test('different products in a case are not cross-assigned lab readings or intend
 })
 
 test('directory, home, archive, map and saved links filter the exact same sample population',()=>{
-  assert.deepEqual(gradeKeys.map(g=>samples.filter(l=>matchesGrade(l,g)).length),[396,1234,566,30])
+  assert.deepEqual(gradeKeys.map(g=>samples.filter(l=>matchesGrade(l,g)).length),[398,1239,575,31])
   for(const grade of gradeKeys) {
     const expected=new Set(samples.filter(l=>matchesGrade(l,grade)).map(sampleKey))
     const {found,partners}=searchCatalog('','','latest',{...noFilters,grade})
@@ -220,7 +220,7 @@ test('older batches retain the regulator file, item number, scientific notation 
     assert.ok(link.locator && link.sources.some(s=>/\.gov\.cn\/.+\.xlsx?(?:$|\?)/.test(s.url)))
   }
   assert.equal(all.filter(r=>r.labelled&&r.supplier.labelledImporter).length,3)
-  assert.equal(all.filter(r=>r.labelled&&noticeRole(r.supplier,r.link)==='标称生产商').length,1640)
+  assert.equal(all.filter(r=>r.labelled&&noticeRole(r.supplier,r.link)==='标称生产商').length,1657)
 })
 
 test('every result card and every care prompt describes a matching sample',()=>{
@@ -234,7 +234,7 @@ test('every result card and every care prompt describes a matching sample',()=>{
   const cross=searchCatalog('黄豆芽 绿豆芽','','latest')
   assert.equal(cross.found.some(r=>r.supplier.name==='洮南凤东豆芽加工部'),false)
   const guided=analyses.filter(a=>a.items.some(adviceFor))
-  assert.equal(guided.length,234)
+  assert.equal(guided.length,235)
   assert.equal(guided.filter(a=>a.items.filter(adviceFor).length>1).length,1)
   assert.equal(readCare(healthHash(sampleOf(lookup('r-05a5dd2b88ca')),undefined,true)),true)
   assert.ok(!readCare('#/health/r-05a5dd2b88ca?care=1&care=1'))
@@ -243,7 +243,7 @@ test('every result card and every care prompt describes a matching sample',()=>{
 
 test('multi-result explanations follow published counts, thresholds, units and inequalities',()=>{
   const plans=checks.filter(i=>i.readingNote)
-  assert.equal(plans.length,370)
+  assert.equal(plans.length,375)
   assert.ok(plans.every(i=>i.refs.includes('microPlan') && !comparison(i.assay)))
   assert.equal(plans.filter(i=>i.readingNote.startsWith('通报按')).length,13)
   const note=(id:string)=>assessment(lookup(id)).primary.readingNote
@@ -299,4 +299,30 @@ test('verified PDF cells keep independent upper bounds, lower bounds and manufac
   assert.equal(shop.target.place?.district,'两江新区')
   assert.match(shop.note,/淘宝航仔川渝特产批发超市/)
   assert.ok(!shop.purchase)
+})
+
+test('follow-up tables preserve separate readings, original roles and failed retests',()=>{
+  const sugar=lookup('r-18238eb60bcb')
+  assert.deepEqual(assaysFor(sugar),[['干燥失重','8.47g/100g','≤3.50g/100g'],['总糖分','88.6g/100g','≥92.5g/100g']])
+  assert.deepEqual(assaysFor(sugar).map(a=>Boolean(comparison(a))),[true,false])
+  const calcium=lookup('r-cca96e375253')
+  assert.deepEqual(assaysFor(calcium),[['氯化钙(以CaCl₂计)','36.9ω/%','38.0～45.0ω/%']])
+  assert.equal(assessment(calcium).primary.grade,'indicator')
+  assert.equal(comparison(assaysFor(calcium)[0]),'')
+  assert.match(calcium.note,/复检不合格/)
+  const seasoning=lookup('r-f5efcd0ba283')
+  assert.equal(assaysFor(seasoning)[0][1],'初检：0.0441g/kg；复检：0.0404g/kg')
+  assert.equal(comparison(assaysFor(seasoning)[0]),'')
+  const baking=lookup('r-831f79ce60c1')
+  assert.equal(assessment(baking).primary.grade,'unclear')
+  assert.match(comparison(assaysFor(baking)[0]),/1\.8 倍/)
+  const beef=lookup('r-927f788301ef')
+  assert.equal(sampleOf(beef).supplier.fullName,'成都市川香源食品有限公司')
+  assert.equal(beef.origin,'label')
+  assert.match(beef.note,/成都好食川食品有限公司为委托商/)
+  assert.ok(!beef.purchase && !supplies.some(s=>s.sample?.rowId===beef.rowId))
+  assert.match(beef.locator!,/第 7 页 · 序号 48/)
+  const old=lookup('r-5ba1e9401c84')
+  assert.equal(old.eventDate,'2026-12-18')
+  assert.equal(old.period,'2022.03.20 生产')
 })

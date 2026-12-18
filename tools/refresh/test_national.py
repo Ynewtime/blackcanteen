@@ -181,6 +181,7 @@ class Reviews(unittest.TestCase):
         for file, rows, accepted in [
             ("2026-12-18.json", 184, 18),
             ("2026-12-18-national.json", 223, 33),
+            ("2026-12-18-followup.json", 98, 17),
         ]:
             data = json.loads((Path(__file__).parent / "reviews" / file).read_text(encoding="utf-8"))
             records = data["decisions"]
@@ -375,3 +376,127 @@ class SourcePrecision(unittest.TestCase):
         self.assertEqual([item["ext"] for item in results], ["xlsx", "unlabelled"])
         alternate = raw_article('<a href="./table.xlsx"></a>' + BUTTON)
         self.assertEqual(article(doc(alternate), {})["attachments"][0]["ext"], "xlsx")
+
+    def test_visit_count_ignored_but_section_and_links_matter(self):
+        from pages import article
+        from test_refresh import BODY, BUTTON, HEAD
+
+        for host, attr in [
+            ("www.xa.gov.cn", 'id="article"'),
+            ("scjgj.qinghai.gov.cn", 'class="xl_con1"'),
+        ]:
+            def fingerprint(views=10, body=BODY, link=BUTTON, date="2026-12-10"):
+                head = HEAD.replace("2026-12-10", date)
+                html = f'{head}<h1>{TITLE}</h1>阅读次数{views}<div {attr}>{body}</div>{link}'
+                return article(doc(html, "https://" + host + "/sample.html"), {})["content_sha256"]
+
+            same = fingerprint()
+            self.assertEqual(same, fingerprint(views=200))
+            self.assertNotEqual(same, fingerprint(body=BODY + "更正"))
+            self.assertNotEqual(same, fingerprint(date="2026-12-11"))
+            self.assertNotEqual(same, fingerprint(link=BUTTON.replace("table", "other")))
+
+    def test_only_known_alias_and_delimiter_whitespace_are_equivalent(self):
+        from reconcile import compare_assays
+
+        previous = [{"assay": ["防腐剂混用比例", "1.2, 3", "≤1"]}]
+        row = ["防腐剂混合使用时各自用量占其最大使用量的比例之和", "1.2,3", "≤1"]
+        self.assertFalse(compare_assays([row], previous)[1])
+        self.assertTrue(compare_assays([[row[0], "1.2,3", "≤10"]], previous)[1])
+        self.assertTrue(compare_assays([["防腐剂", "1.2,3", "≤1"]], previous)[1])
+
+
+class SecondarySources(unittest.TestCase):
+    def test_wenzhou_validates_catalogue_and_excludes_unreviewed_strings(self):
+        from http_source import WENZHOU
+        from supplements import public_supplements, wen_metadata
+
+        pairs = [
+            ("资源代码", "S330301TAB0220230109000018"), ("数据分级", "完全开放"),
+            ("数源单位", "温州市市场监管局"), ("数据量", "100"), ("更新日期", "2026-12-12")
+        ]
+        fields = ["抽样单号", "被抽样单位地址", "标称生产名称", "检验项名称"]
+        html = "<table><caption>食品监督抽查不合格信息</caption>"
+        html += "".join(f"<tr><td>{k}：</td><td>{v}</td></tr>" for k, v in pairs)
+        html += "".join(f"<tr><td>{k}</td>{'<td></td>'*4}</tr>" for k in fields) + "</table>"
+        valid = wen_metadata(doc(html, WENZHOU))
+        self.assertEqual(valid, {"total": 100, "updated": "2026-12-12"})
+        for before, after in [("022023", "022024"), ("100", "100行"), ("抽样单号", "被抽样单位名称")]:
+            with self.assertRaises(Unavailable):
+                wen_metadata(doc(html.replace(before, after), WENZHOU))
+        with self.assertRaises(Unavailable):
+            wen_metadata(doc(html))
+        report = dict(scanned_at="2026-12-18", supplements={"wz": {**valid, "note": "hidden"}})
+        prior = {}
+        result = public_supplements(report, prior, None)
+        self.assertNotIn("hidden", str(result))
+        self.assertEqual(result[0]["status"], "首次读取")
+        self.assertEqual(public_supplements(report, {}, prior)[0]["status"], "日期和总量相同")
+        report["supplements"]["wz"]["total"] += 1
+        self.assertEqual(public_supplements(report, {}, prior)[0]["status"], "日期或总量变化")
+        report["supplements"]["wz"]["updated"] = "2099-12-12"
+        self.assertNotIn("updated", public_supplements(report, {}, prior)[0])
+
+    def test_transient_only_retries_with_single_probe(self):
+        from national import retry_directories
+
+        def failed():
+            reasons = ["curl 28", "HTTP 503", "HTTP 403", "HTTP 420", "curl 60", "域名解析失败"]
+            return dict(
+                feeds=[dict(code=i, pages_read=int(i == 5)) for i in range(6)],
+                errors=[dict(message=s, feed=i, stage="目录") for i, s in enumerate(reasons)],
+                notices=[{"feed": 5}], candidates=[],
+            )
+
+        group = {i: {} for i in range(6)}
+        blocked = failed()
+        worker = Mock(return_value={
+            "feeds": [blocked["feeds"][0]], "errors": [blocked["errors"][0]],
+            "notices": [], "candidates": [],
+        })
+        retry_directories(blocked, worker, group)
+        worker.assert_called_once_with({0: {}}, retry=True)
+        self.assertEqual(len(blocked["errors"]), 6)
+        report = failed()
+
+        def recover(subset, retry):
+            self.assertTrue(retry)
+            return dict(feeds=[dict(code=i, pages_read=1) for i in subset], errors=[],
+                        notices=[dict(feed=i) for i in subset], candidates=[])
+
+        retry_directories(report, recover, group)
+        self.assertEqual([e["feed"] for e in report["errors"]], [2, 3, 4, 5])
+        self.assertEqual([f["code"] for f in report["feeds"] if f.get("retried")], [0, 1])
+        self.assertEqual([n["feed"] for n in report["notices"]], [5, 0, 1])
+
+    def test_parallel_results_only_if_each_column_matches_and_no_extra_terms(self):
+        from tables import finding_parts
+
+        names, readings, bounds = "干燥失重；总糖分", "8.47g/100g；88.6g/100g", "≤3.50g/100g；≥92.5g/100g"
+        items, warning = finding_parts(names, readings, bounds)
+        self.assertEqual(items, [
+            ["干燥失重", "8.47g/100g", "≤3.50g/100g", ""], ["总糖分", "88.6g/100g", "≥92.5g/100g", ""]
+        ])
+        self.assertIn("核对", warning)
+        for values in [
+            (names, "8g/100g", bounds), (names, "初检：1g/100g；复检：2g/100g", bounds),
+            ("总糖分；总糖分", readings, bounds), (names, readings, bounds.replace("100g", "kg")),
+            (names, readings, bounds, "另有标示"),
+        ]:
+            self.assertFalse(finding_parts(*values)[0])
+
+    def test_empty_sheets_do_not_invalidate_a_readable_sheet(self):
+        from unittest.mock import patch
+
+        from attachment import parse
+        from test_refresh import COLS, ROW
+
+        with tempfile.TemporaryDirectory() as root:
+            path = Path(root) / "fixture.xls"
+            path.write_bytes(b"fake")
+            with patch("attachment.sheet_rows", return_value=[("Sheet1", [COLS, ROW]), ("Sheet2", [])]):
+                report = parse(path, "不合格信息")
+                self.assertEqual(len(report["candidates"]), 1)
+                self.assertFalse(report["manual"])
+            with patch("attachment.sheet_rows", return_value=[("Sheet1", [])]):
+                self.assertTrue(parse(path, "不合格信息")["manual"])
