@@ -6,6 +6,7 @@ import type { Link } from '../data/schema.ts'
 import { useApp } from '../state.ts'
 import { Modal, SelectControl } from '../ui.tsx'
 import { basisDescription, comparison } from './assays.ts'
+import { PeerReadings } from './PeerReadings.tsx'
 import { adviceFor } from './advice.ts'
 import { assessment, gradeHint, gradeOptions, type Impact } from './impact.ts'
 import { degrees, gradeKeys, gradeNotes, grades, type Grade } from './profiles.ts'
@@ -89,7 +90,7 @@ function Reading({text,series}:{text:string;series:boolean}) {
     <span className="assay-part" key={i}>{part}</span>) ?? text
 }
 
-function Findings({item}:{item:Impact}) {
+function Findings({item,sample}:{item:Impact;sample:Sample}) {
   const [name,reading,standard,label,basis]=item.assay
   const times=comparison(item.assay)
   return <div className="impact-detail">
@@ -105,17 +106,18 @@ function Findings({item}:{item:Impact}) {
       {times && <div className="limit-comparison"><dt>超限幅度</dt><dd>{times}</dd></div>}
     </dl>
     {times && <p className="assay-context">仅比较本次实测和上限。不能由此换算对人的伤害或患病概率。</p>}
+    {times && <PeerReadings sample={sample} assay={item.assay}/>}
     <Citations refs={item.refs}/>
   </div>
 }
 
-function HealthItem({item,expanded,single}:{item:Impact;expanded:boolean;single:boolean}) {
+function HealthItem({item,expanded,single,sample}:{item:Impact;sample:Sample;expanded:boolean;single:boolean}) {
   const title=<><span className="health-item-title"><GradeTag grade={item.grade}/><b>{item.name.replace(/与明示不符$/,'')}</b></span>
     <strong>{item.effect}</strong></>
-  return single ? <section className="health-item">{title}<Findings item={item}/></section>
+  return single ? <section className="health-item">{title}<Findings item={item} sample={sample}/></section>
     : <details className="health-item" open={expanded}>
       <summary>{title}<ChevronDown size={17}/></summary>
-      <Findings item={item}/>
+      <Findings item={item} sample={sample}/>
     </details>
 }
 
@@ -214,7 +216,7 @@ export function HealthDialog({sample,project}:{sample:Sample;project?:string}) {
       <div hidden={care}>
         {list.length>1 && <p className="lot-count">共 {list.length} 项不合格{first!==primary ? <>，先看「{first.name}」{first.grade!==primary.grade && <>。本批次另有「{primary.name}」属{grades[primary.grade]}项</>}</> : '，展开各项查看实测结果'}</p>}
         <div className="health-items">
-          {list.map((item,i)=><HealthItem key={item.assay[0]} item={item} expanded={i===0} single={list.length===1}/>)}
+          {list.map((item,i)=><HealthItem key={item.assay[0]} sample={sample} item={item} expanded={i===0} single={list.length===1}/>)}
         </div>
         <div className="grade-disclaimer"><Activity size={16}/>本站按项目和判定原因提示可能后果，等级不按超限倍数升降。实际影响取决于摄入量、频率和个人情况。</div>
         <GradeGuide/>

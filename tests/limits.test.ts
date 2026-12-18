@@ -1,7 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { audit, snapshot } from '../scripts/data/snapshot.ts'
-import { excess, comparison } from '../src/health/assays.ts'
+import { assaysFor, excess, comparison } from '../src/health/assays.ts'
+import { atlasItems } from '../src/atlas.ts'
+import { peersFor } from '../src/health/peers.ts'
+import { readSample, type Sample } from '../src/health/registry.ts'
 import { profileFor } from '../src/health/profiles.ts'
 
 test('two papayas, one project and limit, two exposure concentrations but the same project grade', () => {
@@ -46,4 +49,40 @@ test('missing, qualitative, ambiguous and label-only outcomes never acquire fabr
   ]) assert.equal(excess(['A',v,limit]).ratio,'')
   assert.equal(excess(['A']).reason,'未收录结果')
   assert.equal(excess(['A','0.5g/kg','≤0.45g/kg','≤0.1g/kg','both']).ratio,'')
+})
+
+test('peer panels compare exact food names, categories, compounds and limits only', () => {
+  let total = 0
+  const groups = new Set()
+  for (const sample of atlasItems().filter((r):r is Sample => !!r.link)) {
+    for (const assay of assaysFor(sample.link)) {
+      const peers = peersFor(sample, assay)
+      if (!peers.length) continue
+      groups.add(peers)
+      total++
+      assert.ok(peers.length > 1)
+      assert.equal(new Set(peers.map(p => p.sample.id)).size, peers.length)
+      assert.equal(peers.filter(row => row.sample.id === sample.id).length,1)
+      for (const [index, peer] of peers.entries()) {
+        assert.ok(peer.amount > 0 && (!index || peer.amount >= peers[index-1].amount))
+        assert.equal(peer.sample.link.item,sample.link.item)
+        assert.equal(peer.sample.category,sample.category)
+        const match=assaysFor(peer.sample.link).find(a=>a[0]===assay[0] && a[1]===peer.reading)
+        assert.ok(match)
+        assert.equal(match[2]?.replaceAll('µ','μ'),assay[2]?.replaceAll('µ','μ'))
+        assert.equal(excess(match).multiple,peer.multiple)
+        assert.ok(peer.multiple)
+      }
+    }
+  }
+  assert.equal(total,249)
+  assert.equal(groups.size,79)
+  const papaya=readSample('#/health/r-b3e29104ce82')!
+  const cohort=peersFor(papaya,assaysFor(papaya.link)[0])
+  assert.equal(cohort.length,13)
+  assert.equal(cohort[0].multiple,'1.1')
+  assert.equal(cohort.at(-1)?.multiple,'14')
+  assert.deepEqual(peersFor(papaya,['噻虫胺','0.011mg/kg','≤0.02mg/kg']),[])
+  assert.deepEqual(peersFor(papaya,['噻虫嗪','0.011mg/kg','≤0.01mg/kg']),[])
+  assert.deepEqual(peersFor(papaya,['噻虫胺','0.2mg/kg','≤0.01mg/kg']),[])
 })

@@ -350,3 +350,36 @@ test('concentrations and percent above the limit stay with the selected analyte'
   await from(page,'r-87894fbf990a')
   await expect(sheet(page).locator('.limit-comparison')).toHaveCount(0)
 })
+
+test('open a peer lot separately without losing the source, grade or selected project',async({page})=>{
+  await from(page,'r-b3e29104ce82')
+  const panel=sheet(page).locator('.peer-readings')
+  const control=button(page,'对照同名食品的 13 份结果')
+  await expect(control).toHaveAttribute('aria-expanded','false')
+  await control.click()
+  await expect(panel).toContainText('1.1 至 14 倍')
+  const table=panel.getByRole('table',{name:'木瓜的噻虫胺实测值对照'})
+  await expect(table.locator('tbody tr')).toHaveCount(13)
+  await expect(table.locator('.peer-current')).toContainText('0.011')
+  await expect(table.locator('.peer-current td').last()).toHaveText('1.1')
+  await expect(table.locator('tbody a')).toHaveCount(12)
+  const [other]=await Promise.all([page.waitForEvent('popup'),table.locator('tbody a').last().click()])
+  try{
+    await expect(sheet(other)).toBeVisible()
+    await expect(sheet(other).locator('.limit-comparison dd').first()).toContainText('14 倍，高出 1300%')
+    await expect(sheet(other).locator('.grade-tag').first()).toHaveText('需留意')
+    await expect(sheet(other).locator('.health-item').first()).toContainText('噻虫胺')
+  }finally{ await other.close() }
+  await expect(control).toHaveAttribute('aria-expanded','true')
+  await expect(sheet(page).locator('.limit-comparison dd')).toContainText('1.1 倍，高出 10%')
+  for(const [width,height] of [[320,650],[390,844],[768,960],[1180,780]]){
+    await page.setViewportSize({width,height})
+    expect(await panel.evaluate(node=>[node,...node.querySelectorAll('td, th, button')].every(el=>el.scrollWidth<=el.clientWidth+1))).toBe(true)
+  }
+  const result=await new AxeBuilder({page}).include('.health-dialog').withTags(['wcag2a','wcag2aa','wcag21aa']).analyze()
+  expect(result.violations.map(v=>v.id)).toEqual([])
+  await control.click()
+  await expect(control).toHaveAttribute('aria-expanded','false')
+  await from(page,'r-87894fbf990a')
+  await expect(sheet(page).locator('.peer-readings')).toHaveCount(0)
+})

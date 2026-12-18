@@ -54,7 +54,7 @@ function format(n: bigint, d: bigint, scale = 10000n) {
 }
 
 export function excess([, reading, standard, label, basis]: Assay) {
-  const skip = (reason: string) => ({ ratio: '', percent: '', text: '', reason })
+  const skip = (reason: string) => ({ ratio: '', percent: '', multiple: '', text: '', reason })
   if (!reading) return skip('未收录结果')
   if (label || basis) return skip('涉及产品明示，分别核对')
   if (!standard) return skip('未列可比上限')
@@ -73,9 +73,11 @@ export function excess([, reading, standard, label, basis]: Assay) {
   const scale = format(n, d, 100n) === '1' ? 10000n : 100n
   const above = (n - d) * 100n
   const approx = (amount: bigint) => amount * scale % d ? '约' : ''
-  const text = '实测' + approx(n) + '为上限的 ' + format(n, d, scale)
+  const displayed = format(n, d, scale)
+  const multiple = (approx(n) ? '≈' : '') + displayed
+  const text = '实测' + approx(n) + '为上限的 ' + displayed
     + ' 倍，高出' + approx(above) + ' ' + format(above, d, scale) + '%'
-  return { ratio, percent, text, reason: '' }
+  return { ratio, percent, multiple, text, reason: '' }
 }
 
 export function comparison(a: Assay) {

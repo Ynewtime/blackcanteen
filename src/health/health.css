@@ -126,3 +126,36 @@ section.health-item .impact-detail { padding:6px 0 0 }
   .health-dialog .modal-foot button { padding-inline:4px; font-size:.8rem }
   .health-dialog .modal-foot button:not(.care-switch) svg { display:none }
 }
+
+/* Optional comparison uses a common zero and scale. Keep the selected sample visible in text. */
+.peer-readings { margin-top:7px; font-size:.825rem; font-variant-numeric:tabular-nums }
+.peer-readings>button { width:100%; display:flex; gap:7px; align-items:center; min-height:42px; text-align:left;
+  padding:7px 10px; border-radius:8px; background:#eff4f1; font-weight:620; color:#244f43 }
+.peer-readings>button:hover { background:#e7efea }
+.peer-readings>button svg:last-child { margin-left:auto; flex:none }
+.peer-readings>button[aria-expanded=true] svg:last-child { transform:rotate(180deg) }
+.impact-detail .peer-readings p { margin:10px 0 6px; color:#545d55; font-size:.79rem; line-height:1.55; overflow-wrap:anywhere }
+.impact-detail .peer-readings p strong { display:inline; font-size:inherit; color:#193f33 }
+.peer-readings table { width:100%; table-layout:fixed; border-collapse:collapse; color:#354039; font-size:.83rem }
+.peer-readings :is(th,td) { padding:6px 7px; line-height:1.45; font-weight:460; text-align:right;
+  overflow-wrap:anywhere; border-bottom:1px solid #ebeee9; vertical-align:middle }
+.peer-readings th:first-child { text-align:left; width:38% }
+.peer-readings th:last-child { width:25% }
+.peer-readings thead th { color:#5f685f; font-size:.795rem; background:#f7f8f5 }
+.peer-readings thead small { font-size:inherit; white-space:nowrap }
+.peer-readings th :is(a,span) { display:inline-flex; flex-wrap:wrap; align-items:center; gap:2px 4px }
+.peer-readings th a { color:#24584c; text-decoration:underline; text-decoration-color:#90aba3; text-underline-offset:3px; min-height:26px }
+.peer-readings th a:hover { color:#8c3f20; text-decoration-color:currentColor }
+.peer-readings th em { font-style:normal; font-size:.72rem; font-weight:600; border-radius:4px; padding:1px 4px; background:#285548; color:white }
+.peer-readings td div { padding:3px 5px; position:relative; isolation:isolate }
+.peer-readings td i { position:absolute; inset:0 auto 0 0; background:#e5eae5; border-radius:2px; z-index:-1 }
+.peer-readings .peer-current :is(th,td) { color:#1d4c40; font-weight:660; background:#f2f8f4 }
+.peer-readings .peer-current i { background:#b4d3c5 }
+@media(max-width:460px) {
+  .peer-readings :is(th,td) { padding:5px 3px; font-size:.765rem }
+  .peer-readings th:first-child { width:39% }
+  .peer-readings th:last-child { width:26% }
+  .peer-readings thead small { display:block }
+  .peer-readings>button { min-height:44px; padding-inline:8px; gap:5px }
+  .peer-readings th a { min-height:32px }
+}
