@@ -13,7 +13,7 @@
 | 本次复核 | [原 184 条，收录 18 份](docs/reviews/2026-12-18.md) · [扩展 223 条，收录 33 份](docs/reviews/2026-12-18-national.md) · [另查 98 条，收录 17 份](docs/reviews/2026-12-18-followup.md) · [特殊格式 170 条，均暂缓](docs/reviews/2026-12-18-pages.md) |
 | 找到已发布版本 | [第十二版源码、离线网页、数据表和逐项复核表](https://github.com/Ynewtime/blackcanteen/releases/tag/site-v12) |
 | 理解相同项目的不同检出值 | [项目等级、上限倍数与两份木瓜的对照](docs/health.md#同一项目为什么显示相同等级) |
-| 全国监管通报 | [Actions 运行与报告](https://github.com/Ynewtime/blackcanteen/actions/workflows/national.yml) · [114 个栏目的实测覆盖](docs/coverage.md) · [全国采集与复查](docs/refresh.md#全国采集) |
+| 全国监管通报 | [每天北京时间 06:23 核对](https://github.com/Ynewtime/blackcanteen/actions/workflows/national.yml) · [114 个栏目的实测覆盖](docs/coverage.md) · [全国采集与复查](docs/refresh.md#全国采集) |
 | 采集和核对新数据 | [刷新手册](docs/refresh.md) · [监管栏目清单](tools/refresh/feeds.json) · [历史表格回放](tools/refresh/replay.py) |
 | 验证、构建与导出 | [本机开发](#本机开发) · [验证](#验证) · [维护公开记录](#维护公开记录) |
 

@@ -4,9 +4,9 @@
 
 ## 全国采集
 
-[GitHub Actions](https://github.com/Ynewtime/blackcanteen/actions/workflows/national.yml) 可在主分支运行。默认范围是北京时间近 15 天，每栏最多 2 页和 24 篇。运行摘要会列出省级行政区、已读栏目和公告数、访问异常、过旧栏目和达到上限未读的篇数。这里按发布机关统计，与抽检样品所在地是两种口径。读到一个市县的栏目不能说明全省的公告均已覆盖。
+[GitHub Actions](https://github.com/Ynewtime/blackcanteen/actions/workflows/national.yml) 在默认分支 `main` 上按北京时间每天 06:23 核对最近 15 天的通报，每栏最多 2 页和 24 篇。运行摘要会列出省级行政区、已读栏目和公告数、访问异常、过旧栏目和达到上限未读的篇数。这里按发布机关统计，与抽检样品所在地是两种口径。读到一个市县的栏目不能说明全省的公告均已覆盖。
 
-1. 在 Actions 选择「全国食品抽检通报核对」和 Run workflow。可选 7、15、30 或 60 天以及 macOS（默认）或 Ubuntu 执行环境。
+1. 查看[定时运行记录](https://github.com/Ynewtime/blackcanteen/actions/workflows/national.yml?query=event%3Aschedule)。如需立即核对，在 Actions 的「全国食品抽检通报核对」页面中选择 Run workflow 和 `main`。手动运行可选 7、15、30 或 60 天以及 macOS（默认）或 Ubuntu 执行环境。
 2. 在仓库根目录执行 `npm run data:gaps`。这一步需要已登录的 [GitHub CLI](https://cli.github.com/)，会下载本仓库主分支最近一次成功的全国报告，核对工作流、分支、压缩包 SHA-256 和栏目编号，仅补查未读到或有异常的栏目。用 `npm run data:gaps -- 50289803126` 可指定运行编号。补查前后按栏目去重的结果保存在 `var/national/gap-report/combined.md`。
 3. 需要完整明细时，执行 `npm run data:national -- --from-actions`，按同一时间范围和全部栏目在本机重新采集。也可以从运行页下载 `public-coverage` 并解压，执行 `npm run data:national -- --replay /路径/coverage.json`。加 `--gaps` 只做补查。请求目标取自本地清单。两次采集可能因网络或网站更新而不同。
 4. 打开输出的 `var/national/runs/<本次目录>/00-本地复核.html`。旧复核的正文摘要、附件摘要、表内行和序号都吻合时归入「已复核」。替换附件、改正文、身份冲突等会触发重核。原公告之外的新处置通报需另行核对。
@@ -107,6 +107,6 @@ npm run data:locate
 
 ## 后续定期更新
 
-[工作流](../.github/workflows/national.yml)保留手动入口。将[每日触发配置](https://github.com/Ynewtime/blackcanteen/compare/main...enable-daily-checks?expand=1)合入默认分支 `main` 后，GitHub 按北京时间每天 06:23 检查最近 15 天的通报，重叠的窗口用于发现迟发和修订的公告。排队可能造成延迟。公开仓库连续 60 天没有活动，GitHub 会自动停用定时工作流。详见 [GitHub 的定时触发说明](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)。
+[工作流](../.github/workflows/national.yml)使用 `23 22 * * *`，对应 UTC 每天 22:23，即北京时间次日 06:23。GitHub 托管运行器独立执行，无需保持本机开机或会话在线。重叠的时间窗口用于发现迟发和修订的公告。排队可能造成延迟。公开仓库连续 60 天没有活动，GitHub 会自动停用定时工作流。详见 [GitHub 的定时触发说明](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)。
 
 定期任务只生成待核差异，审核人核实后再单独提交数据变更。未确认的身份、撤回、复检、流水号冲突和新健康释义都需人工审核。不要将缓存、原始表、个人名单或未复核的商户信息放进公开页面、工作流日志或发布包。
