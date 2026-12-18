@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { counts as snapshot } from './baseline.ts'
 import { index, searchCatalog } from '../src/catalog.ts'
 import { intermediaries } from '../src/data/index.ts'
 import { supplies } from '../src/data/downstream/index.ts'
@@ -42,7 +43,7 @@ test('every explicit link references exactly one failed sample with a shared sou
     if (!item.sample) continue
     const ref = item.sample
     const supplier = index.get(item.id)!
-    const cases = supplier.links.filter(s=>s.eventDate===ref.date && s.target.id===ref.target)
+    const cases = supplier.links.filter(s=>s.eventDate===ref.date && s.target.id===ref.target && (!ref.rowId || ref.rowId===s.rowId))
     assert.equal(cases.length,1,item.full)
     const [sample] = cases
     assert.equal(sample.test ?? sample.evidence,'抽检不合格')
@@ -59,7 +60,7 @@ test('every explicit link references exactly one failed sample with a shared sou
 
 test('batch filters partition relations by actual role, time lines and links preserve their scope', () => {
   const seen = new Set<string>()
-  for (const [scope,count,n] of [['tested',42,43],['handled',5,6],['unlinked',48,51],['linked',47,49]] as const) {
+  for (const [scope,count,n] of [['tested',snapshot.tested,snapshot.testedOrders],['handled',snapshot.handled,snapshot.handledOrders],['unlinked',48,51],['linked',snapshot.linked,snapshot.linkedOrders]] as const) {
     const options = {...defaultDirectory, scope}
     assert.deepEqual(parseDirectory(directoryHash(options)),options)
     const rows = select(options)

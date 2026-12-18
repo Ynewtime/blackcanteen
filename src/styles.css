@@ -194,7 +194,7 @@ input::placeholder, textarea::placeholder { color: #75766f; opacity: 1 }
 .chip {
   max-width: 100%; background: #f3f4f0; color: var(--ink-soft); border-radius: 6px;
   min-height: 27px; padding: 3px 8px; font-size: .8125rem; line-height: 1.45; text-align: left;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; position: relative; z-index: 1;
+  white-space: normal; min-width: 0; overflow-wrap: anywhere; position: relative; z-index: 1;
 }
 .chip.more { padding: 3px 7px; font-weight: 550; flex-shrink: 0; font-variant-numeric: tabular-nums }
 .chip.blocked { background: var(--red-bg); color: var(--accent-text) }
@@ -219,3 +219,5 @@ input::placeholder, textarea::placeholder { color: #75766f; opacity: 1 }
 .list .link-row { flex-wrap: wrap }
 .list .chip { white-space: normal }
 .list .connection { font-size: .8125rem }
+
+.window-more { display:flex; justify-content:center; margin:28px auto 0 }

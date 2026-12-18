@@ -6,6 +6,9 @@ import { parseView, viewHash } from '../src/viewLink.ts'
 import { merchantCsv } from '../src/merchantCsv.ts'
 import { byMerchant, hasTrade, noFilters, recordDate, connectedTo, entities, findReports, index, matches, namesOf, normalized, outlets, recommendedSide, reports, searchCatalog, sourcesOf } from '../src/catalog.ts'
 
+import { suppliers as initial } from '../src/data/legacy.ts'
+import { counts } from './baseline.ts'
+const initialIds = new Set(initial.flatMap(s => [s.id, ...s.links.map(l=>l.target.id)]))
 const find = (q: string) => searchCatalog(q, '', 'curated')
 
 test('stable ids, dated events, named downstream parties, no duplicate or orphaned edges', () => {
@@ -64,37 +67,45 @@ test('all claims have sources, references are deduplicated and use dated HTTPS l
 })
 test('public material equals the failed samples from the source, including trade records and penalties', () => {
   const expected = sourceSuppliers.flatMap(s => s.links.filter(l => (l.test ?? l.evidence) === '抽检不合格'))
-  assert.deepEqual(suppliers.flatMap(s => s.links), expected)
+  assert.deepEqual(initial.flatMap(s => s.links), expected)
   assert.equal(expected.length, 68)
-  assert.equal(outlets.size, 63)
-  assert.equal(suppliers.length, 53)
-  assert.equal(reports.length, 65)
+  assert.equal(new Set(expected.map(l=>l.target.id)).size, 63)
+  assert.equal(initial.length, 53)
+  assert.equal(outlets.size, counts.shops)
+  assert.equal(suppliers.length, counts.suppliers)
+  assert.equal(reports.length, counts.reports)
+  assert.equal(reports.filter(r=>initialIds.has(r.supplier.id)).length, 65)
   for (const { supplier, event } of reports) {
     assert.ok(supplier.links.some(l => l.eventDate === event.date))
   }
-  assert.equal(findReports('', '已处罚').length, 2)
+  assert.equal(findReports('', '已处罚').filter(r=>initialIds.has(r.supplier.id)).length, 2)
+  assert.equal(findReports('', '已处罚').length, reports.filter(r=>r.event.status==='已处罚').length)
   assert.equal(findReports('', '抽检不合格').length, reports.length)
   assert.equal(findReports('抽检不合格', '').length, reports.length)
   assert.equal(find('抽检不合格').partners.length, outlets.size)
-  assert.equal(findReports('', '调查中').length, 0)
-  assert.ok(!JSON.stringify(suppliers).match(/抽检合格|大福来|917\.4|梅鱼干|林凤御味|终止合作/))
+  assert.equal(findReports('', '调查中').length, reports.filter(r=>r.event.status==='调查中').length)
+  assert.ok(!JSON.stringify(suppliers).match(/抽检合格|大福来|917\.4|林凤御味|终止合作/))
+  assert.ok(!find('梅鱼干').partners.some(p=>p.id==='pt-runde'))
   const old = new Set(sourceSuppliers.flatMap(s => [s.id, ...s.links.map(l => l.target.id)]))
-  assert.deepEqual(new Set([...entities.keys(), ...retiredIds]), old)
+  assert.deepEqual(new Set([...initialIds, ...retiredIds]), old)
   assert.ok(retiredIds.every(id => !entities.has(id)))
 })
 
-test('Longgang has precisely three sampled merchants, with no other shops from the same producer', () => {
+test('Longgang includes original and newly sampled merchants, excluding unrelated samples', () => {
   const result = find('龙岗区')
-  assert.equal(result.found.length, 3)
-  assert.deepEqual(new Set(result.partners.map(p => p.name)), new Set(['平湖鑫瀜港批发商行','宏佰时尚百货','禾承达供应链']))
+  assert.equal(result.found.filter(r=>initialIds.has(r.supplier.id)).length, 3)
+  assert.equal(result.partners.length,counts.longgang)
+  assert.ok(result.partners.every(p=>p.place?.district==='龙岗区'))
+  assert.deepEqual(new Set(result.partners.filter(p=>initialIds.has(p.id)).map(p => p.name)), new Set(['平湖鑫瀜港批发商行','宏佰时尚百货','禾承达供应链']))
   const producer = index.get('longsheng')!
   assert.equal(producer.links.length, 1)
   assert.equal(producer.links[0].sampleId, 'DBJ25440300003758589')
-  for (const term of ['大福来', 'DBJ26440300003772161', '黑胡椒粉', '深圳为茶食品', '月娥肉摊', '917吨', '白条肉', '麦当劳', '鲜姜']) {
+  for (const term of ['大福来', 'DBJ26440300003772161', '黑胡椒粉', '深圳为茶食品', '月娥肉摊', '917吨', '白条肉', '麦当劳']) {
     assert.deepEqual(find(term).partners, [], term)
     assert.deepEqual(find(term).found, [], term)
     assert.deepEqual(findReports(term, ''), [], term)
   }
+  assert.ok(find('鲜姜').partners.every(p=>!initialIds.has(p.id) && p.incoming.every(l=>(l.test ?? l.evidence)==='抽检不合格')))
   assert.equal(connectedTo('sz-26440300003772161').length, 0)
   assert.deepEqual(connectedTo('longsheng').map(x=>x.name), ['禾承达供应链'])
 })
@@ -108,9 +119,9 @@ test('unrelated histories and passing records on mixed profiles do not surface',
   assert.equal(find('DBJ23110118100237742').partners[0].incoming.length, 1)
   assert.deepEqual(find('莆田润德').partners[0].incoming.map(l => l.item), ['巴浪鱼干 · 150 克/盒'])
   assert.deepEqual(find('江有富 姜').partners[0].incoming.map(l => l.item), ['姜'])
-  assert.equal(find('南平建阳').partners[0].incoming.length, 1)
+  assert.equal(find('南平建阳').partners.find(p=>initialIds.has(p.id))!.incoming.length, 1)
   assert.equal(findReports('莆田润德', '', '2026').length, 1)
-  assert.equal(findReports('南平建阳', '', '2026').length, 0)
+  assert.equal(findReports('南平建阳', '', '2026').filter(r=>initialIds.has(r.supplier.id)).length, 0)
 })
 
 test('documented intermediaries are explanatory only, cannot become unstated failures', () => {
@@ -148,25 +159,26 @@ test('search handles aliases, punctuation, initials, names, batches and cities',
 
 test('region counts are recomputed and distinguish upstream location from the sampled store', () => {
   for (const q of ['密云','密云区','北京市密云区','北京密云区']) {
-    assert.equal(find(q).partners.length, 1)
-    assert.equal(find(q).found[0].count, 1)
-    assert.equal(find(q).found[0].links.length, 2)
+    assert.equal(find(q).partners.length, counts.miyun)
+    const furun = find(q).found.find(r=>r.supplier.id==='furun')!
+    assert.equal(furun.count, 1)
+    assert.equal(furun.links.length, 2)
   }
   for (const q of ['深圳', '深圳市', '广东省深圳市', '广东深圳市']) {
-    assert.equal(find(q).partners.length, 11)
+    assert.equal(find(q).partners.length, counts.shenzhen)
     assert.ok(find(q).partners.every(p=>p.place?.city==='深圳'))
   }
   assert.equal(find('吉林市').partners.length, find('吉林省吉林市').partners.length)
   assert.ok(find('吉林省').partners.length>find('吉林市').partners.length)
   const from = searchCatalog('', '', 'latest', { ...noFilters, region: { scope: 'supplier', key: '黑龙江/哈尔滨' } })
-  assert.deepEqual(new Set(from.found.map(r=>r.supplier.id)), new Set(['furun', 'jl-zhangjia']))
+  assert.deepEqual(new Set(from.found.filter(r=>initialIds.has(r.supplier.id)).map(r=>r.supplier.id)), new Set(['furun', 'jl-zhangjia']))
   assert.ok(from.partners.some(p=>p.place?.province==='北京'))
   assert.equal(find('林园路市场').partners.flatMap(p=>p.incoming).length, 2)
   assert.equal(find('伊通三佳超市').found.length, 2)
 })
 
 test('sorting after intersections is stable and counts unique merchants separately from samples', () => {
-  assert.equal(searchCatalog('', '水产海鲜', 'latest').found.length, 6)
+  assert.equal(searchCatalog('', '水产海鲜', 'latest').found.filter(r=>initialIds.has(r.supplier.id)).length, 6)
   const lengths = searchCatalog('', '', 'links').found.map(r=>byMerchant(r.supplier.links).length)
   assert.deepEqual(lengths, lengths.toSorted((a,b)=>b-a))
   const counts = searchCatalog('', '', 'records').partners.map(p=>p.incoming.length)
@@ -182,14 +194,16 @@ test('sorting after intersections is stable and counts unique merchants separate
 test('trade and shop subsets, and every CSV data row include a failed sample', () => {
   for (const [kind, n, m] of [['stores',36,39],['shops',19,21]] as const) {
     const { partners } = searchCatalog('', '', 'latest', { ...noFilters, kind, proof:'trade' })
-    assert.equal(partners.length,n)
-    assert.equal(partners.flatMap(p=>p.incoming).length,m)
+    const prior = partners.filter(p=>initialIds.has(p.id))
+    assert.equal(prior.length,n)
+    assert.equal(prior.flatMap(p=>p.incoming).length,m)
+    assert.ok(partners.length>n)
     assert.ok(partners.every(p=>p.incoming.every(hasTrade)))
     assert.ok(merchantCsv(partners).trim().split('\r\n').slice(1).every(row=>row.includes(',"抽检不合格",')))
   }
   assert.ok(!merchantCsv(find('').partners).includes('大福来'))
   assert.equal(searchCatalog('龙岗区','','latest',{ ...noFilters, proof:'trade' }).partners.length,0)
-  assert.equal(searchCatalog('龙岗区','','latest',{ ...noFilters, proof:'sampling' }).partners.length,3)
+  assert.equal(searchCatalog('龙岗区','','latest',{ ...noFilters, proof:'sampling' }).partners.length,counts.longgang)
 })
 
 test('old shared links fail closed; explicit failed links behave as the default', () => {
@@ -199,6 +213,6 @@ test('old shared links fail closed; explicit failed links behave as the default'
   const v = parseView('#/home?side=partner&partner=广东%2F深圳%2F龙岗区&proof=failed')
   assert.ok(!v.unavailable)
   assert.equal(v.filters.proof, '')
-  assert.equal(searchCatalog('', '', 'latest', v.filters).partners.length, 3)
+  assert.equal(searchCatalog('', '', 'latest', v.filters).partners.length, counts.longgang)
   assert.deepEqual(parseView(viewHash(v)),v)
 })

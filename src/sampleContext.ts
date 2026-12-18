@@ -25,7 +25,7 @@ export function sampleContext(row: Relation) {
   const selected = matched[0]?.sample
   const role = sampleRole(row)
   const examples = selected ? matched.map(({sample: ref}) => {
-    const links = supplier.links.filter(l => l.eventDate === ref!.date && l.target.id === ref!.target)
+    const links = supplier.links.filter(l => l.eventDate === ref!.date && l.target.id === ref!.target && (!ref!.rowId || l.rowId === ref!.rowId))
     if (links.length !== 1) throw Error('抽检资料不能唯一匹配 ' + row.key)
     return links[0]
   }) : supplier.links.filter(l => l.eventDate === supplier.events[0].date)

@@ -1,7 +1,7 @@
 import { byMerchant, bySupplier, groupBy, hasTrade, type Side, type searchCatalog } from './catalog.ts'
 import { intermediaries } from './data/index.ts'
 import type { Supply } from './data/downstream/schema.ts'
-import type { Link, Partner, Supplier } from './data/schema.ts'
+import type { Art, Link, Partner, Supplier } from './data/schema.ts'
 import { placeName } from './regions.ts'
 import { kinds, relationships, statusAt, supplySortDate, whenLabel, type Relation } from './downstream.ts'
 
@@ -11,6 +11,7 @@ export type TraceMode = 'graph' | 'columns' | 'timeline'
 export type Pivot = 'up' | 'down'
 export type TraceEdge = {
   key: string
+  art: Art
   supplier: Supplier
   target: { key: string; name: string; full: string; place: string; role: string }
   via?: string
@@ -30,6 +31,7 @@ export function tradeEdges(rows: Relation[]): TraceEdge[] {
     // Keep the actual latest record on the relation for sorting and display.
     const s = row.records.find(item => item.sample) ?? row.latest
     return {
+      art:s.sample?.rowId ? row.supplier.links.find(l=>l.rowId===s.sample?.rowId)?.art ?? row.supplier.art : row.supplier.art,
       trade: row, record: s, supplier: row.supplier, key: row.key, product: s.product, count: row.records.length,
       target: { key: s.full, name: s.name, full: s.full, role: kinds[s.kind], place: s.place },
       via: s.via && (intermediates.get(s.via) ?? s.via), when: whenLabel(s), basis: s.basis,
@@ -44,7 +46,7 @@ function sampleEdge(supplier: Supplier, samples: Link[]): TraceEdge {
   const via = first.via?.map(id => intermediaries[id].name).join(' → ')
   const date = first.eventDate ?? first.sources[0].date
   return {
-    key: supplier.id + '/' + shop.id, supplier, shop, samples, count: samples.length,
+    art:first.art ?? supplier.art, key: supplier.id + '/' + shop.id, supplier, shop, samples, count: samples.length,
     target: { key: shop.id, name: shop.name, full: shop.fullName || shop.name, place: placeName(shop.place), role: shop.kind },
     via, product: first.item, when: first.period, order: date, disclosed: date,
     basis: via ? '间接供货' : hasTrade(first) ? '购销记录' : '抽检关联',

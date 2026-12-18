@@ -1,9 +1,10 @@
+import { mapHash, mapRowId } from './atlas.ts'
 import { useState } from 'react'
 import { defaultScope, parseDirectory, scopeLabels, supplierRows } from './downstream.ts'
 import { placeName } from './regions.ts'
-import { ArrowLeft, Ban, ChevronDown, ExternalLink, FileText, Link2, Network, Store } from 'lucide-react'
+import { ArrowLeft, Ban, ChevronDown, ExternalLink, FileText, Link2, MapPinned, Network, Store } from 'lucide-react'
 import {
-  byMerchant, bySupplier, distinct, dotDate, edgeFields, hasTrade, incidentFor, index, matches, matchesProof, newestRecord,
+  byMerchant, bySupplier, distinct, dotDate, edgeFields, hasTrade, incidentFor, incidentStatus, index, matches, matchesProof, newestRecord,
   outlets, proofs, sourcesOf, type Edge, type Focus, type Outlet, type Proof,
 } from './catalog.ts'
 import { intermediaries } from './data/index.ts'
@@ -48,16 +49,17 @@ function SupplyPath({ link, supplier, expanded = false }: { link: Link; supplier
 }
 
 function recordKey(l: Link) {
-  return l.sampleId ?? [l.target.id, l.period, l.item, l.locator].join('/')
+  return l.rowId ?? l.sampleId ?? [l.target.id, l.period, l.item, l.locator].join('/')
 }
 
 export function RecordDetails({ link, supplier, upstream = false }: { link: Link; supplier: Supplier; upstream?: boolean }) {
-  const { open } = useApp()
+  const { open, showMap } = useApp()
   const event = incidentFor(supplier, link)
   return <div className="record-details">
     <div className="relation-meta">
       <Status>抽检不合格</Status>
-      {hasTrade(link) && <Status>购销记录</Status>}
+      {link.origin==='supply' ? <Status>列明供货方</Status> : hasTrade(link) && <Status>购销记录</Status>}
+      {(supplier.labelledProducer || link.origin==='label') && <Status>标称生产商</Status>}
       {link.via?.length ? <Status>间接供货</Status> : null}
       <span>{link.period}</span>
     </div>
@@ -69,6 +71,10 @@ export function RecordDetails({ link, supplier, upstream = false }: { link: Link
       {link.sampleId && <span>抽样编号 {link.sampleId}</span>}
     </p>}
     <Citations refs={link.sources} />
+    <button className="linked-event view-on-map" onClick={()=>{
+      showMap(mapHash({row:mapRowId(supplier,link)}),true)
+      window.scrollTo({top:0,behavior:'instant'})
+    }}><MapPinned size={15}/>在地图查看这份样品</button>
     {event && upstream && <button className="linked-event"
       onClick={() => open({ side: 'supplier', id: supplier.id, date: event.date })}>
       <span>对应通报 · {event.date.slice(0, 4)} 年 {event.date.slice(5, 7)} 月 {event.date.slice(8)} 日</span>{event.title}
@@ -137,15 +143,16 @@ function SupplierDetail({ item, date }: { item: Supplier; date?: string }) {
   const byNotice = item.events.length>1 && focusedRows.length>0 && scope!=='all'
   const buyerHint = hiddenOnly ? '仅有未证实关联的往来，筛选查看' : byNotice ?
     '本次通报 · ' + focusedRows.length + ' 条关系' :
-    buyers.length ? scopeLabels[scope] + ' · ' + buyers.length + ' 条' : '查看核查说明'
+    buyers.length ? ((item.events.length>1 && !focusedRows.length) ? '其他通报 · ' : scopeLabels[scope] + ' · ') + buyers.length + ' 条' : '查看核查说明'
+  const eventLinks=item.links.filter(l=>l.eventDate===event.date)
   const incoming = outlets.get(item.id)
   return <>
     <div className="profile">
-      <FoodArt art={item.art} />
+      <FoodArt art={eventLinks[0]?.art ?? item.art} />
       <div>
         <h3>{item.name}{selected.has(item.id) && <span className="flag"><Ban size={13} />已拉黑</span>}</h3>
         <p>{item.fullName}</p>
-        <div className="profile-meta"><Area>{placeName(item.place, true)}</Area><i />{item.food}</div>
+        <div className="profile-meta"><Area>{placeName(item.place, true)||'地区未披露'}</Area><i />{item.labelledProducer || (eventLinks.length && eventLinks.every(l=>l.origin==='label'))?'标称生产商 · ':''}{eventLinks.length===1?eventLinks[0].item.split(' · ')[0]:item.food}</div>
       </div>
     </div>
     <section className="incident">
@@ -158,7 +165,7 @@ function SupplierDetail({ item, date }: { item: Supplier; date?: string }) {
       </div>}
       <div className="incident-heading">
         <Status>抽检不合格</Status><DateText value={event.date} />
-        {event.status !== '抽检不合格' && <Status>{event.status}</Status>}
+        {event.status !== '抽检不合格' && <Status>{incidentStatus(item, event)}</Status>}
       </div>
       <h4>{event.title}</h4>
       <p>{event.summary}</p>
@@ -184,7 +191,7 @@ function Upstream({ edges }: { edges: Edge[] }) {
   return <section className="upstream-panel">
     <div className="relation-head">
       <button className="supplier-label" onClick={show}>
-        <FoodArt art={supplier.art} /><span>{supplier.name}<small>{supplier.fullName}</small></span>
+        <FoodArt art={edges[0]?.art ?? supplier.art} /><span>{supplier.name}<small>{supplier.fullName}</small></span>
       </button>
       <BlockButton item={supplier} />
     </div>

@@ -13,6 +13,9 @@ export type Place = {
   city: string
   district: string
   site: string
+  /** Administrative grouping, never the coordinates of a business. */
+  basis?: 'name' | 'addr'
+  code?: string
 }
 
 export function place(province: string, city = '', district = '', site = ''): Place {
@@ -33,7 +36,7 @@ export type Subject = {
 
 export type Partner = Subject & {
   kind: '餐饮品牌' | '食品品牌' | '生鲜门店' | '商超零售' | '食品企业' | '批发市场' | '商贸企业'
-    | '餐饮门店' | '零售小店' | '市场摊位' | '网店'
+    | '餐饮企业' | '餐饮门店' | '零售小店' | '市场摊位' | '网店'
 }
 
 export type Link = {
@@ -59,6 +62,13 @@ export type Link = {
   /** Precise finding when one dated event covers different products or analytes. */
   finding?: string
   mark?: string
+  /** Source-row identity for repeat inspections of the same unit on one date. */
+  rowId?: string
+  category?: Category
+  art?: Art
+  issue?: string
+  outcome?: string
+  origin?: 'case' | 'supply' | 'label'
 }
 
 export type Status = '调查中' | '已通报' | '已判决' | '已处罚' | '已整改' | '抽检不合格'
@@ -72,12 +82,14 @@ export type Incident = {
 }
 
 export type Category = '肉禽及制品' | '果蔬及制品' | '水产海鲜' | '乳品蛋类' | '粮食及糕点' | '调味配料' | '茶饮及冷食' | '坚果及炒货'
+  | '饮料及饮用水' | '营养及特殊食品' | '酒类' | '食用油脂' | '豆制品' | '糖果及蜂产品' | '其他食品'
 
 export type Art = 'pig' | 'steak' | 'cabbage' | 'fish' | 'chicken' | 'pickle' | 'shrimp' | 'cracker'
   | 'cow' | 'pea' | 'bread' | 'ham' | 'milk' | 'oil' | 'eggs' | 'sheep'
   | 'ginger' | 'chili' | 'mango' | 'cucumber' | 'tea' | 'popsicle' | 'sauce' | 'noodles'
   | 'orange' | 'bayberry' | 'mulberry' | 'chives' | 'celery' | 'sprouts' | 'seeds' | 'spinach' | 'corn'
   | 'wing' | 'spices' | 'hotpot' | 'kelp' | 'snowpea' | 'broccoli' | 'carrot' | 'fig'
+  | 'produce' | 'drink' | 'wine' | 'sweet' | 'package'
 
 export type Supplier = Subject & {
   fullName: string

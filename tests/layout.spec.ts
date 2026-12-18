@@ -23,6 +23,7 @@ test('accessibility on the index, profile, selection form and personal list', as
   await page.getByRole('button', { name: '筛选条件' }).click()
   await scan(page, 'filters')
   await page.keyboard.press('Escape')
+  await page.getByRole('searchbox').fill('哈尔滨福润')
   await page.getByRole('button', { name: '哈尔滨福润食品', exact: true }).click()
   await scan(page, 'supplier')
   await page.getByRole('button', { name: '批量拉黑' }).click()

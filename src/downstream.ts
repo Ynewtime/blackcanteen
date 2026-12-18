@@ -9,11 +9,13 @@ import type { CustomerKind, Review, Supply, SupplyStatus, TimeKind } from './dat
 import type { Category, Supplier } from './data/schema.ts'
 
 export const statuses = {
-  current: '当前供货', recent: '近期供货', history: '历史供货', uncertain: '时间待核', ended: '曾停采',
+  current: '当前供货', recent: '近期供货', history: '历史供货', uncertain: '时间待核', ended: '停采或闭店',
 } as const
 // Reports confirm historical sales at company level. The date filter still
 // groups these with other dated history, without implying a specific delivery.
 export function statusLabel(item: Supply, status: SupplyStatus = statusAt(item)) {
+  if (item.closed) return '已闭店'
+  if (status==='ended') return '曾停采'
   return item.sale && status === 'history' ? '历史交易' : statuses[status]
 }
 
@@ -87,6 +89,7 @@ export function statusAt(item: Supply, date: string = reviewedOn): SupplyStatus 
 }
 
 export function timingNote(item: Supply) {
+  if (item.closed) return '公告披露该分店已停止经营。'
   if (statusAt(item) === 'uncertain') return item.when
     ? '披露期间跨过 ' + dotDate(recentFrom) + '，无法判定交易是否发生在近半年。'
     : '供货日期未披露，不能用生产日、批次或报道日期判断是否在近半年。'
@@ -135,11 +138,21 @@ const scoped: Record<DirectoryScope,Relation[]> = {
   all: relationships,
 }
 export function scopedRows(scope: DirectoryScope = defaultScope) { return scoped[scope] }
+function groupSuppliers(rows: Relation[]) {
+  const groups = new Map<string,Relation[]>()
+  for (const row of rows) {
+    const id=row.supplier.id
+    if (!groups.has(id)) groups.set(id,[])
+    groups.get(id)!.push(row)
+  }
+  return groups
+}
+const grouped=Object.fromEntries(Object.entries(scoped).map(([k,rows])=>[k,groupSuppliers(rows)]))
 export function supplierRows(id:string, scope:DirectoryScope=defaultScope) {
-  return scopedRows(scope).filter(r=>r.supplier.id===id)
+  return grouped[scope].get(id) ?? []
 }
 export const reviewIndex = new Map(reviews.map(c => [c.id, c]))
-export const byUpstream = new Map(reviews.map(c => [c.id, relationships.filter(r => r.supplier.id === c.id)]))
+export const byUpstream = new Map(reviews.map(c => [c.id, supplierRows(c.id,'all')]))
 export const activeCount = relationships.filter(r => statusAt(r.latest, reviewedOn) === 'current').length
 export const covered = reviews.filter(c => byUpstream.get(c.id)?.length).length
 
@@ -215,7 +228,7 @@ const sorts: Record<DirectoryFilter['sort'], (a: Relation, b: Relation) => numbe
 function inspectionTerms(s:Supply) {
   if (!s.sample) return []
   const supplier = index.get(s.id)!
-  const link = supplier.links.find(l=>l.eventDate===s.sample?.date && l.target.id===s.sample?.target)
+  const link = supplier.links.find(l=>l.eventDate===s.sample?.date && l.target.id===s.sample?.target && (!s.sample?.rowId || s.sample.rowId===l.rowId))
   if (!link) return []
   const title = link.finding ?? supplier.events.find(e=>e.date===link.eventDate)?.title
   return [title, link.mark, link.sampleId, link.locator, link.eventDate, scopeLabels[s.sample.role]]
@@ -229,14 +242,13 @@ export function directoryRows(f: DirectoryFilter) {
   // must not inherit a shop's failed inspection of oranges from another day.
   const all = rows.flatMap(row => {
     const { supplier, latest, records } = row
-    if (f.category && supplier.category !== f.category) return []
     if (f.supplier && supplier.id !== f.supplier) return []
     if (f.kind && latest.kind !== f.kind) return []
     if (!inLocation(latest.place, f.region)) return []
-    if (!f.q.trim() && !f.timing && !f.incident) return [row]
-    const found = records.filter(s => (!f.incident || s.sample?.date===f.incident) &&
+    if (!f.q.trim() && !f.timing && !f.incident && !f.category) return [row]
+    const found = records.filter(s => (!f.category || (s.category ?? supplier.category) === f.category) && (!f.incident || s.sample?.date===f.incident) &&
       (!f.timing || s.timing === f.timing) && matches(f.q,
-      ...namesOf(supplier), supplier.category, s.name, s.full, ...locationTerms(s.place), kinds[s.kind],
+      ...namesOf(supplier), s.category ?? supplier.category, s.name, s.full, ...locationTerms(s.place), kinds[s.kind],
       s.product, s.via, s.basis, s.sale && '财报客户 公司销售额', s.sale?.brand, ...inspectionTerms(s)))
     if (!found.length) return []
     return [found.length === records.length ? row : {...row, records:found, latest:found[0]}]
@@ -290,7 +302,7 @@ export function directoryCsv(rows: Relation[]) {
 }
 
 export function reviewsCsv(items: Review[], scope: DirectoryScope = defaultScope) {
-  return [['供应商', scopeLabels[scope]+'关系数', '其中当前供货', '其中近期供货', '其中历史供货', '其中时间待核', '其中曾停采', '核查日期', '核查说明', '公开来源', '范围内下游及最近记录时间'],
+  return [['供应商', scopeLabels[scope]+'关系数', '其中当前供货', '其中近期供货', '其中历史供货', '其中时间待核', '其中停采或闭店', '核查日期', '核查说明', '公开来源', '范围内下游及最近记录时间'],
     ...items.map(item => {
       const c = scopedReview(item,scope)
       const rows = supplierRows(c.id,scope)

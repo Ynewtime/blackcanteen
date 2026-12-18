@@ -1,5 +1,5 @@
 import { sourceSuppliers } from '../source.ts'
-import { suppliers } from '../index.ts'
+import { suppliers } from '../legacy.ts'
 import type { Link, Partner } from '../schema.ts'
 import type { Citation, CustomerKind, Supply } from './schema.ts'
 

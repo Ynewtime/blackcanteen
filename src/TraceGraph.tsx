@@ -100,7 +100,7 @@ function Counterpart({ edge, reverse, active, pick }: {
   const role = edge.trade && sampleRole(edge.trade)
   return <button type="button" className={'map-leaf' + (edge.record?.sale ? ' reported' : '')} aria-pressed={edge === active}
       onClick={() => pick(edge)} title={title + ' · ' + (area || explainEdge(edge))}>
-    <span className="map-leaf-name">{reverse ? <FoodArt art={edge.supplier.art}/> : <Store size={15}/>}
+    <span className="map-leaf-name">{reverse ? <FoodArt art={edge.art}/> : <Store size={15}/>}
       <strong>{title}</strong></span>
     {edge.trade && <span className={'leaf-role role-label ' + role}>
       {edge.record?.sale ? '仅公司交易，未证实涉及该批次' : roleLabel(edge.trade,reverse)}
@@ -119,7 +119,7 @@ export function TraceGraph({rows, active, reverse, pick, select, selector}: Prop
   const mixed = new Set(visible.map(e=>e.trade && sampleRole(e.trade))).size > 1
   const title = reverse && rows.some(e => e.target.name !== target.name) ? target.full : target.name
   const root = <>
-    <span className="root-art">{reverse ? <Store size={29}/> : <FoodArt art={supplier.art}/>}</span>
+    <span className="root-art">{reverse ? <Store size={29}/> : <FoodArt art={active.art}/>}</span>
     <small className={selector ? 'root-chooser' : ''}>{selector ? <>
       {reverse ? '切换下游' : '切换供应商'} {Number(selector.value)+1}/{selector.options.length}<ChevronDown size={14}/>
     </> : reverse ? trade ? '下游主体' : '被抽样商户' : trade ? '供应商' : '关联上游'}</small>

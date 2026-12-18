@@ -2,12 +2,13 @@
 
 抽检查询只展示明确判为不合格的食品样品。独立的下游名单记录公开资料能确认的供货关系。可查商户、上游、地区、品类、批次、抽样编号及原文，也可管理个人黑名单。
 
-[打开网页版](https://black-canteen.glossy-vine-6352.chatgpt.site/) · [下游企业名单](https://black-canteen.glossy-vine-6352.chatgpt.site/#/downstream) · [逐家核查](https://black-canteen.glossy-vine-6352.chatgpt.site/#/downstream?view=reviews) · [深圳龙岗区](https://black-canteen.glossy-vine-6352.chatgpt.site/#/home?side=partner&partner=%E5%B9%BF%E4%B8%9C%2F%E6%B7%B1%E5%9C%B3%2F%E9%BE%99%E5%B2%97%E5%8C%BA) · [有购销记录的门店与摊位](https://black-canteen.glossy-vine-6352.chatgpt.site/#/home?side=partner&kind=stores&proof=trade)
+[打开溯源地图](https://black-canteen.glossy-vine-6352.chatgpt.site/#/map) · [打开网页版](https://black-canteen.glossy-vine-6352.chatgpt.site/) · [下游企业名单](https://black-canteen.glossy-vine-6352.chatgpt.site/#/downstream) · [逐家核查](https://black-canteen.glossy-vine-6352.chatgpt.site/#/downstream?view=reviews) · [深圳龙岗区](https://black-canteen.glossy-vine-6352.chatgpt.site/#/home?side=partner&partner=%E5%B9%BF%E4%B8%9C%2F%E6%B7%B1%E5%9C%B3%2F%E9%BE%99%E5%B2%97%E5%8C%BA) · [有购销记录的门店与摊位](https://black-canteen.glossy-vine-6352.chatgpt.site/#/home?side=partner&kind=stores&proof=trade)
 
-[使用流程复核与示例](docs/user-journey.md) · [数据范围和核查方法](docs/downstream.md)
+[全国抽检与地图口径](docs/national.md) · [使用流程复核与示例](docs/user-journey.md) · [数据范围和核查方法](docs/downstream.md)
 
 ## 快速上手
 
+- 从[溯源地图](https://black-canteen.glossy-vine-6352.chatgpt.site/#/map)进入省、市、区县，或框选地图上的多个区域。切换图标角色和记录范围，点开样品看抽检项目、供货路径和原文。年份按披露时间统计，近期供货单独筛选。
 - 搜索「龙岗区」查看被抽样商户，或在地区筛选中选择商户或供应商所在地。搜索「哈尔滨福润」可核对密云同一家商户的两份不合格样品。
 - 多个关键词用空格隔开，例如「冯氏 姜」。展开供货路径可查看中间商。只有被抽样商户会计入商户结果。
 - 可按日期、记录数、关联主体数、地区或名称拼音排序。组合筛选品类、商户类型和供货依据。购销记录限于有明确购进或销售依据的不合格样品。
@@ -20,7 +21,7 @@
 
 ## 收录范围
 
-截至 2026 年 12 月 17 日，当前版本人工选录 68 条不合格样品记录，涉及 63 家被抽样商户、53 家关联上游、65 条事件及 54 个不同来源链接。商户覆盖 14 个省级行政区。同一商户出现多次时只计一家，逐条列出不合格样品。
+截至 2026 年 12 月 18 日，共选录 2,175 条不合格样品记录，涉及 1,932 个受检单位、1,860 个上游名称。受检地覆盖大陆 31 个省级行政区。新增 2,107 条来自 493 个监管原文页面。资料选录不均，不能据此比较不同地区的风险。见[资料范围与地图口径](docs/national.md)。
 
 被抽样单位、标称生产商、进口商和供货方的身份各有不同。检验结论仅限所列样品，不能据此认定责任或推断整家企业及同品牌其他门店的情况。未收录不代表安全。
 
@@ -28,17 +29,17 @@
 
 ### 下游企业名单
 
-[默认名单](https://black-canteen.glossy-vine-6352.chatgpt.site/#/downstream)只展示有明确问题批次依据的 47 条关系，涉及 34 家供应商和 45 个下游名称。其中 42 条对应受检单位，5 条对应经手方。[按日期查看](https://black-canteen.glossy-vine-6352.chatgpt.site/#/downstream?view=timeline)可核对 49 条记录。受检和经手是不同角色，检验结论限于对应样品。
+[默认名单](https://black-canteen.glossy-vine-6352.chatgpt.site/#/downstream)只展示有明确问题批次依据的 552 组关系，涉及 480 个上游和 514 个下游名称。其中 546 组对应受检单位，6 组对应经手方。[按日期查看](https://black-canteen.glossy-vine-6352.chatgpt.site/#/downstream?view=timeline)可核对 588 条记录。受检和经手是不同角色，检验结论限于对应样品。
 
-在「筛选」中选[未证实关联](https://black-canteen.glossy-vine-6352.chatgpt.site/#/downstream?scope=unlinked)，可单看另外 48 条关系。选[全部往来](https://black-canteen.glossy-vine-6352.chatgpt.site/#/downstream?scope=all)可查看 95 条关系及 112 条记录，含相同双方的其他订单。列表、图、分栏、时间线、核查摘要和 CSV 使用同一范围。重置回到问题批次。「逐家核查」中默认有 34 家在当前范围有记录，其余 19 家包括只有其他往来证据的 7 家和暂未核实具名下游的 12 家。
+在「筛选」中选[未证实关联](https://black-canteen.glossy-vine-6352.chatgpt.site/#/downstream?scope=unlinked)，可单看另外 48 组关系。选[全部往来](https://black-canteen.glossy-vine-6352.chatgpt.site/#/downstream?scope=all)可查看 600 组关系及 651 条记录，含相同双方的其他往来。列表、图、分栏、时间线、核查摘要和 CSV 使用同一范围。重置回到问题批次。「逐家核查」保留所有上游，包括尚未找到同批采购证据的标称生产方。
 
 下游所在地按省份、城市、区县逐级选择，直辖市直接选区县。选择上级会包含其下级，换省会清除原城市和区县。只披露到省或市的记录保留在该层，未披露地区单列。企业所在地不代表各门店地址。选[未证实关联下的广东省深圳市](https://black-canteen.glossy-vine-6352.chatgpt.site/#/downstream?scope=unlinked&region=广东+·+深圳)可以看到两条公司交易。两条都没有证据指向问题批次。
 
 图中单独列出上游的收录原因和实际受检单位，财报客户用虚线表示，销售额只放在交易依据内。举例可看[山东龙盛与深圳秦海](https://black-canteen.glossy-vine-6352.chatgpt.site/#/downstream?scope=unlinked&view=graph&q=老碗会)。
 
-完整核查覆盖 53 家上游。41 家能确认具名下游，12 家暂未核到。112 条资料按供应商与下游全称归为 95 条关系，共 92 个不同下游名称。品牌、公司和分店按原文列示，不能换算为独立法人数量。按关系数分，餐饮 9 条、生鲜与商超 45 条、小店与摊位 12 条、其他企业 29 条。
+按全部往来统计，487 个上游有具名下游。651 条资料按供应商与下游全称归为 600 组关系，共 561 个不同下游名称。品牌、公司和分店按原文列示，不能换算为独立法人数量。
 
-默认名单有 38 条历史供货、8 条时间待核、1 条曾停采。切换到「全部往来」后，截至 2026 年 12 月 17 日，[近期供货](https://black-canteen.glossy-vine-6352.chatgpt.site/#/downstream?scope=all&status=recent)有 3 条，历史供货 67 条，时间待核 24 条，曾停采 1 条。近期按核查日往前六个月计算，两端均包含在内。尚未查到足以确认核查日仍在供货的公开资料。未确认不等于停供。交易不能单独证明对方收到问题批次，也不用于批量拉黑。详见[下游核查方法和示例](docs/downstream.md)。
+默认名单有 17 组[近期供货](https://black-canteen.glossy-vine-6352.chatgpt.site/#/downstream?status=recent)、207 组历史供货、326 组时间待核、2 组停采或闭店。近期按核查日往前六个月计算，包含 2026 年 6 月 18 日及 12 月 18 日。尚未查到足以确认核查日仍在供货的公开资料。未确认不等于停供。普通往来不能单独证明对方收到问题批次，也不用于批量拉黑。详见[下游核查方法和示例](docs/downstream.md)。
 
 ## 存储与迁移
 
@@ -55,11 +56,12 @@ npm ci
 npm run dev
 ```
 
-生产版是静态网页，使用 React、TypeScript 和 Vite。构建后可将整个 `dist/` 部署至站点根目录。在线版通过 URL 片段定位档案。抽检主页普通输入不更新地址，下游页将筛选写入地址的片段，方便刷新、后退与分享。分享链接可包含查询词、地区、分类、排序和显示模式。链接和各项公开 CSV 均不包含个人黑名单和备注。另有不依赖服务器的单文件版。
+生产版是静态网页，使用 React、TypeScript 和 Vite。构建后可将整个 `dist/` 部署至站点根目录。在线版通过 URL 片段定位档案。抽检主页普通输入不更新地址，地图及下游页将筛选写入地址的片段，方便刷新、后退与分享。分享链接可包含查询词、地区、分类、排序和显示模式。链接和各项公开 CSV 均不包含个人黑名单和备注。另有不依赖服务器的单文件版。
 
 ```sh
 npm test
 npm run build
+node scripts/export-release.mjs ../exports-2026-12-18
 npm run preview
 ```
 
@@ -73,7 +75,7 @@ npm run test:e2e
 PW_WEBKIT=1 npm run test:e2e
 ```
 
-测试覆盖正反向查询、多段路径、年份切换、跨标签页同步、批量选择和撤销、导入导出、离线重载、不同屏宽以及 axe 无障碍扫描。可另外运行 `npm run check:links` 用 curl 检查抽检档案、供货记录与逐家核查引用的来源链接和 PDF 类型。这一步需要联网，响应成功仍须人工核对正文与批次。
+测试覆盖全国新收录样品、地图下钻、框选、图层和导出、正反向查询、多段路径、年份切换、跨标签页同步、批量选择和撤销、导入导出、离线重载、不同屏宽以及 axe 无障碍扫描。可另外运行 `npm run check:links` 用 curl 检查抽检档案、供货记录与逐家核查引用的来源链接和 PDF 类型。这一步需要联网，响应成功仍须人工核对正文与批次。
 
 ## 维护公开记录
 
@@ -82,8 +84,8 @@ PW_WEBKIT=1 npm run test:e2e
 3. 同一主体沿用稳定的 `id`。把真实别名放进 `aliases`，商品、地点、抽样编号等检索词放进 `keywords`。门店单独抽检时使用门店的身份和名称。按已披露信息填入 `place`，直辖市省级下直接写区县。
 4. 把抽检结果和购销证据分开标注。只在有明确购销依据时填写 `purchase` 或相应的交易标签。尽量在 `locator` 记录表格序号或页码，在 `sampleId` 记录抽样编号。仅将明确对应某次事件的关系写入 `eventDate`。只有资料逐环节披露时才设置有序的 `via`。仅凭共同企业、品牌归属、投标信息或日期接近，不推断同批次流向。
 5. 下游名单单独维护[核查说明](src/data/downstream/reviews.ts)及[供货记录](src/data/downstream/index.ts)。上游有抽检档案但未核实具体买家的，保留查证说明，不能补造供货关系。对照同一来源中的受检单位和经手方后，才可用 `sample` 指向具体样品。更新时按[时间与来源规则](docs/downstream.md)核对。
-6. 将新增主体加入 [原始选录](src/data/source.ts)，复核 `reviewedOn`，重新运行测试、构建和链接检查。核对具体页面与 [检索及关联规则](src/catalog.ts) 的结果。
+6. 旧版源选录由 [legacy.ts](src/data/legacy.ts) 统一筛选。新收录记录维护 [national.json](src/data/national.json)，按 [national.ts](src/data/national.ts) 原样映射到抽检、下游和地图。在[目录入口](src/data/index.ts)复核 `reviewedOn`，运行测试、构建和链接检查。核对具体页面与 [检索及关联规则](src/catalog.ts) 的结果。
 
-[公开目录](src/data/index.ts) 按样品的 `test` 或 `evidence` 判定结论，只保留有明确对应不合格样品的通报。核对展示文案、别名和来源标题。构建时 [Vite](vite.config.ts) 将筛选后的数据写入在线和离线版，旧条目保留 ID 以兼容个人清单。
+[公开目录](src/data/index.ts) 只保留有明确对应不合格样品的通报。构建时 [Vite](vite.config.ts) 将筛选后的历史数据及全国补录写入在线和离线版，旧条目保留 ID 以兼容个人清单。
 
 [插画资源与生成提示词](docs/illustrations.md)

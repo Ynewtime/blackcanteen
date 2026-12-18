@@ -4,12 +4,15 @@ import {
   Ban, CalendarDays, Check, ChevronDown, ExternalLink, FileText, MapPin, Search,
   SearchX, Store, X, type LucideIcon,
 } from 'lucide-react'
+import { Apple, Candy, CupSoda, Package, Wine } from 'lucide-react'
 import { dotDate } from './catalog.ts'
 import type { Art, Source, Subject } from './data/schema.ts'
 import { useApp } from './state.ts'
 
 // Center of each food spot in the original 1254 × 1254 illustration, plus crop width.
-const artCrops: Record<Art, [number, number, number, (true | 'fresh')?]> = {
+const foodSymbols = { produce:Apple, package:Package, wine:Wine, sweet:Candy, drink:CupSoda }
+type Illustrated = Exclude<Art,keyof typeof foodSymbols>
+const artCrops: Record<Illustrated, [number, number, number, (true | 'fresh')?]> = {
   pig: [170,195,263], steak: [475,198,273], cabbage: [776,195,258], fish: [1077,202,302],
   chicken: [161,494,263], pickle: [472,497,257], shrimp: [761,501,277], cracker: [1078,502,271],
   cow: [173,787,300], pea: [468,789,278], bread: [762,790,280], ham: [1077,791,305],
@@ -24,7 +27,11 @@ const artCrops: Record<Art, [number, number, number, (true | 'fresh')?]> = {
 }
 
 export function FoodArt({ art }: { art: Art }) {
-  const [cx, cy, size, produce] = artCrops[art]
+  if (art in foodSymbols) {
+    const Icon = foodSymbols[art as keyof typeof foodSymbols]
+    return <span aria-hidden="true" className="food-art food-symbol"><Icon strokeWidth={1.6}/></span>
+  }
+  const [cx, cy, size, produce] = artCrops[art as Illustrated]
   const pos = (c: number) => (c - size / 2) * 100 / (1254 - size) + '%'
   return <span aria-hidden="true" className="food-art" style={{
     backgroundImage: produce === 'fresh' ? 'url("/fresh.webp")' : produce ? 'url("/produce.webp")' : undefined,
@@ -53,7 +60,7 @@ export function BlockButton({ item, wide = false }: { item: Subject; wide?: bool
     className={'block-button' + (active ? ' is-blocked' : '') + (wide ? ' wide' : '')}
     onClick={() => toggle(item)}
     title={(active ? '取消拉黑' : '拉黑') + item.name}
-    aria-label={label + item.name + (active && !wide ? '，点击取消拉黑' : '')}
+    aria-label={label + ' ' + item.name + (active && !wide ? '，点击取消拉黑' : '')}
     aria-pressed={active}
   >
     {active ? <Check size={16} /> : <Ban size={15} />}

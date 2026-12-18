@@ -1,4 +1,4 @@
-import type { Source } from '../schema.ts'
+import type { Source, Category } from '../schema.ts'
 
 export type Citation = Source & { locator: string }
 export type CustomerKind = '餐饮' | '商超' | '小店' | '其他'
@@ -18,7 +18,9 @@ export type Supply = {
   /** Customer-table disclosure. Brand identification is separate from the sale. */
   sale?: { amount: string; brand?: string }
   /** An explicit cross-reference to one failed sample. A sale never implies a match. */
-  sample?: { target: string; date: string; role: 'tested' | 'handled' }
+  sample?: { target: string; date: string; role: 'tested' | 'handled'; rowId?: string }
+  category?: Category
+  closed?: boolean
   state: RecordedState
   timing: TimeKind
   /** A transaction, bounded shipment window, sales period or confirmation of supply.

@@ -1,0 +1,84 @@
+// Public projections only. No browser storage, account data or personal lists.
+import {mkdir, writeFile, readFile} from 'node:fs/promises'
+import {join,resolve} from 'node:path'
+import assert from 'node:assert/strict'
+import {atlasItems, matchScope} from '../src/atlas.ts'
+import {mapCsv} from '../src/mapExport.ts'
+import {csvText} from '../src/merchantCsv.ts'
+import {reviewedOn} from '../src/data/index.ts'
+import release from '../src/data/national.json' with {type:'json'}
+import {defaultDirectory, directoryRows, directoryCsv, directoryReviews, reviewsCsv, scopeLabels} from '../src/downstream.ts'
+import {timelineData, tradeEdges} from '../src/tracing.ts'
+
+const dest=resolve(process.argv[2] || './dist/export-'+reviewedOn)
+await mkdir(dest,{recursive:true})
+const unique=xs=>new Set(xs).size
+async function save(name,text,count){
+  assert.ok(text.startsWith('\uFEFF'))
+  assert.equal(text.trimEnd().split('\r\n').length,count+1)
+  const path=join(dest,name+'.csv')
+  const previous=await readFile(path,'utf8').catch(error=>{
+    if(error.code!=='ENOENT')throw error
+  })
+  if(previous!==undefined && previous!==text) throw Error('文件已存在且内容不同，请选择新目录 '+path)
+  if(!previous)await writeFile(path,text,{flag:'wx'})
+  console.log(count,name)
+}
+const table=(name,rows)=>{
+  assert.ok(rows.every(r=>r.length===rows[0].length),name)
+  return save(name,csvText(rows),rows.length-1)
+}
+const full=atlasItems(), samples=full.filter(r=>r.link), added=samples.filter(r=>r.link.origin)
+const linked=samples.filter(r=>matchScope(r,'linked'))
+const cases=added.filter(r=>r.link.origin==='case')
+assert.equal(added.length,release.rows.length)
+assert.equal(unique(samples.map(r=>r.id)),samples.length)
+for(const [title,rows]of [
+  ['01-地图明细-全部不合格样品',samples],['02-本轮补录-不合格样品',added],
+  ['03-本轮补录-核查处置',cases],['04-有供货依据的样品',linked],
+]) await save(title,mapCsv(rows),rows.length)
+const groups=directoryRows(defaultDirectory).filtered
+const timeline=timelineData(tradeEdges(groups),defaultDirectory)
+const orders=directoryCsv(timeline.shown.map(edge=>edge.trade))
+orders[0][6]='本条记录时间'
+await table('05-下游企业名单-问题批次',directoryCsv(groups))
+await table('06-供货明细-问题批次',orders)
+await table('07-近期供货-问题批次',directoryCsv(directoryRows({...defaultDirectory,status:'recent'}).filtered))
+await table('08-上游核查-问题批次',reviewsCsv(directoryReviews('','','linked'),'linked'))
+
+// Count at the sampled end, never at a guessed place of manufacture or head office.
+const location=row=>row.link.target.place?.province || '未披露'
+const areas=[...new Set(added.map(location))].sort((a,b)=>a.localeCompare(b,'zh-Hans-CN'))
+const published=(row,year)=>row.date.startsWith(year+'-')
+const counts=area=>{
+  const rows=added.filter(row=>!area||location(row)===area)
+  const merchants=new Set(rows.map(r=>r.link.target.id))
+  const orders=rows.filter(r=>matchScope(r,'linked'))
+  const producers=rows.filter(r=>r.labelled)
+  const checks=rows.filter(r=>r.link.origin==='case')
+  assert.equal(orders.length+producers.length,rows.length)
+  return [area||'合计（各列单独去重）',rows.length,merchants.size,unique(rows.map(r=>r.supplier.id)),
+    orders.length,checks.length,producers.length,...['2023','2024','2025','2026'].map(y=>rows.filter(r=>published(r,y)).length)]
+    .map(String)
+}
+await table('09-本轮补录-受检地覆盖',[
+  ['受检单位所在地','新增样品记录','新增记录涉及受检单位数','对应上游名称数','有供货依据的样品','其中核查处置','仅标称生产','2023年12月18日起披露','2024年披露','2025年披露','2026年截至12月18日披露'],
+  ...areas.map(counts),counts(''),
+])
+const pages=new Map(release.sources.map(([issuer,date,title,url])=>[url,{issuer,date,title,url,attachments:new Set(),refs:new Set(),primary:new Set()}]))
+for(const source of release.sources)if(source[4])pages.get(source[3]).attachments.add(source[4])
+for(const row of added){
+  pages.get(row.link.sources[0].url).primary.add(row.id)
+  for(const source of row.link.sources)pages.get(source.url)?.refs.add(row.id)
+}
+for(const page of pages.values())assert.ok(page.refs.size)
+await table('10-本轮补录-监管原文索引',[
+  ['披露日期','发布机构','原文标题','监管原文','相关附件','作为主来源的记录数','包含补充引用的记录数','涉及记录编号'],
+  ...[...pages.values()].sort((a,b)=>b.date.localeCompare(a.date)||a.url.localeCompare(b.url))
+    .map(p=>[p.date,p.issuer,p.title,p.url,[...p.attachments].join(' '),String(p.primary.size),String(p.refs.size),[...p.refs].join(' ')]),
+])
+// Isolate ordinary dealings in their own files, even for mixed pairs.
+const other=full.filter(r=>!r.link)
+await save('11-单列-普通往来逐笔记录',mapCsv(other),other.length)
+const unlinked=directoryRows({...defaultDirectory,scope:'unlinked'}).filtered
+await table('12-单列-'+scopeLabels.unlinked+'名单',directoryCsv(unlinked))

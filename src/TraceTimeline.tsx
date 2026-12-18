@@ -1,3 +1,4 @@
+import { useWindow } from './useWindow.tsx'
 import { sampleContext } from './sampleContext.ts'
 import { useState } from 'react'
 import { CalendarDays, ChevronDown, FileText, Handshake, ListFilter, Store } from 'lucide-react'
@@ -31,7 +32,7 @@ function Event({edge, published, select}: {edge: TraceEdge; published: boolean; 
     <div className="chron-card">
       <button className="chron-open" aria-expanded={open} onClick={() => { if (!open) select(); set(!open) }}>
         <span className="chron-path">
-          <span className="chron-name"><FoodArt art={edge.supplier.art}/>{edge.supplier.name}</span>
+          <span className="chron-name"><FoodArt art={edge.art}/>{edge.supplier.name}</span>
           <span className={'chron-mid' + (edge.basis === '抽检关联' || edge.record?.sale ? ' sampled' : '')}>
             <span>{edge.via ? <><Handshake size={15}/>经 {edge.via}</> : edge.record?.sale ? '财报客户' : edge.basis}</span>
           </span>
@@ -58,6 +59,13 @@ const ordering = [{label:'从近到远',value:'newest'}, {label:'从远到近',v
 export function TraceTimeline({ data, value, change, select }: Props) {
   const { trade, published, buckets, visible, total } = data
   const { year, axis, direction } = value
+  const {limit,more}=useWindow([year,axis,direction,data.shown.length,data.shown[0]?.key].join('/'),data.shown.length,32)
+  let offset=0
+  const windowed=visible.flatMap(g=>{
+    const space=Math.max(limit-offset,0)
+    offset+=g.items.length
+    return space ? [{...g,rows:g.items.slice(0,space)}] : []
+  })
   const label = (id: string) => id === 'unknown' ? '日期未披露' : id + ' 年'
   const choices = [{value:'', label:'全部年份', count:total},
     ...buckets.map(g => ({value:g.id, label:label(g.id), count:g.items.length}))]
@@ -83,11 +91,12 @@ export function TraceTimeline({ data, value, change, select }: Props) {
           onChange={direction => change({direction: direction as TimelineFilters['direction']})}/>
       </div>
       {!visible.length && <div className="chron-empty">{label(year)}没有匹配的记录。<button className="subtle" onClick={() => change({year:''})}>查看全部年份</button></div>}
-      {visible.map(({id,items}) => <section key={id} className="chron-block">
+      {windowed.map(({id,items,rows}) => <section key={id} className="chron-block">
         <h3>{id === 'unknown' ? '供货日期未披露' : label(id)}<span>{items.length} 条记录</span></h3>
-        <ol>{items.map(({edge,index}) => <Event key={[edge.key,edge.disclosed,edge.when,edge.product,index].join('/')} edge={edge} published={published}
+        <ol>{rows.map(({edge,index}) => <Event key={[edge.key,edge.disclosed,edge.when,edge.product,index].join('/')} edge={edge} published={published}
           select={() => select(edge)}/>)}</ol>
       </section>)}
+      {more}
     </div>
   </section>
 }

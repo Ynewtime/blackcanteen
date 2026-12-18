@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { counts as snapshot } from './baseline.ts'
 import { serializeCatalog } from '../scripts/serializeCatalog.ts'
 import * as samples from '../src/data/index.ts'
 import * as business from '../src/data/downstream/index.ts'
@@ -13,12 +14,12 @@ import { entities, outlets } from '../src/catalog.ts'
 
 const select = (filter: Partial<DirectoryFilter>) => directoryRows({ ...defaultDirectory, scope:'all', ...filter }).filtered
 
-test('the dated supplier audit covers the same 53 suppliers, including negative findings', () => {
-  assert.equal(reviews.length, 53)
+test('the dated supplier audit covers all sampled upstream entities, including negative findings', () => {
+  assert.equal(reviews.length, snapshot.suppliers)
   assert.deepEqual(reviews.map(c => c.id), suppliers.map(s => s.id))
-  assert.equal(covered, 41)
-  assert.equal(relationships.length, 95)
-  assert.equal(countBuyers(relationships), 92)
+  assert.equal(covered, snapshot.known)
+  assert.equal(relationships.length, snapshot.all)
+  assert.equal(countBuyers(relationships), snapshot.buyers)
   assert.equal(activeCount, 0)
   for (const c of reviews) {
     assert.ok(c.summary.trim().length >= 20)
@@ -28,7 +29,7 @@ test('the dated supplier audit covers the same 53 suppliers, including negative 
   }
   assert.equal(select({ supplier: 'qiming' }).length, 0)
   assert.equal(select({ q: '大福来' }).length, 0)
-  assert.equal(outlets.size, 63)
+  assert.equal(outlets.size, snapshot.shops)
   assert.ok(![...entities.values()].some(e => e.name === '海底捞'))
   assert.doesNotMatch(JSON.stringify(supplies), /抽检合格|深圳大福来|DBJ26440300003772161|黑胡椒粉/)
 })
@@ -57,7 +58,7 @@ test('all downstream facts have auditable locators, with no date substitution or
   // Only a specifically verified date can make a current row.
   const verified = { ...fresh, state: 'current' as const, activeOn: reviewedOn }
   assert.equal(statusAt(verified, reviewedOn), 'current')
-  assert.equal(statusAt(verified, '2026-12-18'), 'recent')
+  assert.equal(statusAt(verified, '2026-12-19'), 'recent')
   assert.equal(statusAt({ ...verified, activeOn: undefined }, reviewedOn), 'recent')
   assert.equal(groupSupplies([fresh, supplies[0]])[0].latest.when, reviewedOn)
 })
@@ -102,22 +103,22 @@ test('search, area, type, status, sorting and links preserve scope', () => {
   assert.deepEqual(select(f).map(r => r.latest.name), ['那拉提西域餐饮店'])
   assert.deepEqual(select({kind:'餐饮',status:'current'}), [])
   assert.ok(select({kind:'商超'}).every(r => r.latest.kind === '商超'))
-  assert.equal(select({timing:'trade'}).length, 50)
+  assert.equal(select({timing:'trade'}).length, snapshot.dated)
   assert.equal(select({timing:'report'}).length, 20)
   assert.equal(select({timing:'statement'}).length, 6)
-  assert.equal(select({timing:'unknown'}).length, 18)
+  assert.equal(select({timing:'unknown'}).length, snapshot.notDated)
   assert.equal(select({timing:'window'}).length, 1)
   assert.ok(select({timing:'trade'}).every(r => r.latest.when && r.latest.timing === 'trade'))
-  assert.equal(select({status:'ended'}).length, 1)
-  assert.equal(select({status:'history'}).length, 67)
-  assert.equal(select({status:'recent'}).length, 3)
-  assert.equal(select({status:'uncertain'}).length, 24)
+  assert.equal(select({status:'ended'}).length, snapshot.closed)
+  assert.equal(select({status:'history'}).length, snapshot.history)
+  assert.equal(select({status:'recent'}).length, snapshot.recent)
+  assert.equal(select({status:'uncertain'}).length, snapshot.uncertain)
   assert.equal(select({sort:'latest'}).at(-1)?.latest.when, '')
   assert.ok(select({region:'unknown'}).every(r => !r.latest.place))
   assert.equal(select({q:'海底捞',region:'上海'}).length,0)
-  assert.equal(select({sort:'published'})[0].latest.refs[0].date, '2026-12-11')
-  assert.equal(directoryReviews('', 'missing','all').length, 12)
-  assert.equal(directoryReviews('', 'known','all').length, 41)
+  assert.equal(select({sort:'published'})[0].latest.refs[0].date, '2026-12-17')
+  assert.equal(directoryReviews('', 'missing','all').length, snapshot.suppliers-snapshot.known)
+  assert.equal(directoryReviews('', 'known','all').length, snapshot.known)
   assert.equal(directoryReviews('巧耕', 'missing','all').length, 0)
   assert.equal(parseDirectory(directoryHash({view:'reviews', coverage:'known'}))?.coverage,'known')
   assert.equal(parseDirectory(directoryHash({q:'面包?姜'}))?.q,'面包?姜')
@@ -147,7 +148,7 @@ test('each CSV row is one distinct relationship or one supplier and carries its 
     const buyers = reviewRows.find(row => row[0] === supplier.fullName)!.at(-1)!
     assert.ok(buyers.includes(latest.full) && buyers.includes(whenLabel(latest)))
   }
-  assert.equal(csvText(reviewsCsv(reviews,'all')).trim().split('\r\n').length,54)
+  assert.equal(csvText(reviewsCsv(reviews,'all')).trim().split('\r\n').length,reviews.length+1)
   assert.equal(csvText([['=HYPERLINK("x")']]), '\uFEFF"\'=HYPERLINK(""x"")"\r\n')
 })
 

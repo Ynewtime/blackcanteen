@@ -1,4 +1,4 @@
-import { readFile, writeFile } from 'node:fs/promises'
+import { readFile, readdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
 // The same reviewed bundle runs as a standalone HTML file. Personal data is never
@@ -22,5 +22,14 @@ for (const [asset, type] of [['mark.svg','svg+xml'], ['trace.webp','webp'], ['fo
 if (page.includes('src="/assets/') || page.includes('href="/assets/')) {
   throw new Error('Unbundled resources found in offline export')
 }
+// Keep the same region files in the standalone version, parsed on demand.
+const atlas = await readdir(file('atlas'))
+const embedded = await Promise.all(atlas.filter(x=>x.endsWith('.json')).map(async name => {
+  const raw = await readFile(file('atlas/' + name),'utf8')
+  return '<script type="application/json" id="atlas-' + name.slice(0,-5) + '">' + raw.replaceAll('<','\\u003c') + '</script>'
+}))
+const credits = await Promise.all(atlas.filter(x=>x.endsWith('.txt')).map(name=>readFile(file('atlas/'+name),'utf8')))
+page = page.replace('</body>',()=>embedded.join('\n') + '<script type="application/json" id="atlas-notices">' +
+  JSON.stringify(credits.join('\n\n')).replaceAll('<','\\u003c') + '</script></body>')
 await writeFile(file('blackcanteen.html'), page)
 console.log('Standalone version: dist/blackcanteen.html (' + Math.ceil(Buffer.byteLength(page) / 1024) + ' KiB)')

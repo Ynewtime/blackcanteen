@@ -50,7 +50,7 @@ type Props = {
 
 function EntityName({edge, upstream}: {edge: TraceEdge; upstream: boolean}) {
   return <div className="trace-name">
-    {upstream ? <FoodArt art={edge.supplier.art}/> : <span className="trace-shop"><Store size={17}/></span>}
+    {upstream ? <FoodArt art={edge.art}/> : <span className="trace-shop"><Store size={17}/></span>}
     <div><strong>{upstream ? edge.supplier.name : edge.target.name}</strong>
       <small>{upstream ? placeName(edge.supplier.place, true) : edge.target.place || edge.target.role}</small>
     </div>

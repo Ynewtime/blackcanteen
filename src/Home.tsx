@@ -1,3 +1,4 @@
+import { useWindow } from './useWindow.tsx'
 import { TraceViews, TraceSwitch } from './TraceViews.tsx'
 import { TraceTimeline } from './TraceTimeline.tsx'
 import { sampleEdges, timelineData, type TimelineFilters } from './tracing.ts'
@@ -40,14 +41,14 @@ function SupplierCard({ item, links, event }: { item: Supplier; links: Link[]; e
   const show = () => open({ side: 'supplier', id: item.id, date: event.date })
   return <article className={'catalog-card supplier-card' + (selected.has(item.id) ? ' marked' : '')}>
     <div className="card-top">
-      <FoodArt art={item.art} />
+      <FoodArt art={related[0]?.art ?? item.art} />
       <div className="identity">
         <h3><button className="card-title" onClick={show}>{item.name}</button></h3>
-        <p><Area>{placeName(item.place)}</Area><i />{item.food}</p>
+        <p><Area>{placeName(item.place) || '地区未披露'}</Area><i />{item.labelledProducer || related.every(l=>l.origin==='label')?'标称生产商':related[0]?.origin ? related[0].category : item.food}</p>
       </div>
       <BlockButton item={item} />
     </div>
-    <div className="issue"><Status>抽检不合格</Status><span>{findings.join('、') || event.title}</span></div>
+    <div className="issue"><Status>抽检不合格</Status><span>{findings.length>2 ? findings.slice(0,2).join('、')+'等 '+related.length+' 条' : findings.join('、') || event.title}</span></div>
     <div className="link-row">
       <span className="connection"><Link2 size={16} />被抽样方</span>
       {displayLinks.slice(0, limit).map(({ target, period }) =>
@@ -83,10 +84,10 @@ function PartnerCard({ item }: { item: Outlet }) {
       <BlockButton item={item} />
     </div>
     <div className="issue"><Status>抽检不合格</Status>
-      <span>{item.incoming.length === 1 ? (item.incoming[0].test ? evidence + ' · ' : '') + food.split(' · ')[0] :
+      <span>{item.incoming.length === 1 ? (item.incoming[0].origin==='supply' ? '列明供货方 · ' : item.incoming[0].test ? evidence + ' · ' : '') + food.split(' · ')[0] :
         [...new Set(item.incoming.map(edge => edge.item.split(' · ')[0]))].slice(0, 3).join('、')}</span></div>
     <div className="link-row">
-      <span className="connection"><Link2 size={16} />供应商</span>
+      <span className="connection"><Link2 size={16} />{groups.length===1 && (supplier.labelledProducer || item.incoming.every(l=>l.origin==='label')) ? '标称生产商' : groups.length>1?'关联上游':'供应商'}</span>
       <button className={'chip' + (selected.has(supplier.id) ? ' blocked' : '')}
         onClick={() => open({ side: 'supplier', id: supplier.id, date: item.incoming[0].eventDate })}>{supplier.name}</button>
       {groups.slice(1, limit).map(([edge]) =>
@@ -174,6 +175,7 @@ export function Home() {
     return incoming.length ? [{ ...p, incoming }] : []
   }) : partners
   const total = side === 'supplier' ? found.length : partners.length
+  const {limit,more}=useWindow(JSON.stringify([side,query,filters,sort,mode]),total)
   const extraCount = Number(!!category) + Number(!!kind) + Number(!!proof)
   const filtered = !!(query.trim() || category || region.key || extraCount)
   const jump = () => {
@@ -309,12 +311,12 @@ export function Home() {
         : edges.length && (mode === 'graph' || mode === 'columns') ? <TraceViews mode={mode}
         rows={edges} pivot={side === 'supplier' ? 'up' : 'down'} focus={cursor}
         onSelect={(key,pivot) => { setCursor(key); selectTab(pivot === 'up' ? 'supplier' : 'partner') }}/>
-        : total ? <div className={'catalog ' + (visual ? 'cards' : mode)}>
-        {side === 'supplier' ? found.map(({ supplier, links, event }) =>
+        : total ? <><div className={'catalog ' + (visual ? 'cards' : mode)}>
+        {side === 'supplier' ? found.slice(0,limit).map(({ supplier, links, event }) =>
           <SupplierCard key={supplier.id} item={supplier} links={links} event={event} />) :
-          partners.map(partner => <PartnerCard key={partner.id} item={partner} />)}
-      </div> : <Empty title={(category || region.key || kind || proof) ? '没有符合条件的不合格记录' : '未查到对应的抽检不合格记录'}
-        hint="可换用商户全称、食品名或抽样编号。资料为人工选录，未收录不代表安全。"
+          partners.slice(0,limit).map(partner => <PartnerCard key={partner.id} item={partner} />)}
+      </div>{more}</> : <Empty title={(category || region.key || kind || proof) ? '没有符合条件的不合格记录' : '未查到对应的抽检不合格记录'}
+        hint="可换用商户全称、食品名或抽样编号。资料为公开记录选编，未收录不代表安全。"
         actions={<>
           <button className="secondary" onClick={reset}>查看全部</button>
           {query.trim() && !category && !region.key && !kind && !proof && !directoryMatch &&

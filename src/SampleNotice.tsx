@@ -11,7 +11,7 @@ export function SampleNotice({row}: {row:Relation}) {
   const mark = sample.mark?.replace(/和图形$/, '')
   const dates = [...new Set(examples.map(s => s.period))]
   const sampleLabel = role === 'unlinked' ? '上游收录原因' : '对应抽检'
-  const maker = supplier.labelledProducer ? '标称生产商' : '关联上游'
+  const maker = supplier.labelledProducer || sample.origin==='label' ? '标称生产商' : '关联上游'
   return <section className={'inspection-note ' + role} aria-label={sampleLabel}>
     <div className="inspection-heading">
       <span><ClipboardList size={15}/>{sampleLabel}</span>

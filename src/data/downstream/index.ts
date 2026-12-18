@@ -1,9 +1,5 @@
-// Build-time assembly only. Never export the unfiltered sampling research.
-import { purchases } from './purchases.ts'
-import { reportSales } from './reports.ts'
-import { tracing } from './tracing.ts'
-import { disclosures } from './disclosures.ts'
-import type { Supply } from './schema.ts'
-export { reviews } from './reviews.ts'
+import { supplies as original, reviews as originalReviews } from './legacy.ts'
+import { additionalSupplies, additionalReviews } from '../national.ts'
 
-export const supplies: Supply[] = [...purchases, ...tracing, ...reportSales, ...disclosures]
+export const supplies = [...original, ...additionalSupplies]
+export const reviews = [...originalReviews, ...additionalReviews]

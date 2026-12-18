@@ -40,7 +40,13 @@ export const isRetired = (id: string) => retiredIds.includes(id)
 export const reports = suppliers.flatMap(supplier =>
   supplier.events.map(event => ({ event, supplier })),
 ).sort((a, b) => b.event.date.localeCompare(a.event.date))
-export const categories = [...new Set(suppliers.map(s => s.category))]
+export const categories = [...new Set(suppliers.flatMap(s=>[s.category,...s.links.map(l=>l.category ?? s.category)]))]
+export function incidentStatus(supplier:Supplier, event:Incident) {
+  if (event.status==='调查中') return '通报时在调查'
+  if (event.status!=='已处罚') return event.status
+  return supplier.links.some(l=>l.eventDate===event.date && l.origin==='case') ? '已处罚受检方' : '已处罚上游'
+}
+
 export const statuses = [...new Set(reports.map(r => r.event.status))].filter(status => status !== '抽检不合格')
 
 export function distinct(sources: Source[]) {
@@ -56,7 +62,7 @@ export const sourcesOf = (s: Supplier) =>
   distinct([...s.events, ...s.links].flatMap(entry => entry.sources))
 
 export function normalized(value: string) {
-  return value.normalize('NFKC').toLocaleLowerCase('zh-CN').replace(/[\s\p{P}\p{S}]/gu, '')
+  return value.normalize('NFKC').toLowerCase().replace(/[\s\p{P}\p{S}]/gu, '')
 }
 
 export function matches(query: string, ...fields: (string | undefined)[]) {
@@ -86,12 +92,12 @@ const sharedFields = new Map(suppliers.map(s => {
   const products = s.links.flatMap(l => [l.item, l.mark])
   const labels = [s.food, ...s.keywords ?? []].flatMap(value => value.split('、'))
   const shared = labels.filter(label => !matches(label, ...products))
-  return [s.id, [...searchTerms({ ...s, keywords: [] }), s.category, ...shared]]
+  return [s.id, [...searchTerms({ ...s, keywords: [] }), s.links.some(l=>l.category && l.category!==s.category) ? undefined : s.category, ...shared]]
 }))
 const eventFields = (e: Incident, link?: Link) => [link?.finding ?? e.title, e.status, e.date, '抽检不合格']
 export const edgeFields = (edge: Link) => [
   ...searchTerms(edge.target), edge.target.kind, edge.item, edge.period, edge.evidence,
-  edge.sampleId, edge.locator, edge.mark, edge.finding, edge.test, hasTrade(edge) ? '购销记录 采购记录 进货记录' : '',
+  edge.sampleId, edge.locator, edge.mark, edge.finding, edge.issue, edge.category, edge.outcome, edge.test, hasTrade(edge) ? '购销记录 采购记录 进货记录' : '',
 ]
 
 // A standalone place means "near here". Do not make a city name inside a
@@ -149,7 +155,7 @@ export const kinds = [
   { value: 'shops', label: '小店与摊位' },
   { value: 'fresh', label: '生鲜零售' },
   { value: 'local', label: '零售小店' },
-  { value: 'restaurants', label: '餐饮门店' },
+  { value: 'restaurants', label: '餐饮企业与门店' },
   { value: 'supermarkets', label: '商超零售' },
   { value: 'online', label: '网店与平台' },
   { value: 'business', label: '商贸企业' },
@@ -168,7 +174,7 @@ export const noFilters: Refinements = { region: defaultRegion, kind: '', proof: 
 const groups: Partial<Record<Partner['kind'], Exclude<Kind, '' | 'stores' | 'shops'>>> = {
   '食品企业': 'business', '商贸企业': 'business',
   '批发市场': 'business', '市场摊位': 'fresh', '生鲜门店': 'fresh', '零售小店': 'local',
-  '餐饮门店': 'restaurants', '商超零售': 'supermarkets', '网店': 'online',
+  '餐饮企业': 'restaurants', '餐饮门店': 'restaurants', '商超零售': 'supermarkets', '网店': 'online',
 }
 
 export function matchesKind(p: Partner, kind: Kind) {
@@ -176,7 +182,7 @@ export function matchesKind(p: Partner, kind: Kind) {
   const group = groups[p.kind]
   if (!group) return false
   if (kind === 'shops') return !!p.place && (group === 'fresh' || group === 'local')
-  if (kind === 'stores') return !!p.place && ['restaurants','fresh','local','supermarkets'].includes(group)
+  if (kind === 'stores') return !!p.place && p.kind !== '餐饮企业' && ['restaurants','fresh','local','supermarkets'].includes(group)
   return group === kind
 }
 
@@ -224,10 +230,10 @@ export function searchCatalog(query: string, category: Category | '', sort: Sort
   const region = geographic || filters.region
   if (geographic) query = ''
   const partnerRegion = region.scope === 'partner' ? region.key : ''
-  const requireLink = !!(partnerRegion || kind || proof)
+  const requireLink = !!(partnerRegion || kind || proof || category)
   const direction = sort === 'earliest' ? -1 : 1
   const found = suppliers
-    .filter(s => (!category || s.category === category) &&
+    .filter(s => (!category || s.links.some(l=>(l.category ?? s.category)===category)) &&
       (region.scope !== 'supplier' || inRegion(s.place, region.key)))
     .map(s => {
       const fields = supplierFields(s)
@@ -235,6 +241,7 @@ export function searchCatalog(query: string, category: Category | '', sort: Sort
       const edgeBase = sharedFields.get(s.id)!
       const allRows = !query.trim() || matches(query, ...edgeBase)
       const links = s.links.filter(l => {
+        if (category && (l.category ?? s.category)!==category) return false
         if (!matchesKind(l.target, kind) || !matchesProof(l, proof) || !inRegion(l.target.place, partnerRegion)) return false
         if (allRows) return true
         const associated = incidentFor(s, l)
@@ -290,12 +297,12 @@ export function incidentFor(supplier: Supplier, link: Link) {
 export function findReports(query: string, status: string, year = '', category = '') {
   // Only relate a particular event to a merchant when the disclosure establishes the link.
   return reports.filter(({ supplier, event }) => {
-    if ((status && status !== '抽检不合格' && status !== event.status) || (year && !event.date.startsWith(year)) ||
-        (category && supplier.category !== category)) return false
-    const fields = [...supplierFields(supplier), ...eventFields(event)]
-    return matches(query, ...fields) || supplier.links.some(link =>
-      incidentFor(supplier, link) === event &&
-        matches(query, ...fields, ...edgeFields(link)))
+    if ((status && status !== '抽检不合格' && status !== event.status) || (year && !event.date.startsWith(year))) return false
+    const fields = [...sharedFields.get(supplier.id)!, ...eventFields(event)]
+    const links = supplier.links.filter(l=>incidentFor(supplier,l)===event && (!category || (l.category??supplier.category)===category))
+    if (category && !links.length) return false
+    return (!category && matches(query,...fields)) || links.some(link =>
+      matches(query, ...sharedFields.get(supplier.id)!, ...eventFields(event,link), ...edgeFields(link)))
   })
 }
 

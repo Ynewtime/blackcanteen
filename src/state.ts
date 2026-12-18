@@ -5,7 +5,7 @@ import { additions, loadEntries, newEntry, storageKey, type Entry } from './pers
 import { parseView } from './viewLink.ts'
 import { directoryHash, type DirectoryFilter } from './downstream.ts'
 
-export type Page = 'home' | 'events' | 'list' | 'downstream'
+export type Page = 'home' | 'events' | 'list' | 'downstream' | 'map'
 type Route = { page: Page; focus?: Focus; depth: number; unavailable?: boolean; directory?: string }
 export type Overlay =
   | { type: 'about' }
@@ -19,10 +19,13 @@ type Notice = { message: string; undo?: () => void }
 
 function readRoute(): Route {
   const [base, side, id, date] = location.hash.replace(/^#\/?/, '').split('/')
+  if (base.startsWith('map?') || (base === 'map' && !side)) {
+    return { page: 'map', depth: 0, directory: location.hash }
+  }
   if (base.startsWith('downstream?') || (base === 'downstream' && !side)) {
     return { page: 'downstream', depth: 0, directory: location.hash }
   }
-  const page = base === 'events' || base === 'list' || base === 'downstream' ? base : 'home'
+  const page = base === 'events' || base === 'list' || base === 'downstream' || base === 'map' ? base : 'home'
   if (location.hash.startsWith('#/home?')) {
     return { page, depth: 0, unavailable: parseView(location.hash).unavailable }
   }
@@ -32,7 +35,7 @@ function readRoute(): Route {
       : outlets.has(id) && !date
     if (!valid) return { page, depth: 0, unavailable: true }
     return { page, focus: { side, id, date }, depth: history.state?.traceDepth ?? 0,
-      directory: page === 'downstream' ? history.state?.directory : undefined }
+      directory: page === 'downstream' || page === 'map' ? history.state?.directory : undefined }
   }
   return { page, depth: 0 }
 }
@@ -70,12 +73,20 @@ function useNavigation() {
     if (url !== location.hash) history.pushState(returnToList ? {returnToList:true} : {}, '', url)
     else if (page === 'home') history.replaceState({}, '', url)
     setOverlay(undefined)
-    setRoute({ page, depth: 0, directory: page === 'downstream' ? url : undefined })
+    setRoute({ page, depth: 0, directory: page === 'downstream' || page === 'map' ? url : undefined })
     if (page === 'home') {
       lastView.current = ''
       refreshHome(v => v + 1)
     }
     window.scrollTo({ top: 0, behavior: 'instant' })
+  }, [])
+  const showMap = useCallback((directory: string, push=false) => {
+    if (directory !== location.hash) {
+      if (push) history.pushState({}, '', directory)
+      else history.replaceState({}, '', directory)
+    }
+    setOverlay(undefined)
+    setRoute({page:'map',depth:0,directory})
   }, [])
   const filterDirectory = useCallback((fields: Partial<DirectoryFilter>) => {
     const directory = directoryHash(fields)
@@ -104,7 +115,7 @@ function useNavigation() {
     }
   }, [route])
 
-  return { ...route, overlay, setOverlay, go, open, close, homeVersion, filterDirectory }
+  return { ...route, overlay, setOverlay, go, open, close, homeVersion, filterDirectory, showMap }
 }
 
 export function useAppState() {

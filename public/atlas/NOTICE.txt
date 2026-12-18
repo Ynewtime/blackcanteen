@@ -1,0 +1,45 @@
+黑食堂 · 溯源地图 / Administrative reference atlas
+整理于 2026-12-18
+
+统计用行政区示意，不能用于测绘、边界认定或精确定位。不同层级的底图、名称与记录时间可能有差异。未匹配到可靠边界时只给出地区名或保留上一级视图。图形、锚点与连线均不表示企业地址、经营范围或真实运输路线。
+
+独立区划数据库 / Atlas files only
+© OpenStreetMap contributors. Available under the Open Database License (ODbL) 1.0.
+https://www.openstreetmap.org/copyright
+https://opendatacommons.org/licenses/odbl/1-0/
+Derived from Overture Maps Foundation divisions 2026-12-16.0, division_area (localadmin, OpenStreetMap).
+https://docs.overturemaps.org/attribution/
+https://docs.overturemaps.org/guides/divisions/
+https://docs.overturemaps.org/blog/2026/12/16/release-notes/
+The independent map geometry database in this directory is available under ODbL 1.0. This dedication is limited to the atlas. Government notices, the food inspection catalogue, software and UI assets are separate works and have their respective sources and terms.
+
+省市及直辖市下辖地区 / Province and city layers
+China-GeoData, Copyright (c) 2025 圈集. MIT License.
+https://github.com/Supeset/China-GeoData
+See China-GeoData-LICENSE.txt in this directory.
+
+行政区名称和层级核对 / Name and hierarchy references
+China-Administrative-Divisions, CC0
+https://github.com/Chen-Yuanmeng/China-Administrative-Divisions
+DataV.GeoAtlas 地理小工具 / 高德开放平台
+https://datav.aliyun.com/portal/school/atlas/area_selector
+
+制作方式 / Changes
+We matched district names and overlapping geometries to parent areas. Lower level polygons are clipped to the parent illustration. Uncertain polygons are left out. The features are projected in Albers equal-area, simplified, rounded and stored in local SVG coordinates. The South China Sea islands are included as an inset. Area names are shortened for selection. No personal location, street geocoding service or remote map tile service is used.
+
+完整机器可读的衍生区划数据库可直接从本文件同目录获取，无须 API 密钥。
+Download all the following JSON files from this directory to obtain the entire derivative database.
+cn.json
+11.json 12.json 13.json 14.json 15.json
+21.json 22.json 23.json
+31.json 32.json 33.json 34.json 35.json 36.json 37.json
+41.json 42.json 43.json 44.json 45.json 46.json
+50.json 51.json 52.json 53.json 54.json
+61.json 62.json 63.json 64.json 65.json
+81.json 82.json
+
+Each file maps level identifiers to { w, h, regions, outline?, islands?, south? }.
+regions contains [sourceCode, label, x, y, svgPath, menuKey].
+The IDs are source identifiers for the illustrations, not a current national code registry.
+x and y denote regional label anchors. Empty paths mean that no polygon is supplied.
+The offline HTML embeds the same UTF-8 JSON in script[type="application/json"][id^="atlas-"].

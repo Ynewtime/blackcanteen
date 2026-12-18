@@ -1,3 +1,4 @@
+import { useWindow } from './useWindow.tsx'
 import { sampleContext } from './sampleContext.ts'
 import { DirectoryFilters } from './DirectoryFilters.tsx'
 import { SampleNotice, Connection } from './SampleNotice.tsx'
@@ -117,7 +118,7 @@ function RelationRow({ row, scope }: { row: Relation; scope:DirectoryScope }) {
         <small>{kinds[s.kind]} · {location}</small>
       </div>
       <div className="flow-producer">
-        <FoodArt art={supplier.art} />
+        <FoodArt art={context.sample?.art ?? supplier.art} />
         <div><strong>{supplier.name}</strong><small>{s.via ? '经中间商 · ' : s.sale ? '财报客户 · ' : ''}{product}</small></div>
       </div>
       <div className="flow-time">
@@ -215,6 +216,7 @@ function DirectoryContent({ f }: { f: DirectoryFilter }) {
   const selected = !isReview && !all.length && reviewIndex.get(f.supplier || (matchingSuppliers.length === 1 ? matchingSuppliers[0].id : ''))
   const matchingChecks = useMemo(() => isReview ? directoryReviews(f.q,'',f.scope) : [], [isReview,f.q,f.scope])
   const checks = f.coverage ? directoryReviews(f.q, f.coverage, f.scope) : matchingChecks
+  const reviewWindow=useWindow(JSON.stringify([f.q,f.coverage,f.scope]),checks.length)
   const named = matchingChecks.filter(c => supplierRows(c.id,f.scope).length).length
   const nearby = all.filter(r => statusAt(r.latest) === 'recent').length
   const noActive = !activeCount && f.status === 'current'
@@ -329,7 +331,7 @@ function DirectoryContent({ f }: { f: DirectoryFilter }) {
           {hiddenFocus && !!matchesFilter.length && <button className="secondary" onClick={()=>change({focus:''})}>返回当前范围</button>}
           <button className="secondary" onClick={() => filterDirectory({ view: f.view })}>{isReview ? '查看全部供应商' : '返回默认名单'}</button>
         </>}
-      /> : f.view === 'reviews' ? <div className="flow-reviews">{checks.map(c => <ReviewCard key={c.id} review={c} scope={f.scope} />)}</div>
+      /> : f.view === 'reviews' ? <><div className="flow-reviews">{checks.slice(0,reviewWindow.limit).map(c => <ReviewCard key={c.id} review={c} scope={f.scope} />)}</div>{reviewWindow.more}</>
         : f.view === 'list' ? <RelationList key={directoryHash(f)} rows={filtered} scope={f.scope} />
         : f.view === 'timeline' ? <TraceTimeline data={timeline!} value={f} change={change}
             select={e => change({focus:e.key})}/>
@@ -359,7 +361,7 @@ function DirectoryContent({ f }: { f: DirectoryFilter }) {
         <h3>当前供货</h3><p>截至 {dotDate(reviewedOn)}，有覆盖该日的实际履约记录或供需方对持续供货的明确确认。仅有合同、入围或最近一次采购都不够。</p>
         <h3>近期供货</h3><p>以核查日为准，往前推六个月，含 {dotDate(recentFrom)} 和 {dotDate(reviewedOn)}。购销、配送或当时明确在供的记录落在期间内即可。只给出范围时，整个可确认区间须落在近半年内。不能据此认定今天仍在供货。</p>
         <h3>历史供货与时间待核</h3><p>能确认最近一次记录早于 {dotDate(recentFrom)}，标为历史供货。仅确认曾供货，日期缺失或统计期跨过分界日，标为时间待核。半年报不按报告发布日计入近期。</p>
-        <h3>曾停采</h3><p>资料明确记载曾经停止采购，未必永久停止，仅限所列主体。</p>
+        <h3>停采或闭店</h3><p>资料明确记载当时已停止采购或门店已关闭。仅限所列主体，之后是否恢复需另行核实。</p>
         <h3>时间和来源</h3><p>优先显示实际购销时间。报告期只说明期内有销售，在供披露只说明当时的情况。批次、抽样、采访和通报日期不会填作送货日。点击下游名称可查看完整路径和出处。</p>
         <h3>统计范围</h3><p>同一供应商与下游按披露全称合并，分店分开。下游名称按公司、门店或品牌原名去重，不等同于独立法人数量。品牌记录不推及所有门店。地区按披露的下游所在地筛选。默认先看当前和近期供货，再按业态、可确认时间排列。上游品类以抽检档案为准。时间线逐条展示所选关系的资料，按年份筛选和导出单条记录。精确到年或月时保留原精度，区间按截止日排序，不能视作送货日。</p>
         <p>供货关系本身不计入不合格样品，也不参与批量拉黑。公开资料不能覆盖全部订单，未收录不代表没有往来。</p>

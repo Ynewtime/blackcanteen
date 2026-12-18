@@ -1,7 +1,7 @@
+import { counts as n } from './baseline.ts'
 import { test, expect, type Page } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
-import { suppliers } from '../src/data/index.ts'
-import { outlets, reports, index, sourcesOf } from '../src/catalog.ts'
+import { index, sourcesOf } from '../src/catalog.ts'
 import { storageKey } from '../src/personal.ts'
 
 const btn = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
@@ -13,15 +13,14 @@ test.beforeEach(async ({ page }) => {
   const errors: Error[] = []
   page.on('pageerror', e => errors.push(e))
   await page.goto('/')
-  await expect(cards(page)).toHaveCount(suppliers.length)
+  await expect(cards(page)).toHaveCount(n.pageSize)
   expect(errors).toEqual([])
 })
 
 test('brand lookup, upstream disclosure, navigation, history, and reusable record URL', async ({ page }) => {
   await btn(page, '盒马鲜生').first().click()
-  await expect(cards(page)).toHaveCount(1)
-  await expect(cards(page).first()).toContainText('赣州巧耕人家')
-  await btn(page, '查看溯源').click()
+  await expect(cards(page)).toHaveCount(2)
+  await cards(page).filter({hasText:'赣州巧耕人家'}).getByRole('button',{name:'查看溯源'}).click()
   await expect(page.getByRole('dialog')).toContainText('01 月 23 日')
   await expect(page.getByRole('dialog')).toContainText('2026 年')
   await btn(page, '查看供应商档案').click()
@@ -72,7 +71,8 @@ test('supplier drawer keeps both failed samples at a single merchant, without un
 
 test('passing sample can never trigger a warning from a supplier or be selected in bulk', async ({ page }) => {
   await lookup(page).fill('山东龙盛')
-  await btn(page, '拉黑山东龙盛食品').click()
+  await lookup(page).fill('山东龙盛食品')
+  await btn(page, '拉黑 山东龙盛食品').click()
   await btn(page, '查看溯源').click()
   await expect(page.getByRole('dialog')).not.toContainText('大福来')
   await btn(page, '批量拉黑').click()
@@ -97,10 +97,10 @@ test('category, ordering, both layouts, reset, and the downstream directory', as
   } else {
     await btn(page, '筛选条件').click()
     await btn(page, '水产海鲜').click()
-    await btn(page, '查看 6 家供应商').click()
+    await btn(page, `查看 ${n.seafood} 家供应商`).click()
   }
   await page.getByLabel('排序方式').selectOption('earliest')
-  await expect(cards(page)).toHaveCount(6)
+  await expect(cards(page)).toHaveCount(n.pageSize)
   await expect(cards(page).first()).toContainText('上海海天下')
   await page.getByRole('button',{name:/^切换视图/}).click()
   await btn(page, '列表视图').click()
@@ -110,9 +110,10 @@ test('category, ordering, both layouts, reset, and the downstream directory', as
   await btn(page, '重置').click()
   await page.getByRole('button',{name:/^切换视图/}).click()
   await btn(page, '卡片视图').click()
-  await expect(cards(page)).toHaveCount(suppliers.length)
+  await expect(cards(page)).toHaveCount(n.pageSize)
   await page.getByRole('button', { name: /^品牌与商户/ }).click()
-  await expect(cards(page)).toHaveCount(outlets.size)
+  await expect(cards(page)).toHaveCount(n.pageSize)
+  await lookup(page).fill('禾承达供应链')
   await btn(page, '禾承达供应链').click()
   await expect(page.getByRole('dialog')).toContainText('五香粉调味料')
 })
@@ -120,13 +121,14 @@ test('category, ordering, both layouts, reset, and the downstream directory', as
 test('one-click block, warning on a related search, persistence, multi-tab sync, undo', async ({ page, context }) => {
   const other = await context.newPage()
   await other.goto('/')
-  await btn(page, '拉黑山东龙盛食品').click()
+  await lookup(page).fill('山东龙盛食品')
+  await btn(page, '拉黑 山东龙盛食品').click()
   await expect(myList(page)).toContainText('1')
   await expect(myList(other)).toContainText('1')
   await page.reload()
   await lookup(page).fill('禾承达供应链')
   await expect(page.locator('.personal-match')).toContainText('关联方在你的黑名单中')
-  await btn(page, '拉黑禾承达供应链').click()
+  await btn(page, '拉黑 禾承达供应链').click()
   await expect(page.locator('.personal-match')).toContainText('已在你的黑名单中')
   await expect(myList(page)).toContainText('2')
   await btn(page, '撤销').click()
@@ -139,6 +141,7 @@ test('one-click block, warning on a related search, persistence, multi-tab sync,
 })
 
 test('bulk selection is reversible, explicit, scoped to a single upstream and deduped', async ({ page }) => {
+  await lookup(page).fill('哈尔滨福润')
   await btn(page, '哈尔滨福润食品').click()
   await btn(page, '批量拉黑').click()
   const form = page.getByRole('dialog', { name: '批量拉黑' })
@@ -154,8 +157,8 @@ test('bulk selection is reversible, explicit, scoped to a single upstream and de
   await expect(form).toHaveCount(0)
   await expect(btn(page, '撤销')).toBeVisible()
   await btn(page, '撤销').click()
-  await expect(btn(page, '加入黑名单哈尔滨福润食品')).toBeVisible()
-  await btn(page, '拉黑龙洋腾胜鲜肉店').click()
+  await expect(btn(page, '加入黑名单 哈尔滨福润食品')).toBeVisible()
+  await btn(page, '拉黑 龙洋腾胜鲜肉店').click()
   await btn(page, '批量拉黑').click()
   await expect(form.getByRole('checkbox').nth(1)).toBeDisabled()
   await btn(page, '确认拉黑 1 项').click()
@@ -209,10 +212,10 @@ test('personal-only names, notes, unknown search, export, previewed import, dupl
 test('archive narrows by status, opens the correct event and never treats incident text as an edge', async ({ page }) => {
   await btn(page, '事件档案').click()
   const timeline = page.locator('.timeline-card')
-  await expect(timeline).toHaveCount(reports.length)
+  await expect(timeline).toHaveCount(n.pageSize)
   await page.getByLabel('处理状态').selectOption('已处罚')
-  await expect(timeline).toHaveCount(2)
-  await expect(timeline.locator('.status.attention')).toHaveText(['抽检不合格','抽检不合格'])
+  await expect(timeline).toHaveCount(n.penalized)
+  await expect(timeline.locator('.status.attention')).toHaveText(Array(n.penalized).fill('抽检不合格'))
   await timeline.first().getByRole('button').click()
   await expect(page.locator('.incident-heading')).toContainText('已处罚')
   await expect(page.locator('.incident-heading')).toContainText('抽检不合格')
@@ -229,7 +232,7 @@ test('archive narrows by status, opens the correct event and never treats incide
   await page.goBack()
   await expect(timeline).toHaveCount(1)
   await btn(page, '溯源查询').click()
-  await expect(cards(page)).toHaveCount(suppliers.length)
+  await expect(cards(page)).toHaveCount(n.pageSize)
 })
 
 test('direct links are refreshable, and invalid links do not crash the app', async ({ page }) => {
@@ -246,7 +249,7 @@ test('direct links are refreshable, and invalid links do not crash the app', asy
     await expect(page.getByRole('dialog')).toHaveCount(0)
   }
   await btn(page, '查看全部不合格记录').click()
-  await expect(cards(page)).toHaveCount(suppliers.length)
+  await expect(cards(page)).toHaveCount(n.pageSize)
 })
 
 test('unreadable storage does not get overwritten, no private data leaves the application', async ({ page }) => {
@@ -257,7 +260,8 @@ test('unreadable storage does not get overwritten, no private data leaves the ap
   await page.evaluate(key => localStorage.setItem(key, '{'), storageKey)
   await page.reload()
   await expect(page.getByRole('alert')).toContainText('仅本次打开有效')
-  await btn(page, '拉黑哈尔滨福润食品').click()
+  await lookup(page).fill('哈尔滨福润')
+  await btn(page, '拉黑 哈尔滨福润食品').click()
   await expect(myList(page)).toContainText('1')
   expect(await page.evaluate(key => localStorage.getItem(key), storageKey)).toBe('{')
   expect(sent).toEqual([])
@@ -265,20 +269,21 @@ test('unreadable storage does not get overwritten, no private data leaves the ap
 test('single-file version runs from disk without network and keeps separate storage', async ({ page, context }) => {
   const url = new URL('../dist/blackcanteen.html', import.meta.url).href
   const sent: string[] = []
-  await btn(page, '拉黑山东龙盛食品').click()
+  await lookup(page).fill('山东龙盛食品')
+  await btn(page, '拉黑 山东龙盛食品').click()
   page.on('request', request => {
     if (/^https?:/.test(request.url())) sent.push(request.url())
   })
   await context.setOffline(true)
   await page.goto(url)
   await expect(myList(page)).toContainText('0')
-  await expect(cards(page)).toHaveCount(suppliers.length)
+  await expect(cards(page)).toHaveCount(n.pageSize)
   await expect(page.locator('.hero-art')).toHaveJSProperty('complete', true)
   expect(await page.locator('.hero-art').evaluate((e: HTMLImageElement) => e.naturalWidth)).toBeGreaterThan(500)
   await lookup(page).fill('盒马')
-  await btn(page, '查看溯源').click()
+  await cards(page).filter({hasText:'赣州巧耕人家'}).getByRole('button',{name:'查看溯源'}).click()
   await expect(page.getByRole('dialog')).toContainText('天河区第三分公司')
-  await btn(page, '加入黑名单盒马鲜生广州天河').click()
+  await btn(page, '加入黑名单 盒马鲜生广州天河').click()
   await btn(page, '关闭').click()
   await expect(myList(page)).toContainText('1')
   await page.reload()
@@ -286,14 +291,15 @@ test('single-file version runs from disk without network and keeps separate stor
   await expect(page.locator('.personal-list')).toContainText('盒马')
   await btn(page, '溯源查询').click()
   await btn(page, '龙岗区').click()
-  await expect(cards(page)).toHaveCount(3)
+  await expect(cards(page)).toHaveCount(n.longgang)
   await expect(page.locator('.catalog')).not.toContainText('大福来')
   expect(sent).toEqual([])
 })
 
 test('data notes include the offline download and state the scope of historical records', async ({ page }) => {
   await page.locator('.site-foot button').click()
-  await expect(page.getByRole('dialog')).toContainText('人工整理')
+  await expect(page.getByRole('dialog')).toContainText('表格经程序提取、去重和抽查')
+  await expect(page.getByRole('dialog')).toContainText('没有覆盖全部公告')
   const downloaded = page.waitForEvent('download')
   await page.getByRole('link', { name: '下载离线版' }).click()
   const file = await downloaded
