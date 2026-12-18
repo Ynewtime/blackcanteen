@@ -69,6 +69,7 @@ export type Link = {
   issue?: string
   outcome?: string
   origin?: 'case' | 'supply' | 'label'
+  labelRole?: '生产商' | '进口商'
 }
 
 export type Status = '调查中' | '已通报' | '已判决' | '已处罚' | '已整改' | '抽检不合格'
@@ -108,6 +109,7 @@ export type Supplier = Subject & {
 
 /** Roles printed in the notice imply no direct trade or assignment of blame. */
 export function noticeRole(s:Supplier, l?:Link) {
+  if (l?.labelRole) return '标称'+l.labelRole
   if (s.labelledImporter) return '标称进口商'
   if (s.labelledProducer || l?.origin==='label') return '标称生产商'
   return ''

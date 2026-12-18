@@ -18,6 +18,19 @@
 .impact-line { min-height:30px; display:flex; align-items:center; gap:8px; color:var(--ink-soft); font-weight:450; font-size:.845rem }
 .impact-line>svg { color:#72766c; margin-left:auto }
 .impact-line>span:nth-child(2) { min-width:0; white-space:normal; text-wrap:pretty }
+.impact-card { container-type:inline-size }
+.impact-card .impact-line>.impact-caption {
+  flex:1; white-space:nowrap; text-wrap:nowrap; overflow:hidden; text-overflow:ellipsis;
+}
+.impact-card .impact-line>svg { flex:none }
+@container (max-width:286px) {
+  .impact-card .impact-line { gap:5px; font-size:.8125rem }
+  .impact-card .grade-tag { padding-inline:5px }
+}
+@container (max-width:252px) {
+  .impact-card .impact-line:has(.for-project)>svg { display:none }
+  .impact-card .impact-line:has(.for-project) .impact-caption { font-size:.775rem }
+}
 .impact-inline {
   width:100%; padding:7px 9px; background:#f8f9f6; border:1px solid #eaede7;
 }

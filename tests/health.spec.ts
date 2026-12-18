@@ -25,7 +25,7 @@ test('home grade selection, care, native Back and supplier drawer preserve the s
   await expect(dialog.locator('.grade-guide .grade-tag')).toHaveText(Object.values(grades))
   await dialog.getByRole('button',{name:'重点关注',exact:true}).click()
   await dialog.locator('button.apply').click()
-  await expect(page.locator('.merchant-intro')).toContainText('391 份不合格样品')
+  await expect(page.locator('.merchant-intro')).toContainText('392 份不合格样品')
   await expect(impact(page).first().locator('.grade-tag')).toHaveText('重点关注')
   await search(page).fill('倦鸟酒')
   await expect(impact(page)).toHaveCount(1)
@@ -119,7 +119,7 @@ test('a label discrepancy is not called an excess and the fallback link is easy 
 test('map keeps area, grade and chosen sample and clears the grade on ordinary transactions',async({page},info)=>{
   await page.goto('/#/map')
   await select(page).selectOption('serious')
-  await expect(page.locator('.map-table h2')).toContainText('391')
+  await expect(page.locator('.map-table h2')).toContainText('392')
   await expect(area(page).locator('.grade-tag:visible')).toHaveText('重点关注')
   const current=await area(page).getAttribute('data-row')
   const hash=new URL(page.url()).hash
@@ -185,7 +185,7 @@ test('archive brings the correct secondary ingredient into view without changing
   await expect(page.locator('.archive-heading small')).toHaveText('0 条')
   await button(page,'重置').click()
   await expect(search(page)).toHaveValue('')
-  await expect(page.locator('.archive-heading small')).toHaveText('2,116 条')
+  await expect(page.locator('.archive-heading small')).toHaveText('2,133 条')
 })
 
 test('the offline page gives the same impact, amount, guidance, and detailed export',async({page,context})=>{
@@ -241,13 +241,13 @@ test('sample count explains grades and exports the complete, itemized public dat
   const notes=page.locator('.data-notes[open]')
   await expect(notes.locator('.topic[open] summary')).toHaveText('健康影响怎么看？')
   await expect(notes.locator('.grade-guide .grade-tag')).toHaveText(Object.values(grades))
-  await expect(notes).toContainText('1,964 份')
+  await expect(notes).toContainText('1,981 份')
   const event=page.waitForEvent('download')
   await notes.locator('.download-projects').click()
   const file=await event
   expect(file.suggestedFilename()).toContain('逐项检验结果与健康影响')
   const csv=await readFile(await file.path(),'utf8')
-  expect(csv.trim().split(/\r?\n/)).toHaveLength(2496)
+  expect(csv.trim().split(/\r?\n/)).toHaveLength(2514)
   expect(csv).toContain('1.79×10³μg/kg')
   expect(csv).toContain('0.915mg/每日')
   expect(csv).not.toContain('q=维生素B2')
@@ -391,4 +391,35 @@ test('open a peer lot separately without losing the source, grade or selected pr
   await expect(control).toHaveAttribute('aria-expanded','false')
   await from(page,'r-87894fbf990a')
   await expect(sheet(page).locator('.peer-readings')).toHaveCount(0)
+})
+
+test('health summaries fit one line and open the full explanation on narrow and wide cards',async({page},info)=>{
+  await page.goto('/#/home')
+  const cards=page.locator('.catalog-card .impact-card .impact-caption')
+  await expect(cards.first()).toBeVisible()
+  for (const width of info.project.name==='phone'?[320,360,390,430]:[640,740,820,955,1024,1180,1280,1536]) {
+    await page.setViewportSize({width,height:900})
+    await page.evaluate(async()=>{await document.fonts.ready})
+    const clipped=await cards.evaluateAll(items=>items.filter(x=>{
+      const {lineHeight,whiteSpace}=getComputedStyle(x)
+      return whiteSpace!=='nowrap'||x.clientWidth<x.scrollWidth-1||x.clientHeight>parseFloat(lineHeight)+1
+    }).map(n=>[n.textContent,n.clientWidth,n.scrollWidth]))
+    expect(clipped,'卡片单行摘要 '+width).toEqual([])
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+  }
+  await search(page).fill('武汉汉街稻香饮食 白萝卜')
+  const card=impact(page).filter({hasText:'噻虫胺'}).first()
+  await expect(card.locator('.impact-caption')).toHaveText('关注长期摄入量')
+  await card.click()
+  await expect(sheet(page)).toContainText('需留意长期摄入，少量残留通常不致急性中毒')
+})
+
+test('the new importer and a separately documented purchase retain their different roles',async({page})=>{
+  await from(page,'r-fd4fc223f563')
+  await expect(sheet(page)).toContainText('标称进口商')
+  await expect(sheet(page)).toContainText('0.56g/100mL')
+  await from(page,'r-a5d166e19889')
+  await expect(sheet(page)).toContainText('尖椒')
+  await expect(sheet(page)).toContainText('1.65 倍')
+  await expect(sheet(page)).toContainText('65%')
 })

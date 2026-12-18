@@ -19,7 +19,7 @@ const rowsFor=(filter:Partial<AtlasFilter>)=>{
 }
 
 test('each new entry has an identifiable failed product, government publication and a retrievable row, page or case',()=>{
-  assert.equal(added.length,2107)
+  assert.equal(added.length,2125)
   assert.equal(new Set(added.map(l=>l.rowId)).size,added.length)
   const ids = samples.map(r=>r.link!.sampleId).filter(Boolean)
   assert.equal(new Set(ids).size,ids.length)
@@ -55,7 +55,7 @@ test('each new entry has an identifiable failed product, government publication 
     }
   }
   assert.deepEqual(documents,publications)
-  assert.equal(documents.size,493)
+  assert.equal(documents.size,496)
   assert.equal(added.filter(l=>l.outcome).length,123)
   assert.equal(new Set(additionalSuppliers.map(s=>s.fullName)).size,additionalSuppliers.length)
   assert.equal(new Set(suppliers.map(s=>s.fullName)).size,suppliers.length)
@@ -63,9 +63,9 @@ test('each new entry has an identifiable failed product, government publication 
 })
 
 test('label alone never creates a buyer, case outcome never becomes a shipment date',()=>{
-  assert.equal(added.filter(l=>l.origin==='label').length,1569)
+  assert.equal(added.filter(l=>l.origin==='label').length,1586)
   const named=new Set(additionalSupplies.map(r=>r.sample!.rowId))
-  assert.equal(named.size,538)
+  assert.equal(named.size,539)
   for (const l of added) {
     assert.equal(named.has(l.rowId),l.origin!=='label')
     if(l.origin==='label') assert.match(l.note,/未据此确认双方有直接购销关系/)
@@ -110,9 +110,9 @@ test('every sample and every trade occurrence appears exactly once on the map',(
   assert.equal(all.flatMap(r=>r.orders).length,supplies.length)
   assert.deepEqual(new Set(all.flatMap(r=>r.orders)),new Set(supplies))
   assert.equal(rowsFor({}).rows.length,counts.samples)
-  assert.equal(rowsFor({range:'linked'}).rows.length,582)
+  assert.equal(rowsFor({range:'linked'}).rows.length,583)
   assert.equal(rowsFor({range:'other'}).rows.length,63)
-  assert.equal(rowsFor({range:'labels'}).rows.length,1593)
+  assert.equal(rowsFor({range:'labels'}).rows.length,1610)
   assert.ok(all.every(r=>r.points.some(p=>p.path.length)))
   for(const r of all) {
     assert.equal(matchScope(r,'other'),!r.link)
@@ -171,7 +171,7 @@ test('map links round trip and invalid scopes or repeated fields are rejected',(
 
 test('disclosure windows and dated transactions are independent, including conflicting dates',()=>{
   const window=rowsFor({year:'3y'}).rows
-  assert.equal(window.length,2168)
+  assert.equal(window.length,2186)
   assert.ok(window.every(r=>r.date>='2023-12-18' && r.date<=reviewedOn))
   assert.equal(rowsFor({range:'recent'}).rows.length,19)
   assert.equal(rowsFor({range:'recent',year:'2025'}).rows.length,0)
@@ -218,4 +218,39 @@ test('every pictured location resolves through its own hierarchy, with explicit 
     }
   }
   assert.deepEqual(missing,new Set(['重庆/万盛经开区','吉林/长春/高新开发区','吉林/松原/经济技术开发区','吉林/长春/经济技术开发区','河南/郑州/经济技术开发区']))
+})
+
+test('the December review keeps every accepted row at its original source, role and lot', async()=>{
+  const {default:log}=await import('../tools/refresh/reviews/2026-12-18.json',{with:{type:'json'}})
+  assert.equal(log.decisions.length,184)
+  assert.equal(new Set(log.decisions.map(r=>r[0])).size,184)
+  assert.equal(log.files.length,15)
+  assert.equal(new Set(log.files.map(f=>f[0])).size,12)
+  const kept=log.decisions.filter(row=>row[6])
+  assert.equal(kept.length,18)
+  assert.equal(new Set(kept.map(row=>row[6])).size,18)
+  for(const [,,,row,seq,why,id] of log.decisions){
+    assert.ok(row && seq && Object.hasOwn(log.reasons,why))
+    assert.equal(Boolean(id),['label','import','purchase'].includes(String(why)))
+  }
+  const {noticeRole}=await import('../src/data/schema.ts')
+  for(const [,file,,row,seq,why,id] of kept){
+    const result=all.find(x=>x.id===id)!
+    const item=result.link!
+    assert.deepEqual(item.sources.slice(0,2).map(c=>c.url),[log.files[Number(file)][0],log.files[Number(file)][2]])
+    assert.ok(item.locator!.endsWith('第 '+row+' 行 · 序号 '+seq))
+    assert.equal(result.orders.length,why==='purchase'?1:0)
+    assert.equal(noticeRole(result.supplier,item),why==='purchase'?'':why==='import'?'标称进口商':'标称生产商')
+    assert.doesNotMatch(result.supplier.fullName,/生产商：|委托商：|进口商：/)
+    assert.doesNotMatch(item.target.fullName!,/平台|网店名称|拼多多|天猫|抖音/)
+  }
+  const pepper=all.find(x=>x.id==='r-a5d166e19889')!
+  assert.equal(pepper.orders[0].when,'2026-05-22')
+  assert.equal(statusAt(pepper.orders[0]),'history')
+  assert.equal(pepper.link!.target.place!.district,'巴林右旗')
+  assert.equal(pepper.supplier.place.basis,'name')
+  assert.equal(pepper.supplier.place.district,'松山区')
+  assert.match(pepper.link!.note,/进货来源/)
+  assert.match(all.find(x=>x.id==='r-48a434aab349')!.link!.note,/复检仍不合格/)
+  assert.match(all.find(x=>x.id==='r-c43cec6b7064')!.link!.note,/标称委托方为西安黄家食品/)
 })

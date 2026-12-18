@@ -73,7 +73,7 @@ const counts=area=>{
     .map(String)
 }
 await table('09-本轮补录-受检地覆盖',[
-  ['受检单位所在地','新增样品记录','新增记录涉及受检单位数','对应上游名称数','有供货依据的样品','其中核查处置','仅标称生产',...yearLabels],
+  ['受检单位所在地','新增样品记录','新增记录涉及受检单位数','对应上游名称数','有供货依据的样品','其中核查处置','仅标称生产或进口',...yearLabels],
   ...areas.map(counts),counts(''),
 ])
 const pages=new Map(release.sources.map(([issuer,date,title,url])=>[url,{issuer,date,title,url,attachments:new Set(),refs:new Set(),primary:new Set()}]))

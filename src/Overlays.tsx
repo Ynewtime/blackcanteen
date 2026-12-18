@@ -56,6 +56,9 @@ function About({grades}:{grades?:boolean}) {
         <p>只展示公开抽检中明确判为不合格的样品。可查通报、抽检表或核查处置原文。未收录不代表安全。</p>
         <p>本轮补录选取 2023 年 12 月 18 日至 2026 年 12 月 18 日市场监管总局和地方市场监管部门公开的资料，另保留此前核实的历史记录。</p>
         <p>表格经程序提取、去重和抽查，核查处置记录逐项对照原文。受检单位分布在内地 31 个省级行政区。没有覆盖全部公告，记录数不能用于地区风险排名。</p>
+        <p>新公告先进入复核清单。只有能核对具体样品和上下游身份的记录才会发布。
+          <a href="https://github.com/Ynewtime/blackcanteen/blob/main/docs/reviews/2026-12-18.md" target="_blank" rel="noopener noreferrer">查看 12 月 18 日的复核结果</a>
+        </p>
       </details>
       <details className="topic">
         <summary>为什么有些商户查不到？<ChevronDown size={16}/></summary>

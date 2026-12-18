@@ -5,6 +5,7 @@ import { clamp, contains, identity, labelPositions, levelFor, project, rectangle
   type Box, type Camera, type DrawPoint, type MapLevel, type XY } from './atlasGeometry.ts'
 import { FoodArt } from './ui.tsx'
 import { useApp } from './state.ts'
+import { noticeRole } from './data/schema.ts'
 
 export const pointIcons = {up:Factory, buyer:Truck, store:Store}
 export const colors = {up:'#205442',buyer:'#275d88',store:'#c44317'}
@@ -61,7 +62,7 @@ function Preview({group,row:r}:{group:AreaGroup;row:AtlasItem}) {
     {r.link && <span className="preview-grade"><GradeTag grade={assessment(r.link).primary.grade}/><Project link={r.link}/></span>}
     <span>{r.supplier.name}</span>
     <small>{r.orders.length && !r.orders[0].sale?<ArrowRight size={13}/>:<Link2 size={13}/>}
-      {r.labelled?(r.supplier.labelledImporter?'标称进口关联':'标称生产关联'):r.link?'同批次记录':'未证实关联问题批次'}</small>
+      {r.labelled?(noticeRole(r.supplier,r.link).slice(0,-1)+'关联'):r.link?'同批次记录':'未证实关联问题批次'}</small>
     <span>{last.name}</span>
   </>
 }

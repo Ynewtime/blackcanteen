@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { noticeRole } from '../src/data/schema.ts'
 import { suppliers } from '../src/data/index.ts'
 import { supplies } from '../src/data/downstream/index.ts'
 import results from '../src/data/assays.json' with {type:'json'}
@@ -27,12 +28,12 @@ const lookup=(id:string)=>all.find(r=>r.id===id)!.link!
 
 test('one and only one documented sample for every health view, including stores with repeated notices',()=>{
   const keys=new Set(samples.map(sampleKey))
-  assert.equal(keys.size,2175)
+  assert.equal(keys.size,2193)
   assert.equal(keys.size,samples.length)
   assert.ok(Object.keys(results).every(k=>keys.has(k)))
-  assert.equal(analyses.filter(a=>a.items.some(i=>i.assay[1])).length,1964)
-  assert.equal(checks.filter(i=>i.assay[1]).length,2253)
-  assert.equal(checks.length,2495)
+  assert.equal(analyses.filter(a=>a.items.some(i=>i.assay[1])).length,1981)
+  assert.equal(checks.filter(i=>i.assay[1]).length,2270)
+  assert.equal(checks.length,2513)
   assert.equal(analyses.filter(a=>a.items.length>1).length,246)
   assert.equal(analyses.filter(a=>new Set(a.items.map(i=>i.grade)).size>1).length,53)
   assert.equal(new Set(checks.map(i=>projectName(i.assay[0]))).size,177)
@@ -49,6 +50,8 @@ test('one and only one documented sample for every health view, including stores
       assert.ok(gradeKeys.indexOf(primary.grade)<=gradeKeys.indexOf(i.grade))
       assert.ok(hasProfile(i.assay[0]),i.assay[0])
       assert.ok(grades[i.grade] && degrees[i.degree] && i.effect.length && i.detail.length)
+      assert.ok(i.headline.length>0 && [...i.headline].length<=11, i.name+' 卡片短句')
+      assert.doesNotMatch(i.headline,/[\r\n…]/)
       assert.ok(i.refs.length || i.grade==='unclear',i.assay[0])
       assert.equal(new Set(i.refs).size,i.refs.length)
       const care=adviceFor(i)
@@ -126,7 +129,7 @@ test('ratios only compare unambiguous readings and never affect severity',()=>{
     ['3mg/kg','1—2mg/kg'],['3mg/kg；5mg/kg','≤2mg/kg'],['1.5×10²mg/kg','≤2mg/kg'],
     ['0.086','≤0.02'],['12CFU/g','n=5,c=2,m=10CFU/g'],['未检出','≤2mg/kg'],
   ]) assert.equal(comparison(['测试',reading,standard]),'')
-  assert.equal(checks.filter(i=>comparison(i.assay)).length,855)
+  assert.equal(checks.filter(i=>comparison(i.assay)).length,864)
   for (const {assay:a} of checks) if(a[4] || !a[1]) assert.equal(comparison(a),'')
 })
 
@@ -147,7 +150,7 @@ test('different products in a case are not cross-assigned lab readings or intend
 })
 
 test('directory, home, archive, map and saved links filter the exact same sample population',()=>{
-  assert.deepEqual(gradeKeys.map(g=>samples.filter(l=>matchesGrade(l,g)).length),[391,1211,543,30])
+  assert.deepEqual(gradeKeys.map(g=>samples.filter(l=>matchesGrade(l,g)).length),[392,1222,549,30])
   for(const grade of gradeKeys) {
     const expected=new Set(samples.filter(l=>matchesGrade(l,grade)).map(sampleKey))
     const {found,partners}=searchCatalog('','','latest',{...noFilters,grade})
@@ -216,8 +219,8 @@ test('older batches retain the regulator file, item number, scientific notation 
     find('GC18000000294931069'),find('GC18000000440330572')]) {
     assert.ok(link.locator && link.sources.some(s=>/\.gov\.cn\/.+\.xlsx?(?:$|\?)/.test(s.url)))
   }
-  assert.equal(all.filter(r=>r.labelled&&r.supplier.labelledImporter).length,2)
-  assert.equal(all.filter(r=>r.labelled&&r.supplier.labelledProducer || r.labelled&&r.link?.origin==='label').length,1591)
+  assert.equal(all.filter(r=>r.labelled&&r.supplier.labelledImporter).length,3)
+  assert.equal(all.filter(r=>r.labelled&&noticeRole(r.supplier,r.link)==='标称生产商').length,1607)
 })
 
 test('every result card and every care prompt describes a matching sample',()=>{
@@ -240,7 +243,7 @@ test('every result card and every care prompt describes a matching sample',()=>{
 
 test('multi-result explanations follow published counts, thresholds, units and inequalities',()=>{
   const plans=checks.filter(i=>i.readingNote)
-  assert.equal(plans.length,356)
+  assert.equal(plans.length,360)
   assert.ok(plans.every(i=>i.refs.includes('microPlan') && !comparison(i.assay)))
   assert.equal(plans.filter(i=>i.readingNote.startsWith('通报按')).length,13)
   const note=(id:string)=>assessment(lookup(id)).primary.readingNote
@@ -257,4 +260,15 @@ test('multi-result explanations follow published counts, thresholds, units and i
     assert.match(noteFor(text),/^通报按/)
   }
   for(const id of ['r-7e08b646ab38','r-d9a54556a484','r-142a2fea3389']) assert.match(note(id),/^通报按/)
+})
+
+test('the reviewed workbooks retain superscripted limits and distinguish qualitative results',()=>{
+  const group=(id:string)=>assessment(lookup(id)).primary
+  assert.equal(group('r-fbecbbca3487').assay[2],'n=5,c=2,m=10CFU/g,M=10²CFU/g')
+  assert.match(group('r-fbecbbca3487').readingNote,/4 份高于单份上限 100 CFU/)
+  assert.equal(group('r-7d4186992c1b').assay[2],'n=5,c=2,m=10³CFU/g,M=10⁴CFU/g')
+  assert.match(group('r-7d4186992c1b').readingNote,/3 份高于单份上限 10,000 CFU/)
+  assert.equal(group('r-48a434aab349').assay[1],undefined)
+  assert.equal(comparison(group('r-fd4fc223f563').assay),'')
+  assert.match(comparison(group('r-c43cec6b7064').assay),/2\.5 倍，高出 150%/)
 })

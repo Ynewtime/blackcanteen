@@ -76,7 +76,7 @@ export function RecordDetails({ link, supplier, upstream = false }: { link: Link
     </div>
     <p className="record-food">{link.item} <span className="project-name"><Project link={link}/></span>{link.mark && <small>商标 · {link.mark}</small>}</p>
     <ImpactButton link={link}/>
-    <p className="relation-note">{link.origin==='label'?'通报仅列明标称生产商，未确认直接购销。':text}</p>
+    <p className="relation-note">{text}</p>
     <SupplyPath link={link} supplier={supplier} expanded={upstream} />
     {(link.locator || link.sampleId) && <p className="record-id">
       {link.locator && <span>{link.locator}</span>}
@@ -231,7 +231,7 @@ function PartnerDetail({ item }: { item: Outlet }) {
     {index.has(item.id) && <button className="upstream-link" onClick={() => open({ side: 'supplier', id: item.id })}>
       <Link2 size={16} />查看这家企业关联的不合格样品
     </button>}
-    <p className="helper">结论只适用于所列样品。被抽样单位、标称生产商或供货方的责任以监管部门的认定为准。</p>
+    <p className="helper">结论只适用于所列样品。被抽样单位、标称生产商、进口商或供货方的责任以监管部门的认定为准。</p>
     {item.incoming.length>1 && <Evidence sources={distinct(item.incoming.flatMap(e => e.sources))} />}
   </>
 }

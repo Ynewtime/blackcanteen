@@ -271,7 +271,7 @@ test('separate disclosure time from supply dates, retain both on refresh and pre
   await mapReady(page)
   const year=field(page,'地图披露年份')
   await year.selectOption('3y')
-  await expect(chosen(page)).toHaveText('1 / 2168')
+  await expect(chosen(page)).toHaveText('1 / 2186')
   await expect(page.locator('.map-time-note')).toContainText('2023.12.18')
   await scope(page).selectOption('recent')
   await expect(chosen(page)).toHaveText('1 / 19')

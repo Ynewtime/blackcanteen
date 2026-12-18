@@ -62,14 +62,16 @@ export function ImpactButton({link,variant='inline'}:TriggerProps) {
   const full=variant==='card'
   return <button type="button" className={'impact-open impact-'+variant+' grade-'+primary.grade}
     aria-haspopup="dialog"
-    title="查看健康影响、检验结果与食用建议" onClick={e=>{e.stopPropagation();showHealth(link,match?.assay[0])}}>
+    title={full ? primary.name+' · '+primary.effect+'。点击查看检验结果与食用建议' : '查看健康影响、检验结果与食用建议'} onClick={e=>{e.stopPropagation();showHealth(link,match?.assay[0])}}>
     {full && <span className="impact-project"><FindingTitle link={link}/></span>}
     <span className="impact-line">
       <GradeTag grade={primary.grade}/>
-      {variant==='compact'? <span><Project link={link}/></span> : <span>{match && <b className="for-project">{primary.name} · </b>}{primary.effect}</span>}
+      {full ? <span className="impact-caption" aria-hidden="true">{match && <b className="for-project">首项 · </b>}{primary.headline}</span>
+        : variant==='compact' ? <span><Project link={link}/></span>
+        : <span>{match && <b className="for-project">{primary.name} · </b>}{primary.effect}</span>}
       <ChevronRight size={15}/>
     </span>
-    <span className="sr-only">，查看{full ? '该样品' : link.item}的健康影响及实测结果{variant==='inline' && <>，{match?'匹配'+match.name:primary.name}</>}</span>
+    <span className="sr-only">{full && '，'+(match?primary.name+'，':'')+primary.effect}，查看{full ? '该样品' : link.item}的健康影响及实测结果{variant==='inline' && <>，{match?'匹配'+match.name:primary.name}</>}</span>
   </button>
 }
 

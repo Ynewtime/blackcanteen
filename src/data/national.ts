@@ -68,13 +68,14 @@ for (const [rowId, source, primaryLocator, fragment, id, targetId, origin, when,
   if (extra) refs.push(...references(extra[0], ''))
   const eventDate = refs[0].date
   const trade = origin !== 'label'
+  const labelRole = supplierField==='进口商' ? '进口商' : '生产商'
   const dayKnown = dateType === '购进' || dateType === '收货'
   const assessment = assayVerdict(rowId,issue)
   const finding = item + ' · ' + assessment
   const period = when.replaceAll('-', '.') + ' ' + dateType
   const buying = dayKnown ? '' : '未单列供货日期。'
   const explanation = origin === 'label'
-    ? '通报列明标签上的生产企业和受检单位。未据此确认双方有直接购销关系。'
+    ? '通报列明标称'+labelRole+'和受检单位。未据此确认双方有直接购销关系。'+detail
     : origin === 'supply'
     ? '抽检表在同一行列明' + supplierField + '和受检单位。' + buying + detail
     : (detail || '监管部门在核查处置公告中确认了这批商品的进货来源。')
@@ -83,7 +84,7 @@ for (const [rowId, source, primaryLocator, fragment, id, targetId, origin, when,
   const viaId = via === '福州朴朴电子商务有限公司' ? 'via-pupu' : 'step-' + rowId
   if (via) additionalIntermediaries[viaId] = {name: via}
   const link: Link = {
-    rowId, target, origin, period, eventDate, item, note, finding, issue, art, category,
+    rowId, target, origin, ...(!trade && {labelRole}), period, eventDate, item, note, finding, issue, art, category,
     evidence: trade ? '购销记录' : '抽检不合格', ...(trade && {test: '抽检不合格' as const, purchase:true}),
     sources: refs, locator, ...(via && {via: [viaId]}), ...(mark && {mark}), ...(sampleId && {sampleId}),
     ...(outcome && {outcome}),
@@ -94,7 +95,7 @@ for (const [rowId, source, primaryLocator, fragment, id, targetId, origin, when,
   let s = producers.get(id)
   if (!s) {
     s = { id, name:titleFor(fullName), fullName, place:placeOf(code,basis), category, art,
-      food:item, labelledProducer: !trade, events:[incident], links:[] }
+      food:item, events:[incident], links:[] }
     producers.set(id,s)
   } else if (!s.events.some(e=>e.date===eventDate)) s.events.push(incident)
   s.links.push(link)
@@ -125,7 +126,8 @@ export const additionalSuppliers = [...producers.values()]
 export const additionalReviews: Review[] = []
 for (const s of additionalSuppliers) {
   const tradeCount = s.links.filter(l=>l.origin!=='label').length
-  s.labelledProducer = !tradeCount
+  s.labelledImporter = !tradeCount && s.links.every(l=>l.labelRole==='进口商')
+  s.labelledProducer = !tradeCount && s.links.every(l=>l.labelRole==='生产商')
   s.events.sort((a,b)=>b.date.localeCompare(a.date))
   for (const event of s.events) {
     const group = s.links.filter(l=>l.eventDate===event.date)
@@ -140,8 +142,8 @@ for (const s of additionalSuppliers) {
   s.food = products[0] + (products.length > 1 ? '等 ' + products.length + ' 种商品' : '')
   additionalReviews.push({
     id:s.id, urls:unique(s.links.flatMap(l=>l.sources.map(r=>r.url))),
-    summary:s.labelledProducer
-      ? '仅记录通报中的标称生产关系，未确认向受检单位直接供货。'
+    summary:!tradeCount
+      ? '仅记录通报中的标称'+(s.labelledImporter?'进口':s.labelledProducer?'生产':'生产或进口')+'关系，未确认向受检单位直接供货。'
       : '收录 ' + tradeCount + ' 条有明确进货来源的抽检记录。实际购销日期以逐笔披露为准。',
   })
 }
