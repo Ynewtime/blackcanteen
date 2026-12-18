@@ -6,6 +6,17 @@
 
 [健康影响与检验结果](docs/health.md) · [全国抽检与地图口径](docs/national.md) · [使用流程复核与示例](docs/user-journey.md) · [数据范围和核查方法](docs/downstream.md)
 
+## 源码与版本
+
+| 用途 | 入口 |
+| --- | --- |
+| 找到已发布版本 | [第九版源码、离线网页和 14 张数据表](https://github.com/Ynewtime/blackcanteen/releases/tag/site-v9) |
+| 理解相同项目的不同检出值 | [项目等级、上限倍数与两份木瓜的对照](docs/health.md#同一项目为什么显示相同等级) |
+| 采集和核对新数据 | [刷新手册](docs/refresh.md) · [28 个监管栏目](tools/refresh/feeds.json) · [历史表格回放](tools/refresh/replay.py) |
+| 验证、构建与导出 | [本机开发](#本机开发) · [验证](#验证) · [维护公开记录](#维护公开记录) |
+
+主分支包含线上第九版之后的改进。检验项目的关注等级与实测超限幅度分开展示。采集工具按需运行，只生成本地待核资料。推送到本仓库不会改动公开网站。原始公告缓存、未核线索、本机黑名单、登录凭据和站点发布配置不随代码分发。
+
 ## 快速上手
 
 - 点样品上的健康影响等级查看逐项检验结果、适用人群、可能后果与依据。点「吃过怎么办」可看对应提示。等级仅为本站科普说明。试查[同批次 11 个项目](https://black-canteen.glossy-vine-6352.chatgpt.site/#/health/r-59adb70afe85?project=维生素B2)或[标示与标准不同的样品](https://black-canteen.glossy-vine-6352.chatgpt.site/#/health/r-87894fbf990a)。
@@ -19,7 +30,7 @@
 - 在「全部状态」里可以查看各状态的数量和时间界线。「筛选」可切换关联范围，指定下游所在地、角色、业态、供应商、品类与时间依据，或更改排序。标题旁可逐家核查。判定标准、复制链接和导出 CSV 在宽屏直接显示，小屏收进更多菜单。
 - [关系图](https://black-canteen.glossy-vine-6352.chatgpt.site/#/downstream?view=graph)直观看上游、商品或经手方和下游。[分栏](https://black-canteen.glossy-vine-6352.chatgpt.site/#/downstream?view=columns)适合连续对照企业与原文。[时间线](https://black-canteen.glossy-vine-6352.chatgpt.site/#/downstream?view=timeline)按年份逐次核对购销或披露，导出对应年份的明细。抽检页也提供这三种视图，保留卡片和列表。手机上点击企业打开凭据抽屉。
 - 「逐家核查」可单看[未确认下游的供应商](https://black-canteen.glossy-vine-6352.chatgpt.site/#/downstream?scope=all&view=reviews&coverage=missing)，核对缺哪一环证据。下游名单与核查页都可以复制筛选链接或按当前结果导出 CSV，导出不限于已展开或已加载的行。
-- 「数据说明」可下载离线版。构建后也可打开 [dist/blackcanteen.html](dist/blackcanteen.html)。离线查询可用，查看外部原文需要网络。
+- 「数据说明」可下载离线版。构建后也可打开 `dist/blackcanteen.html`。离线查询可用，查看外部原文需要网络。
 
 ## 收录范围
 
@@ -61,10 +72,17 @@ npm run dev
 生产版是静态网页，使用 React、TypeScript 和 Vite。构建后可将整个 `dist/` 部署至站点根目录。在线版通过 URL 片段定位档案。抽检主页普通输入不更新地址，地图及下游页将筛选写入地址的片段，方便刷新、后退与分享。分享链接可包含查询词、地区、分类、排序和显示模式。链接和各项公开 CSV 均不包含个人黑名单和备注。另有不依赖服务器的单文件版。
 
 ```sh
-npm test
-npm run build
-node scripts/export-release.mjs ../exports-2026-12-18
+npm run verify
+npm run data:audit -- --csv
+npm run data:export -- var/exports-2026-12-18
 npm run preview
+```
+
+如需采集新资料，请另装 uv、Python 和 curl，按[刷新手册](docs/refresh.md)检查栏目、复检结果和证据。只开发网页不需要这些采集依赖。
+
+```sh
+npm run data:test
+npm run data:refresh
 ```
 
 ## 验证

@@ -51,6 +51,16 @@ await table('08-上游核查-问题批次',reviewsCsv(directoryReviews('','','li
 const location=row=>row.link.target.place?.province || '未披露'
 const areas=[...new Set(added.map(location))].sort((a,b)=>a.localeCompare(b,'zh-Hans-CN'))
 const published=(row,year)=>row.date.startsWith(year+'-')
+// The national collection started with the three-year window ending on 2026-12-18.
+// Keep that baseline as older samples remain in the corpus after each refresh.
+const earliest=added.map(r=>r.date).sort()[0]
+const collectionStart=earliest<'2023-12-18'?earliest:'2023-12-18'
+const firstYear=Number(collectionStart.slice(0,4))
+const years=Array.from({length:Number(reviewedOn.slice(0,4))-firstYear+1},(_,i)=>String(firstYear+i))
+const monthDay=day=>Number(day.slice(5,7))+'月'+Number(day.slice(8,10))+'日'
+const yearLabels=years.map((y,i)=>y+'年'+(i===0?monthDay(collectionStart)+'起':'')+
+  (i===years.length-1?'截至'+monthDay(reviewedOn):'')+'披露')
+assert.ok(added.every(r=>r.date>=collectionStart&&r.date<=reviewedOn&&years.includes(r.date.slice(0,4))))
 const counts=area=>{
   const rows=added.filter(row=>!area||location(row)===area)
   const merchants=new Set(rows.map(r=>r.link.target.id))
@@ -59,11 +69,11 @@ const counts=area=>{
   const checks=rows.filter(r=>r.link.origin==='case')
   assert.equal(orders.length+producers.length,rows.length)
   return [area||'合计（各列单独去重）',rows.length,merchants.size,unique(rows.map(r=>r.supplier.id)),
-    orders.length,checks.length,producers.length,...['2023','2024','2025','2026'].map(y=>rows.filter(r=>published(r,y)).length)]
+    orders.length,checks.length,producers.length,...years.map(y=>rows.filter(r=>published(r,y)).length)]
     .map(String)
 }
 await table('09-本轮补录-受检地覆盖',[
-  ['受检单位所在地','新增样品记录','新增记录涉及受检单位数','对应上游名称数','有供货依据的样品','其中核查处置','仅标称生产','2023年12月18日起披露','2024年披露','2025年披露','2026年截至12月18日披露'],
+  ['受检单位所在地','新增样品记录','新增记录涉及受检单位数','对应上游名称数','有供货依据的样品','其中核查处置','仅标称生产',...yearLabels],
   ...areas.map(counts),counts(''),
 ])
 const pages=new Map(release.sources.map(([issuer,date,title,url])=>[url,{issuer,date,title,url,attachments:new Set(),refs:new Set(),primary:new Set()}]))

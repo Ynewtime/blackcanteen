@@ -1,0 +1,120 @@
+{
+  "bj": {
+    "name": "北京",
+    "url": "https://scjgj.beijing.gov.cn/zwxx/gs/spzlgs/",
+    "page": "index_{n}.html"
+  },
+  "tj": {
+    "name": "天津",
+    "url": "https://scjg.tj.gov.cn/tjsscjdglwyh_52651/xwdt/gs/spcjxx/cjgg/"
+  },
+  "jl": {
+    "name": "吉林",
+    "url": "https://scjg.jl.gov.cn/jianguan/spcj/",
+    "page": "index_{n}.html"
+  },
+  "sh": {
+    "name": "上海",
+    "url": "https://scjgj.sh.gov.cn/922/"
+  },
+  "fj": {
+    "name": "福建",
+    "url": "https://scjgj.fujian.gov.cn/zw/zfjd/ccjc/",
+    "page": "index_{n}.htm"
+  },
+  "hn": {
+    "name": "湖南",
+    "url": "https://amr.hunan.gov.cn/amr/ztx/ssjygkx/spcj/",
+    "page": "index_{n}.html"
+  },
+  "sz": {
+    "name": "深圳",
+    "url": "https://amr.sz.gov.cn/xxgk/qt/ztlm/spaqjg1/spaqcj/cyjytg/"
+  },
+  "hi": {
+    "name": "海南",
+    "url": "https://amr.hainan.gov.cn/zw/spcjxx/",
+    "page": "index_{n}.html"
+  },
+  "gz": {
+    "name": "贵州",
+    "url": "https://amr.guizhou.gov.cn/zwgk/xxgkml/zdlyxx/sjspcjtg/"
+  },
+  "sn": {
+    "name": "陕西",
+    "url": "https://snamr.shaanxi.gov.cn/sy/ztzl/spaqcjzl/spaqcjxxfb/sjspcjgg/",
+    "page": "index_{n}.html"
+  },
+  "cq-yc": {
+    "name": "重庆永川",
+    "url": "https://scjgj.cq.gov.cn/zz/ycq/zfxxgkml/spypjglyjczwgkzl/jdjc/jcjg_215168/"
+  },
+  "wh-wc": {
+    "name": "武汉武昌",
+    "url": "https://www.wuchang.gov.cn/xxgk/scjdglj/fdzdgknr/gysyjs/spyp/"
+  },
+  "wh-hs": {
+    "name": "武汉洪山",
+    "url": "https://www.hongshan.gov.cn/xxgk/jbxxgk/shgysy/spypaq/xzcf/"
+  },
+  "wh-hp": {
+    "name": "武汉黄陂",
+    "url": "https://www.huangpi.gov.cn/fbjd_33/xxgkml/gysyjs/spypjd/"
+  },
+  "wh-jx": {
+    "name": "武汉江夏",
+    "url": "https://www.jiangxia.gov.cn/xxgk_22343/xxgkml_22349/gysyjs_71066/jpypjg/spjg_71075/"
+  },
+  "sx-yc": {
+    "name": "山西阳城",
+    "url": "https://xxgk.yczf.gov.cn/xzf/ycscjdj/fdzdgknr/spypjgly/gknr/spaqcj_xsjj/"
+  },
+  "sc-nc": {
+    "name": "四川南充",
+    "url": "https://www.nanchong.gov.cn/scjdglj/zwxx/zfxxgkzl/fdzdgknr/gsgg/"
+  },
+  "nm-cf": {
+    "name": "内蒙古赤峰",
+    "url": "https://scjgj.chifeng.gov.cn/xxgk/fdzdgknr/qt/zfjd/ccgg/"
+  },
+  "cq-tl": {
+    "name": "重庆铜梁",
+    "url": "https://scjgj.cq.gov.cn/zz/tlq/zwgk/gsgg_146794/"
+  },
+  "cq-cs": {
+    "name": "重庆长寿",
+    "url": "https://scjgj.cq.gov.cn/zz/zsq/zwgk/fdzdgknr_146781/jdjc_146793/spyp/jcjg/"
+  },
+  "fj-food": {
+    "name": "福建食品安全公示",
+    "url": "https://scjgj.fujian.gov.cn/zt/spaqgzgx/spaqjg/"
+  },
+  "cq-ws": {
+    "name": "重庆万盛经开区",
+    "url": "https://scjgj.cq.gov.cn/zz/wsjjjskfq/zwgk/fdzdgknr_146781/jdjc_146793/spyp/jcjg/"
+  },
+  "fj-mw": {
+    "name": "福州马尾",
+    "url": "https://www.mawei.gov.cn/xjwz/zwgk/zfxxgkzdgz/spypaq/spypjg/"
+  },
+  "cq-yz": {
+    "name": "重庆渝中",
+    "url": "https://scjgj.cq.gov.cn/zz/yzq/zwgk/fdzdgknr_146781/jdjc_146793/spyp/jcjg/"
+  },
+  "wh-jh": {
+    "name": "武汉江汉",
+    "url": "https://www.jianghan.gov.cn/zfxxgk/fdzdgknr/gysyjs/spjg/"
+  },
+  "sd-qd": {
+    "name": "山东青岛",
+    "url": "https://amr.qingdao.gov.cn/zwgk/gggs/jgjcgs/"
+  },
+  "gs-sd": {
+    "name": "甘肃山丹",
+    "url": "https://shandan.gov.cn/zfxxgk/fdzdgknr/jczwgkbzml/spypjg/jdjcxxcf/"
+  },
+  "js": {
+    "name": "江苏",
+    "url": "https://scjgj.jiangsu.gov.cn/col/col78970/index.html"
+  }
+}
