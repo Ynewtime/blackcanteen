@@ -335,3 +335,18 @@ test('a care link opens urgent instructions first and leaves a long inspection i
   await expect(last).toHaveAttribute('open','')
   await expect.poll(async()=>Math.abs(pos-await scroll.evaluate(el=>el.scrollTop))).toBeLessThan(4)
 })
+
+test('concentrations and percent above the limit stay with the selected analyte',async({page})=>{
+  for(const [id, result] of [
+    ['r-b3e29104ce82','实测为上限的 1.1 倍，高出 10%'],
+    ['r-7950161c4bb8','实测为上限的 14 倍，高出 1300%'],
+  ]){
+    await from(page,id+'?project='+encodeURIComponent('噻虫胺'))
+    const visible=sheet(page).locator('.health-item').filter({hasText:'噻虫胺'}).first()
+    await expect(visible.locator('.limit-comparison dd')).toHaveText(result)
+    await expect(visible.locator('.grade-tag')).toHaveText('需留意')
+    await expect(sheet(page).locator('.grade-disclaimer')).toContainText('等级不按超限倍数升降')
+  }
+  await from(page,'r-87894fbf990a')
+  await expect(sheet(page).locator('.limit-comparison')).toHaveCount(0)
+})

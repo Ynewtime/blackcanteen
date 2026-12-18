@@ -46,7 +46,7 @@ export function matchesGrade(l:Link|undefined,g?:Grade|'') {
 }
 
 export const gradeOptions = [{value:'' as const,label:'全部影响等级'},...gradeKeys.map(value=>({value,label:grades[value]}))]
-export const gradeHint='按每份样品最需关注的一项筛选。等级为本站科普提示，不代表官方评级、患病概率或企业评价。'
+export const gradeHint='等级按检验项目和不合格原因划分。多项取最需关注的一项。本站科普提示不代表官方评级、患病概率或企业评价。'
 export const impactHeaders=['样品影响等级（本站科普）','逐项影响与适用条件（非诊断）','检验结果与判定依据','健康科普来源']
 export function impactFields(samples:readonly Link[],showBatch=false) {
   if (!samples.length) return impactHeaders.map(()=>'')

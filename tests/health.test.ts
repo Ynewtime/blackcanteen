@@ -122,11 +122,11 @@ test('ratios only compare unambiguous readings and never affect severity',()=>{
   assert.equal(profileFor(yes),profileFor(['铅']))
   for(const [reading,standard] of [
     ['3mg/kg','≥2mg/kg'],['3mg/kg','≤2μg/kg'],['3mg/kg','≤0mg/kg'],['3mg/kg','≤5mg/kg'],
-    ['3mg/kg','不得使用'],['3mg/kg','未检出'],['3.0%','≤2%'],['1.001mg/kg','≤1mg/kg'],
+    ['3mg/kg','不得使用'],['3mg/kg','未检出'],['3.0%','≤2%'],['1.00001mg/kg','≤1mg/kg'],
     ['3mg/kg','1—2mg/kg'],['3mg/kg；5mg/kg','≤2mg/kg'],['1.5×10²mg/kg','≤2mg/kg'],
     ['0.086','≤0.02'],['12CFU/g','n=5,c=2,m=10CFU/g'],['未检出','≤2mg/kg'],
   ]) assert.equal(comparison(['测试',reading,standard]),'')
-  assert.equal(checks.filter(i=>comparison(i.assay)).length,821)
+  assert.equal(checks.filter(i=>comparison(i.assay)).length,855)
   for (const {assay:a} of checks) if(a[4] || !a[1]) assert.equal(comparison(a),'')
 })
 

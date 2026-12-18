@@ -28,7 +28,7 @@ export function GradeKey() {
   return <>
     <p>{gradeHint} 详情中的「影响程度」说明已知条件下可能出现的后果。</p>
     {gradeKeys.map(grade=><div key={grade}><GradeTag grade={grade}/><span>{gradeNotes[grade]}</span></div>)}
-    <p>项目超过限量的倍数只描述检测值。实际影响还取决于摄入量、频率、体重和个人敏感性。</p>
+    <p>实测为上限的 1.1 倍，表示高出 10%。同一项目的超限幅度可能不同，等级不会按倍数升降。实际影响还取决于摄入量、频率、体重和个人敏感性。</p>
   </>
 }
 
@@ -102,8 +102,9 @@ function Findings({item}:{item:Impact}) {
       <div><dt>{name==='标签'?'检验结果':'实测结果'}</dt><dd>{reading?<Reading text={reading} series={!!item.readingNote}/>:'未收录实测值，请以通报原文为准'}</dd></div>
       {standard && <div><dt>标准要求</dt><dd><Reading text={standard} series={!!item.readingNote}/></dd></div>}
       {label && <div><dt>明示要求</dt><dd>{label}</dd></div>}
+      {times && <div className="limit-comparison"><dt>超限幅度</dt><dd>{times}</dd></div>}
     </dl>
-    {times && <p className="assay-context">{times}。这个倍数不代表危害程度。</p>}
+    {times && <p className="assay-context">仅比较本次实测和上限。不能由此换算对人的伤害或患病概率。</p>}
     <Citations refs={item.refs}/>
   </div>
 }
@@ -215,7 +216,7 @@ export function HealthDialog({sample,project}:{sample:Sample;project?:string}) {
         <div className="health-items">
           {list.map((item,i)=><HealthItem key={item.assay[0]} item={item} expanded={i===0} single={list.length===1}/>)}
         </div>
-        <div className="grade-disclaimer"><Activity size={16}/>等级为本站科普提示。实际影响与摄入量、频率和个人情况有关，不能凭抽检结果诊断。</div>
+        <div className="grade-disclaimer"><Activity size={16}/>本站按项目和判定原因提示可能后果，等级不按超限倍数升降。实际影响取决于摄入量、频率和个人情况。</div>
         <GradeGuide/>
         <Evidence sample={sample}/>
       </div>

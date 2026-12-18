@@ -1,0 +1,49 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { audit, snapshot } from '../scripts/data/snapshot.ts'
+import { excess, comparison } from '../src/health/assays.ts'
+import { profileFor } from '../src/health/profiles.ts'
+
+test('two papayas, one project and limit, two exposure concentrations but the same project grade', () => {
+  const { rows, summary } = audit()
+  assert.deepEqual(summary, {
+    reviewedOn: '2026-12-18', samples: 2175, items: 2495, reported: 2253, missing: 242,
+    comparableItems: 855, comparableSamples: 796,
+  })
+  const cases = rows.filter(r => r.item === '木瓜' && r.project === '噻虫胺' &&
+    ['r-b3e29104ce82','r-7950161c4bb8'].includes(r.id))
+  assert.deepEqual(cases.map(r => [r.reading, r.standard, r.ratio, r.percent, r.grade]).sort(), [
+    ['0.011mg/kg','≤0.01mg/kg','1.1','10','需留意'], ['0.14mg/kg','≤0.01mg/kg','14','1300','需留意'],
+  ])
+  assert.equal(rows.filter(r => /µ/.test(r.reading+r.standard) && r.ratio).length, 34)
+  for (const row of rows) {
+    assert.equal(!!row.text, !!row.ratio)
+    assert.equal(!!row.ratio, !!row.percent)
+    assert.equal(!!row.reason, !row.text)
+  }
+  const samples = snapshot().samples
+  assert.equal(new Set(samples.map(s => s.id)).size, samples.length)
+  assert.ok(samples.every(s => s.links.includes(s.source) && s.items.length))
+})
+
+test('percentage uses exact unrounded operands and distinguishes times the limit from percent above', () => {
+  assert.equal(comparison(['噻虫胺','0.011mg/kg','≤0.01mg/kg']), '实测为上限的 1.1 倍，高出 10%')
+  assert.equal(comparison(['噻虫胺','0.11mg/kg','≤0.01mg/kg']), '实测为上限的 11 倍，高出 1000%')
+  assert.equal(comparison(['噻虫胺','0.1mg/kg','≤0.01mg/kg']), '实测为上限的 10 倍，高出 900%')
+  assert.equal(comparison(['A','1.001mg/kg','≤1mg/kg']), '实测为上限的 1.001 倍，高出 0.1%')
+  assert.equal(comparison(['A','5µg/kg','≤3μg/kg']), '实测约为上限的 1.67 倍，高出约 66.67%')
+  assert.equal(excess(['A','5μg/kg','≤3µg/kg']).percent,'66.6667')
+  assert.equal(excess(['A','1.005mg/kg','≤1mg/kg']).percent,'0.5')
+  assert.equal(excess(['A','0.3mg/kg','≤0.1mg/kg']).ratio,'3')
+  assert.equal(profileFor(['噻虫胺','0.011mg/kg','≤0.01mg/kg']),profileFor(['噻虫胺','0.11mg/kg','≤0.01mg/kg']))
+})
+
+test('missing, qualitative, ambiguous and label-only outcomes never acquire fabricated ratios', () => {
+  for (const [v, limit] of [
+    ['4mg/kg','≤1μg/kg'], ['检出','不得检出'], ['<2g/kg','≤1g/kg'], ['2mg/kg','≤0mg/kg'],
+    ['0.8mg/kg','≤0.8mg/kg'],['0.8mg/kg','≥0.9mg/kg'], ['2mg/kg','≤1mg/kg（明示）'],
+    ['2；3CFU/g','n=2,c=1,m=0'], ['2mg/kg；4mg/kg','≤1mg/kg'], ['0.1mg/kg','0~0.01mg/kg'],
+  ]) assert.equal(excess(['A',v,limit]).ratio,'')
+  assert.equal(excess(['A']).reason,'未收录结果')
+  assert.equal(excess(['A','0.5g/kg','≤0.45g/kg','≤0.1g/kg','both']).ratio,'')
+})
