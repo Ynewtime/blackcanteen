@@ -205,6 +205,15 @@ test('the offline page gives the same impact, amount, guidance, and detailed exp
   expect(data).toContain('0.39mg/kg')
   expect(data).not.toContain('0.97mg/kg')
   expect(data).toContain('健康科普来源')
+  // Follow the private release instructions from the offline search box.
+  await search(page).fill('闽爱心 木瓜')
+  await expect(impact(page)).toHaveCount(1)
+  await expect(impact(page)).toContainText('木瓜')
+  await impact(page).click()
+  await expect(sheet(page)).toContainText('2024.10.11')
+  await button(page,'对照同名食品的 13 份结果').click()
+  await expect(sheet(page).locator('.peer-current td').last()).toHaveText('1.1')
+  await expect(sheet(page).locator('.peer-readings tbody tr').last().locator('td').last()).toHaveText('14')
 })
 
 test('impact sheet works on narrow phones, tablets and landscape, including a short screen and many tests',async({page},info)=>{

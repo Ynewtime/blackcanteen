@@ -10,6 +10,7 @@
 
 | 用途 | 入口 |
 | --- | --- |
+| 试用实测对照 | [下载私有预览的单文件网页和逐项复核表](https://github.com/Ynewtime/blackcanteen/releases/tag/preview-20261218)，搜“闽爱心 木瓜” |
 | 找到已发布版本 | [第九版源码、离线网页和 14 张数据表](https://github.com/Ynewtime/blackcanteen/releases/tag/site-v9) |
 | 理解相同项目的不同检出值 | [项目等级、上限倍数与两份木瓜的对照](docs/health.md#同一项目为什么显示相同等级) |
 | 采集和核对新数据 | [刷新手册](docs/refresh.md) · [28 个监管栏目](tools/refresh/feeds.json) · [历史表格回放](tools/refresh/replay.py) |
