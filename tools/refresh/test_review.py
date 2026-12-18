@@ -113,3 +113,51 @@ class Review(unittest.TestCase):
             path.write_text(json.dumps(dict(sha256=ref["sha256"], pages=[second])))
             with self.assertRaises(ValueError):
                 index_row(root, ref)
+
+
+class ReviewDiff(unittest.TestCase):
+    def test_assays_are_compared_independently(self):
+        from reconcile import compare_assays
+
+        old = [dict(assay=["甲", "1.5µg/kg", "≤1μg/kg"]), dict(assay=["乙", "2", "1", "0.8"])]
+        current = [["乙", "2", "1", "0.8"], ["甲", "1.5μg/kg", "≤1μg/kg", ""]]
+        self.assertEqual(compare_assays(current, old), ("已列检验字段相同", []))
+        diff = compare_assays([["乙", "2", "0.8", "1"], ["甲", "15μg/kg", "≤1μg/kg"]], old)[1]
+        self.assertEqual(len(diff), 3)
+        self.assertIn("标准", diff[0])
+        self.assertIn("明示", diff[1])
+        self.assertIn("检验结果", diff[2])
+        self.assertTrue(compare_assays(current[:1], old)[1])
+        self.assertEqual(compare_assays([], old), ("未拆分或无逐项记录", []))
+        self.assertEqual(compare_assays(current + current, old), ("未拆分或无逐项记录", []))
+        self.assertTrue(compare_assays([["甲", "1×10³"]], [{"assay": ["甲", "1×103"]}])[1])
+        self.assertTrue(compare_assays([["甲", "1.5mg/kg"]], [old[0]])[1])
+        self.assertIn("未列实测", compare_assays([["甲"]], [dict(assay=["甲"])])[0])
+
+    def test_conflicting_or_multiple_identifiers_do_not_inherit_results(self):
+        from reconcile import Catalog
+        from test_refresh import EMPTY
+
+        old = dict(
+            id="x",
+            sample=ROW[1],
+            merchant=ROW[3],
+            item="木瓜",
+            period="2026.12.01 批次",
+            links=[NOTICE],
+            locator="Sheet1 第 2 行 · 序号 1",
+            items=[dict(assay=["噻虫胺", "0.14mg/kg", "≤0.01mg/kg"])],
+        )
+        cat = Catalog({**EMPTY, "samples": [old]})
+        reading = candidate()
+        cat.classify(reading)
+        self.assertTrue(reading["assay_differences"])
+        self.assertTrue(any("检验信息" in flag for flag in reading["flags"]))
+        other = candidate(merchant="其他示例商店")
+        cat.classify(other)
+        self.assertFalse(other["assay_check"])
+        ambiguous = Catalog({**EMPTY, "samples": [old, dict(old, id="y", sample="")]})
+        match = candidate()
+        ambiguous.classify(match)
+        self.assertFalse(match["assay_check"])
+        self.assertEqual(match["existing"], ["x", "y"])

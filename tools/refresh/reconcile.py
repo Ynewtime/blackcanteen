@@ -40,6 +40,46 @@ def identity(merchant, food, day):
         return key(merchant), key(food), day
 
 
+def compare_assays(current, previous):
+    """Compare matching projects literally; do not normalize superscripts or infer missing results."""
+
+    def by_project(rows):
+        records = {}
+        for values in rows:
+            if not values or not values[0] or not isinstance(values[0], str):
+                return {}
+            name = values[0].strip()
+            if name in records:
+                return {}
+            # Superscript notation, units and the separate label claim are significant.
+            records[name] = tuple(
+                (v or "").strip().replace("µ", "μ") for v in (list(values[1:4]) + ["", "", ""])[:3]
+            )
+        return records
+
+    new = by_project(current)
+    old = by_project([v["assay"] for v in previous])
+    if not new or not old:
+        return "未拆分或无逐项记录", []
+    if new.keys() != old.keys():
+        return "项目名称或数量有别，需核对", ["项目名称或数量有别"]
+    differences = []
+    results = 0
+    for name, values in new.items():
+        for label, before, after in zip(("检验结果", "标准", "明示"), old[name], values):
+            if after != before:
+                differences.append(f"{name} · {label}  旧 {before or '空'} → 原表 {after or '空'}")
+        if values[0]:
+            results += 1
+    if differences:
+        return "原文有别，需核对", differences
+    if not results:
+        return "仅项目相同，未列实测", []
+    if results != len(new):
+        return "已列字段相同，部分缺值", []
+    return "已列检验字段相同", []
+
+
 class Catalog:
     def __init__(self, snapshot):
         self.reviewed = snapshot["reviewedOn"]
@@ -86,8 +126,20 @@ class Catalog:
                     possible.add(previous)
         item["existing"] = sorted(possible)
         item["match"] = "抽样编号" if prior else "疑似同批" if possible else "未匹配"
+        item["assay_check"] = ""
+        item["assay_differences"] = []
         if len(possible) > 1:
             item["flags"].append("多个旧样品可能相同")
+        elif len(possible) == 1:
+            old = self.ids[item["existing"][0]]
+            if "抽样编号匹配但商品、单位或批次不同" not in item["flags"]:
+                status, diffs = compare_assays(item["assays"], old.get("items", []))
+                item.update(assay_check=status, assay_differences=diffs)
+                if diffs:
+                    item["flags"].append("检验信息与可能的旧样品有别，先查是否更正")
+            other = item["supplier"] or item["maker"]
+            if other and old.get("upstream") and key(other) != key(old["upstream"]):
+                item["flags"].append("上游名称或角色需核对")
         if item["day"] and item["published"] and item["day"] > item["published"]:
             item["flags"].append("批次晚于公告")
         item["role"] = (
