@@ -110,6 +110,42 @@ class Directories(unittest.TestCase):
         with self.assertRaises(Unavailable):
             read({**row, "url": "https://other.gov.cn/item.html"})
 
+    def test_mixed_directory_requires_dated_articles_even_without_food(self):
+        url = FEEDS["tj-dj"]["url"]
+        links = "".join(
+            f'<li><a href="/contents/25/{i}.html">其他事项公示</a><span>2026-12-12</span></li>'
+            for i in range(4)
+        )
+        self.assertEqual(discover(doc(links, url)), ([], []))
+        for invalid in (links.replace("/25/", "/27/"), links.replace("2026-12-12", ""), "无访问权限"):
+            with self.assertRaises(Unavailable):
+                discover(doc(invalid, url))
+        first = doc(links, url)
+        second = doc(
+            f'<li><a href="/contents/25/5.html">{TITLE}</a><span>2026-12-09</span></li>',
+            url.replace("25.html", "25_2.html"),
+        )
+        reader = Mock(offline=True)
+        reader.read.side_effect = [first, second]
+        result = scan(
+            reader, Catalog(EMPTY), {"tj-dj": FEEDS["tj-dj"]}, [], "2026-12-04", "2026-12-18", 0,
+            dict(pages={}, files={}, rows={}), 2, partial=True,
+        )
+        self.assertEqual(reader.read.call_args.args[0], second.url)
+        self.assertEqual(result["feeds"][0]["pages_read"], 2)
+        self.assertEqual(result["feeds"][0]["found"], 1)
+        self.assertEqual(result["errors"], [])
+
+    def test_mixed_sichuan_notices_do_not_include_non_food_products(self):
+        url = FEEDS["sc"]["url"]
+        links = "".join(
+            f'<li><a href="/scsjgj/c104536/2026/12/2/{i:032x}.shtml">{title}</a>'
+            '<span>2026-12-02</span></li>'
+            for i, title in enumerate((TITLE, "省级监督抽查不合格产品通告", "关于抽检计划的通告"))
+        )
+        self.assertEqual([x["title"] for x in discover(doc(links, url))[0]], [TITLE])
+        self.assertFalse(article_path(url, url.replace("list.shtml", "list_2.shtml")))
+
     def test_pagination(self):
         for code, number in (("hn", 2), ("bj", 1)):
 

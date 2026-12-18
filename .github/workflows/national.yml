@@ -6,6 +6,12 @@ on:
   #   - cron: '23 22 * * *'
   workflow_dispatch:
     inputs:
+      platform:
+        description: 采集环境（用于比较网站可达性）
+        type: choice
+        required: true
+        default: ubuntu-24.04
+        options: [ubuntu-24.04, macos-15]
       days:
         description: 近几天（含北京时间今天）
         type: choice
@@ -36,7 +42,7 @@ concurrency:
 jobs:
   inspect:
     if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-24.04
+    runs-on: ${{ inputs.platform == 'macos-15' && 'macos-15' || 'ubuntu-24.04' }}
     timeout-minutes: 40
     env:
       UV_PYTHON: '3.12'

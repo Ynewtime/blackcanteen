@@ -140,6 +140,11 @@ def embedded_list(dom, content):
         raise Unavailable("内嵌公告清单格式未识别") from exc
 
 
+DONGJIANG = re.compile(r"https://www\.dongjiang\.gov\.cn/channels/25(?:_[2-8])?\.html")
+SICHUAN = re.compile(r"https://scjgj\.sc\.gov\.cn/scsjgj/c104536/list(?:_[2-8])?\.shtml")
+FOOD = re.compile(r"食品|食用农产品|餐饮|粮食|食用油|肉制品|乳制品|保健食品")
+
+
 def article_path(directory, url):
     """Only allow exceptions to a same-column article path on known publishers."""
     parsed = urlsplit(url)
@@ -149,6 +154,10 @@ def article_path(directory, url):
         or ".." in parsed.path.split("/")
     ):
         return False
+    if DONGJIANG.fullmatch(directory):
+        return bool(re.fullmatch(r"/contents/25/\d+\.html", parsed.path)) and not parsed.query
+    if SICHUAN.fullmatch(directory):
+        return bool(re.fullmatch(r"/scsjgj/c104536/20\d\d/\d{1,2}/\d{1,2}/[a-f0-9]{32}\.shtml", parsed.path))
     if directory == "https://www.huangzhong.gov.cn/html/public/spypaq.html":
         return bool(re.fullmatch(r"/html/spypaq/\d+\.html", parsed.path))
     if directory == "https://www.qj.gov.cn/html/fdzdgknr/zdlyxxgk/spcj/":
@@ -176,6 +185,8 @@ def discover(page):
     """Only follow individual notice links under the configured column."""
     dom = soup_of(page.body)
     found, issues = {}, []
+    mixed = DONGJIANG.fullmatch(page.url) or SICHUAN.fullmatch(page.url)
+    dated_rows = set()
     # Static e-government archives can embed an HTML list inside XML CDATA.
     # Extract the anchors only. Do not execute publisher scripts.
     for block in list(dom.select("script")):
@@ -187,7 +198,8 @@ def discover(page):
             dom.append(BeautifulSoup("".join(items), "html.parser"))
     for a in dom.select("a[href]"):
         title = text(a.get("title") or (a.select_one("h3") or a).get_text())
-        if len(title) < 9 or not TITLE.search(title) or IGNORE.search(title):
+        relevant = len(title) >= 9 and TITLE.search(title) and not IGNORE.search(title)
+        if not relevant and not mixed:
             continue
         href = a["href"].strip()
         if not href or href.startswith(("#", "javascript:", "mailto:")):
@@ -195,14 +207,22 @@ def discover(page):
         try:
             url = government_link(page.url, href)
         except ValueError:
-            issues.append("站外或参数异常的公告链接")
+            if relevant:
+                issues.append("站外或参数异常的公告链接")
             continue
         if not article_path(page.url, url):
             continue
         day, how = link_date(a, url)
+        if mixed:
+            if day and how == "目录日期":
+                dated_rows.add(url)
+            if not relevant or not FOOD.search(title):
+                continue
         title = re.sub(r"(?:发布日期[:：]?)?" + DAY + r"$", "", title)
         found[url] = {"url": url, "title": title[:200], "listed": day, "date_basis": how}
-    if not found:
+    # A mixed public-notices page may have no food notices. Confirm the publisher's
+    # exact article paths and multiple distinct dated rows before paging past it.
+    if not found and len(dated_rows) < 3:
         raise Unavailable("目录未识别到公告，请核对页面结构")
     return sorted(found.values(), key=lambda j: j["listed"] or "9999", reverse=True), sorted(set(issues))
 
@@ -336,7 +356,7 @@ def article(page, listing):
                 )
     fingerprint = digest((title + "\n" + day + "\n" + body + "\n" + "\n".join(sorted(links))).encode())
     return dict(
-        title=title[:200],
+        title=re.sub(r"<br\s*/?>", "", title, flags=re.IGNORECASE)[:200],
         published=day,
         date_basis=basis,
         kind=kind,

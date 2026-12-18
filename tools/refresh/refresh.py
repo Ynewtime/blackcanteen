@@ -6,6 +6,7 @@ import subprocess
 import sys
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
+from urllib.parse import urljoin
 
 from decisions import apply_decisions
 from http_source import Reader, Unavailable, digest, official, qinghai_list
@@ -126,7 +127,7 @@ def scan(
                 url = qinghai_list(idx + 1)
             elif idx and not channel:
                 n = idx + feed.get("second", 1) - 1
-                url += feed["page"].replace("{n}", str(n))
+                url = urljoin(url, feed["page"].replace("{n}", str(n)))
             try:
                 items, warnings = (
                     channel_page(reader, url, idx + 1) if channel else discover(reader.read(url))

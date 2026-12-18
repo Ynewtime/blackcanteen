@@ -10,7 +10,8 @@
     "province": "天津",
     "level": "省级",
     "name": "天津",
-    "url": "https://scjg.tj.gov.cn/tjsscjdglwyh_52651/xwdt/gs/spcjxx/cjgg/"
+    "url": "https://scjg.tj.gov.cn/tjsscjdglwyh_52651/xwdt/gs/spcjxx/cjgg/",
+    "page": "index_{n}.html"
   },
   "jl": {
     "province": "吉林",
@@ -23,7 +24,9 @@
     "province": "上海",
     "level": "省级",
     "name": "上海",
-    "url": "https://scjgj.sh.gov.cn/922/"
+    "url": "https://scjgj.sh.gov.cn/922/",
+    "page": "index_{n}.html",
+    "second": 2
   },
   "fj": {
     "province": "福建",
@@ -79,7 +82,8 @@
     "province": "湖北",
     "level": "市县",
     "name": "武汉武昌",
-    "url": "https://www.wuchang.gov.cn/xxgk/scjdglj/fdzdgknr/gysyjs/spyp/"
+    "url": "https://www.wuchang.gov.cn/xxgk/scjdglj/fdzdgknr/gysyjs/spyp/",
+    "page": "index_{n}.html"
   },
   "wh-hs": {
     "province": "湖北",
@@ -120,7 +124,8 @@
     "province": "内蒙古",
     "level": "市县",
     "name": "内蒙古赤峰",
-    "url": "https://scjgj.chifeng.gov.cn/xxgk/fdzdgknr/qt/zfjd/ccgg/"
+    "url": "https://scjgj.chifeng.gov.cn/xxgk/fdzdgknr/qt/zfjd/ccgg/",
+    "page": "index_{n}.html"
   },
   "cq-tl": {
     "province": "重庆",
@@ -179,7 +184,8 @@
     "province": "甘肃",
     "level": "市县",
     "name": "甘肃山丹",
-    "url": "https://shandan.gov.cn/zfxxgk/fdzdgknr/jczwgkbzml/spypjg/jdjcxxcf/"
+    "url": "https://shandan.gov.cn/zfxxgk/fdzdgknr/jczwgkbzml/spypjg/jdjcxxcf/",
+    "page": "index_{n}.html"
   },
   "js": {
     "province": "江苏",
@@ -223,7 +229,8 @@
     "province": "内蒙古",
     "level": "省级",
     "name": "内蒙古",
-    "url": "https://amr.nmg.gov.cn/2025_gk/2025_sjfb/"
+    "url": "https://amr.nmg.gov.cn/2025_gk/2025_sjfb/",
+    "page": "index_{n}.html"
   },
   "cq-qj": {
     "province": "重庆",
@@ -296,7 +303,8 @@
     "province": "山西",
     "level": "市县",
     "name": "长治沁县",
-    "url": "https://www.qinxian.gov.cn/qxxgk/zfxxgk/bmxxgk/chnl3057/chnl3132/gknr002/chnl3635_227416/spaqcj/"
+    "url": "https://www.qinxian.gov.cn/qxxgk/zfxxgk/bmxxgk/chnl3057/chnl3132/gknr002/chnl3635_227416/spaqcj/",
+    "page": "index_{n}.html"
   },
   "gd-dj": {
     "province": "广东",
@@ -330,13 +338,15 @@
     "province": "内蒙古",
     "level": "市县",
     "name": "赤峰巴林右旗",
-    "url": "https://www.blyq.gov.cn/zwgk/xxgkzl/zfxxgknr/zdxxgk_8234/cpaq/"
+    "url": "https://www.blyq.gov.cn/zwgk/xxgkzl/zfxxgknr/zdxxgk_8234/cpaq/",
+    "page": "index_{n}.html"
   },
   "nm-ds": {
     "province": "内蒙古",
     "level": "市县",
     "name": "鄂尔多斯东胜",
-    "url": "https://ds.gov.cn/gk/fdzdgknr/zdlyxx/spaq/cpzl_150834/"
+    "url": "https://ds.gov.cn/gk/fdzdgknr/zdlyxx/spaq/cpzl_150834/",
+    "page": "index_{n}.html"
   },
   "nm-sh": {
     "province": "内蒙古",
@@ -354,19 +364,23 @@
     "province": "上海",
     "level": "市县",
     "name": "上海青浦",
-    "url": "https://www.shqp.gov.cn/cindu/spaqjdccxx/"
+    "url": "https://www.shqp.gov.cn/cindu/spaqjdccxx/",
+    "page": "index_{n}.html",
+    "second": 2
   },
   "nm-wc": {
     "province": "内蒙古",
     "level": "市县",
     "name": "呼和浩特武川",
-    "url": "https://www.wuchuan.gov.cn/zfxxgknew_27916/bmxxgk/xzfzcbm/scjgj/zfxxgknew_27916/fdzdgknr/tzgg/"
+    "url": "https://www.wuchuan.gov.cn/zfxxgknew_27916/bmxxgk/xzfzcbm/scjgj/zfxxgknew_27916/fdzdgknr/tzgg/",
+    "page": "index_{n}.html"
   },
   "nm-qs": {
     "province": "内蒙古",
     "level": "市县",
     "name": "包头青山",
-    "url": "https://qsq.gov.cn/zwgk/fdzdgknr/fd_zdlyxxgk/zdly_spypjg/spypjg_spaqcj/"
+    "url": "https://qsq.gov.cn/zwgk/fdzdgknr/fd_zdlyxxgk/zdly_spypjg/spypjg_spaqcj/",
+    "page": "index_{n}.html"
   },
   "wh-hs-food": {
     "province": "湖北",
@@ -440,7 +454,8 @@
     "province": "北京",
     "level": "市县",
     "name": "北京怀柔",
-    "url": "https://www.bjhr.gov.cn/zwgk/zfxxgkjg/qzfbmdh/qscjgjdh/sczdly/"
+    "url": "https://www.bjhr.gov.cn/zwgk/zfxxgkjg/qzfbmdh/qscjgjdh/sczdly/",
+    "page": "index_{n}.html"
   },
   "yn": {
     "province": "云南",
@@ -453,7 +468,8 @@
     "province": "山西",
     "level": "省级",
     "name": "山西",
-    "url": "https://scjgj.shanxi.gov.cn/zwgk/jgfl/gstg/"
+    "url": "https://scjgj.shanxi.gov.cn/zwgk/jgfl/gstg/",
+    "page": "index_{n}.shtml"
   },
   "ha-zz": {
     "province": "河南",
@@ -500,7 +516,8 @@
     "province": "内蒙古",
     "level": "市县",
     "name": "通辽经开区",
-    "url": "https://kfq.tongliao.gov.cn/zwgk/zfxxgk/fdzdgknr/zdlyxxgk/spaq/jdjc_13849/spscjyjdjc/"
+    "url": "https://kfq.tongliao.gov.cn/zwgk/zfxxgk/fdzdgknr/zdlyxxgk/spaq/jdjc_13849/spscjyjdjc/",
+    "page": "index_{n}.html"
   },
   "zj": {
     "province": "浙江",
@@ -682,7 +699,8 @@
     "province": "重庆",
     "level": "市县",
     "name": "重庆万州",
-    "url": "https://www.wz.gov.cn/bmjz_89642/bm/scjdglj/zwgk_94944/zfxxgkml/jczwgk_150472/spyp_150473/jdjc/jcjgjhcz/sp_/"
+    "url": "https://www.wz.gov.cn/bmjz_89642/bm/scjdglj/zwgk_94944/zfxxgkml/jczwgk_150472/spyp_150473/jdjc/jcjgjhcz/sp_/",
+    "page": "index_{n}.html"
   },
   "qh-hz": {
     "province": "青海",
@@ -701,5 +719,21 @@
     "level": "市县",
     "name": "益阳资阳",
     "url": "https://www.yiyang.gov.cn/yiyang/36457/36467/36513/"
+  },
+  "sc": {
+    "province": "四川",
+    "level": "省级",
+    "name": "四川",
+    "url": "https://scjgj.sc.gov.cn/scsjgj/c104536/list.shtml",
+    "page": "list_{n}.shtml",
+    "second": 2
+  },
+  "tj-dj": {
+    "province": "天津",
+    "level": "市县",
+    "name": "天津东疆",
+    "url": "https://www.dongjiang.gov.cn/channels/25.html",
+    "page": "25_{n}.html",
+    "second": 2
   }
 }
