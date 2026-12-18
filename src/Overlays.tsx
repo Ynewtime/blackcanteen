@@ -1,50 +1,89 @@
-import { useId, useState, type FormEvent } from 'react'
-import { AlertCircle, Ban, Check, Database, Download, ShieldCheck } from 'lucide-react'
+import { useId, useMemo, useState, type FormEvent } from 'react'
+import { AlertCircle, Ban, Check, ChevronDown, Database, Download, ShieldCheck } from 'lucide-react'
 import { byMerchant, dotDate, entities, matches, namesOf, newestRecord, normalized, outlets, reports, recordCount, subjectType, type Outlet } from './catalog.ts'
 import { placeName } from './regions.ts'
 import { reviewedOn, suppliers } from './data/index.ts'
 import type { Link, Subject, Supplier } from './data/schema.ts'
 import { newEntry, type Entry } from './personal.ts'
 import { useApp, type Overlay } from './state.ts'
+import { atlasItems } from './atlas.ts'
+import { csvText, downloadCsv } from './merchantCsv.ts'
+import { projectRows } from './health/exports.ts'
+import { assaysFor } from './health/assays.ts'
+import { GradeKey, HealthDialog } from './health/Health.tsx'
 import { Modal, Status } from './ui.tsx'
 
-function About() {
+function About({grades}:{grades?:boolean}) {
   const { setOverlay } = useApp()
   const close = () => setOverlay(undefined)
-  return <Modal title="数据说明" close={close} footer={<>
+  const rows = atlasItems()
+  const {count, measured} = useMemo(()=>{
+    let count=0, measured=0
+    for (const r of rows) if (r.link) {
+      const tests=assaysFor(r.link)
+      count+=tests.length
+      if (tests.some(t=>t[1])) measured++
+    }
+    return {count,measured}
+  },[rows])
+  const download=()=>downloadCsv(csvText(projectRows(rows)), '黑食堂-逐项检验结果与健康影响-'+reviewedOn+'.csv')
+  return <Modal className="data-notes" title="数据说明" close={close} footer={<>
     {import.meta.env.PROD && location.protocol !== 'file:' &&
       <a className="secondary offline-button" href="/blackcanteen.html" download="黑食堂.html"><Download size={16} />下载离线版</a>}
     <button className="secondary" onClick={close}>知道了</button>
   </>}>
     <div className="about-intro">
       <Database size={20} />
-      <div><b>数据整理于 {dotDate(reviewedOn)}</b>
-        <p>{suppliers.length} 家上游主体 · {outlets.size} 家被抽样商户 · {reports.length} 条事件 · {recordCount} 份不合格样品</p></div>
+      <div>
+        <b>数据整理于 {dotDate(reviewedOn)}</b>
+        <p className="coverage">
+          <span>{recordCount.toLocaleString('zh-CN')} 份不合格样品</span><span>{reports.length.toLocaleString('zh-CN')} 条事件</span>
+          <span>{suppliers.length.toLocaleString('zh-CN')} 家上游主体</span><span>{outlets.size.toLocaleString('zh-CN')} 家受检商户</span>
+        </p>
+        <button className="download-projects" onClick={download} title="导出逐项检验结果与健康影响，含通报和科普来源">
+          <Download size={15}/>导出全部 {count.toLocaleString('zh-CN')} 项检验与影响 CSV
+        </button>
+      </div>
     </div>
     <div className="about-text">
-      <h3>收录了哪些信息？</h3>
-      <p>溯源查询和事件档案只展示公开抽检资料中明确判为不合格的食品样品。每条记录均可查阅通报、抽检表或核查处置原文。资料按条件选录，未收录不代表安全。</p>
-      <p>本轮补录按公告发布日期选取 2023 年 12 月 18 日至 2026 年 12 月 18 日的公开资料，涵盖市场监管总局和地方市监部门的抽检表、核查处置公告与处罚公示。此前核实的历史记录继续保留。</p>
-      <p>表格经程序提取、去重和抽查，核查处置记录逐项对照原文。受检单位分布在内地 31 个省级行政区，部分省份仅有少量记录。没有覆盖全部公告，记录数不能用于地区风险排名。</p>
-      <h3>为什么有些商户查不到？</h3>
-      <p>溯源查询只收录有对应不合格样品的被抽样商户。同一商户有多次抽检时，只展示其中不合格的记录。共用生产商、历史采购或媒体报道都不能单独作为收录依据。</p>
-      <p>检验结论仅适用于所列样品。抽检表中的标称生产商、进口商、供货方和被抽样单位各有不同角色，责任以监管部门的认定为准。中间商仅按通报或追溯材料标明的角色展示。</p>
-      <h3>下游名单能证明什么？</h3>
-      <p>下游名单默认只显示能对应不合格样品的关系。受检单位指抽样所在的企业或门店。经手方参与过这批食品的流转，仅凭经手记录不能认定责任。</p>
-      <p>在「筛选」里选「未证实关联」，可以查看只有往来证据的上下游。选择「全部往来」还可查看同一家下游的其他交易。财报中的公司交易不能证明某家门店收到问题批次。下游名单不参与批量拉黑。</p>
-      <p>当前供货须有能覆盖核查日的履约证据或明确在供确认。近期供货指核查日往前六个月内有明确记录，历史供货记录早于该时段。日期未披露或横跨分界日时归为时间待核。停采或闭店指资料记载的当时情况。单次购进、签约入围、销售额或品牌合作介绍都不能证明今天仍在供货。</p>
-      <h3>如何看溯源地图？</h3>
-      <p>点选省、市、区县下钻，或选择「框选」后拖动，按地区中心点筛选。图标标注选中记录的各方，按行政区聚合。商标只关联该样品。上下游位于同一地区时，记录不重复计数。虚线表示抽检列名或公司层面交易，不能证明直接供货。</p>
-      <h3>地区和日期怎么读？</h3>
-      <p>首页的地区可按商户或供应商所在地筛选。下游名单按下游企业或门店所在地筛选，选省份后可继续选城市和区县。直辖市直接选区县。只披露到省的记录不计入具体城市。连锁品牌按被抽样门店分开统计。食品类别优先按每份样品划分，类型按公开名称和公告信息整理。</p>
-      <p>供应商按事件披露日排序，商户按购销、批次或通报所列日期排序，区间取末期。“批次”沿用抽检表的生产、加工、购进日期或批号。排序不代表风险高低，同一商户的多个样品合并计数。</p>
-      <h3>怎样只看具体买过的商户？</h3>
-      <p>打开「筛选」，选择「小店与摊位」和「购销记录」。如需同时查看商超和餐饮，改选「门店与摊位」。购销依据包括监管部门核查的票据、交易披露及同时列明供应商和购进日期的表格。经过中间商时，请展开供货路径。</p>
-      <p>下游名单的 CSV 按供应商与下游的组合统计，每对一行。时间线逐笔列出记录，其他订单不会套用抽检结论。「复制筛选链接」会带上查询词、筛选条件和排序。两者都不包含个人标记或备注。部分 PDF 文件较大，可先查对应通告和序号。</p>
-      <h3>个人黑名单如何保存？</h3>
-      <p>拉黑、手动添加和备注保存在当前浏览器。旧版个人标记会保留在你的清单中，不代表该商户有抽检不合格记录。跨设备请使用导出和导入。批量拉黑仅加入你勾选的条目，今后新增的商户不会自动加入。</p>
-      <h3>没有网络时怎么查？</h3>
-      <p>离线版是独立的 HTML 文件，用浏览器打开即可搜索本次收录的资料。查看原文需要联网。离线版不含个人数据，与在线版的黑名单相互独立。</p>
+      <details className="topic" open={grades}>
+        <summary>健康影响怎么看？<ChevronDown size={16}/></summary>
+        <div className="grade-guide"><GradeKey/></div>
+        <p>点样品旁的等级，逐项查看检验结果、可能影响、适用条件和依据。{measured.toLocaleString('zh-CN')} 份样品已收录具体结果，其他样品保留可核实的项目或结论。</p>
+      </details>
+      <details className="topic" open={!grades}>
+        <summary>收录了哪些信息？<ChevronDown size={16}/></summary>
+        <p>只展示公开抽检中明确判为不合格的样品。可查通报、抽检表或核查处置原文。未收录不代表安全。</p>
+        <p>本轮补录选取 2023 年 12 月 18 日至 2026 年 12 月 18 日市场监管总局和地方市场监管部门公开的资料，另保留此前核实的历史记录。</p>
+        <p>表格经程序提取、去重和抽查，核查处置记录逐项对照原文。受检单位分布在内地 31 个省级行政区。没有覆盖全部公告，记录数不能用于地区风险排名。</p>
+      </details>
+      <details className="topic">
+        <summary>为什么有些商户查不到？<ChevronDown size={16}/></summary>
+        <p>溯源查询只列有不合格样品的被抽样商户。共用生产商、历史采购或媒体报道都不能单独作为收录依据。连锁品牌按受检门店分别统计。</p>
+        <p>检验结论仅适用于所列样品，不能推及其他批次或整个品牌。生产商、进口商、供货方、经手方和被抽样单位的责任以监管部门认定为准。</p>
+      </details>
+      <details className="topic">
+        <summary>供过货，能证明收到问题批次吗？<ChevronDown size={16}/></summary>
+        <p>下游名单默认只显示有问题批次依据的关系。受检单位是抽样所在的企业或门店。经手方参与过这批食品的流转，仅凭经手记录不能认定责任。</p>
+        <p>在筛选中选「未证实关联」看只有往来证据的上下游，「全部往来」还包含同一客户的其他交易。财报不能证明某家门店收到问题批次。</p>
+        <p>当前供货须有能覆盖核查日的履约证据或明确在供确认。近六个月有明确记录的归为近期供货，更早的归为历史供货。日期缺失或横跨分界日时标记为时间待核。停采或闭店指资料记载的当时情况。</p>
+      </details>
+      <details className="topic">
+        <summary>如何查购销记录和所在地区？<ChevronDown size={16}/></summary>
+        <p>在查询页的筛选中选「小店与摊位」和「购销记录」。如需同时查看商超和餐饮，可改选「门店与摊位」。购销依据包括核查票据、交易披露和同时列明供应商与购进日期的表格。经过中间商时，可展开供货路径。</p>
+        <p>查询页可分别筛选商户或供应商所在地，下游名单按下游所在地筛选。选省后可选城市和区县，直辖市直接选区县。只披露到省的记录不计入具体城市。</p>
+        <p>地图可点选地区下钻，或选择「框选」拖动。按行政区中心点聚合，不代表门店精确位置。同一条记录在同一地区只计一次。虚线表示抽检列名或公司层面交易。</p>
+      </details>
+      <details className="topic">
+        <summary>日期、排序和导出怎么读？<ChevronDown size={16}/></summary>
+        <p>供应商按披露日期排序，商户按购销、批次或通报日期排序，区间取末期。「批次」沿用抽检表的生产、加工、购进日期或批号。排序与风险高低无关。</p>
+        <p>查询页按样品导出，下游名单按供应商与下游的组合导出，时间线逐笔列出记录。筛选链接含查询词、筛选条件和排序。公开数据导出和分享均不含个人标记或备注。</p>
+      </details>
+      <details className="topic">
+        <summary>黑名单保存在哪里？能离线查吗？<ChevronDown size={16}/></summary>
+        <p>个人标记和备注保存在当前浏览器，跨设备可导出和导入。手动添加或旧版保留的条目可能没有不合格记录。批量拉黑只加入勾选项，不会自动添加新商户。</p>
+        <p>用浏览器打开下载的 HTML 文件即可离线查阅，查看外部原文需要联网。离线版不含个人数据，与在线版的黑名单相互独立。</p>
+      </details>
     </div>
   </Modal>
 }
@@ -167,7 +206,8 @@ function ImportConfirm({ items }: { items: Entry[] }) {
 
 export function OverlayDialog({ overlay }: { overlay: Overlay }) {
   switch (overlay.type) {
-    case 'about': return <About />
+    case 'health': return <HealthDialog key={overlay.sample.id+'/'+(overlay.project??'')} sample={overlay.sample} project={overlay.project} />
+    case 'about': return <About grades={overlay.grades} />
     case 'batch': return <Batch supplier={overlay.supplier} />
     case 'selection': return <Batch partners={overlay.partners} />
     case 'edit': return <EntryEditor entry={overlay.entry} />

@@ -1,4 +1,5 @@
 import { useWindow } from './useWindow.tsx'
+import { ImpactButton } from './health/Health.tsx'
 import { sampleContext } from './sampleContext.ts'
 import { useState } from 'react'
 import { CalendarDays, ChevronDown, FileText, Handshake, ListFilter, Store } from 'lucide-react'
@@ -26,6 +27,7 @@ function DateLabel({ edge, published }: {edge: TraceEdge; published: boolean}) {
 function Event({edge, published, select}: {edge: TraceEdge; published: boolean; select: () => void}) {
   const [open, set] = useState(false)
   const context = edge.trade && sampleContext(edge.trade)
+  const inspected=edge.samples?.[0] ?? (context && context.role!=='unlinked' ? context.sample : undefined)
   const source = edge.record?.refs[0] ?? edge.samples?.[0].sources[0]
   return <li className={'chron-entry' + (open ? ' expanded' : '')}>
     <DateLabel edge={edge} published={published} />
@@ -45,6 +47,7 @@ function Event({edge, published, select}: {edge: TraceEdge; published: boolean; 
             {context.shortLabel}</span>}
           {(!edge.trade || published) && <span> · {edge.when}{published && edge.via && edge.trade ? ' ' + edge.basis : ''}</span>}
         </div>
+        {inspected && !open && <ImpactButton link={inspected} variant="compact"/>}
         {source && <a href={source.url} target="_blank" rel="noopener noreferrer" title={source.title}>
           <FileText size={14}/>{source.publisher.split('（')[0]}{!published && edge.trade ? ' · ' + dotDate(edge.disclosed) + ' 披露' : ''}
         </a>}

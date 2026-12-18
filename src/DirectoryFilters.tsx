@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { MapPin, RotateCcw } from 'lucide-react'
+import { GradeFilter } from './health/Health.tsx'
 import { categoryOptions } from './Filters.tsx'
 import { dotDate, index } from './catalog.ts'
 import { suppliers } from './data/index.ts'
@@ -64,7 +65,8 @@ export function DirectoryFilters({ f, close, apply }: {
   const audit = draft.view==='reviews'
   const range:Range = scope==='tested'||scope==='handled' ? 'linked' : scope
   const change = (patch:Partial<DirectoryFilter>) => setDraft(prev=>({...prev,...patch}))
-  const countFor = (scope:DirectoryScope) => audit ? scopedRows(scope).length : matchingRows({...draft,scope}).length
+  const scopePatch=(scope:DirectoryScope)=>({scope,grade:scope==='unlinked'?'':draft.grade} as const)
+  const countFor = (scope:DirectoryScope) => audit ? scopedRows(scope).length : matchingRows({...draft,...scopePatch(scope)}).length
   const count = countFor(scope)
   const reset = () => setDraft({...defaultDirectory,view:f.view})
   const rows = scopedRows(scope)
@@ -75,7 +77,7 @@ export function DirectoryFilters({ f, close, apply }: {
     .sort((a,b)=>byName(a.label,b.label))]
   const incidentOptions = index.get(draft.supplier)?.events.filter(e=>draft.incident===e.date || rows.some(r=>
     r.supplier.id===draft.supplier && r.records.some(s=>s.sample?.date===e.date))) ?? []
-  const categoryList = categoryOptions.filter(o=>!o.value||draft.category===o.value||rows.some(r=>r.supplier.category===o.value))
+  const categoryList = categoryOptions.filter(o=>!o.value||draft.category===o.value||rows.some(r=>r.records.some(s=>(s.category??r.supplier.category)===o.value)))
   const kindOptions = [{value:'',label:'全部业态'}, ...Object.entries(kinds).map(([value,label])=>({value,label}))]
   const timingOptions = [{value:'',label:'全部时间依据'}, ...Object.entries(timeKinds)
     .filter(([key])=>key===draft.timing||rows.some(r=>r.records.some(s=>s.timing===key))).map(([value,label])=>({value,label}))]
@@ -90,10 +92,10 @@ export function DirectoryFilters({ f, close, apply }: {
         <h3>关联范围<span>{audit ? '全部供货关系数' : '符合其他条件的关系数'}</span></h3>
         <div className="range-choices" role="group" aria-label="抽检关联">
           {ranges.map(key=><button type="button" key={key} aria-pressed={range===key}
-            onClick={()=>change({scope:key})}><span>{key==='linked'?'问题批次':scopeLabels[key]}</span>
+            onClick={()=>change(scopePatch(key))}><span>{key==='linked'?'问题批次':scopeLabels[key]}</span>
             <b>{countFor(key)}</b></button>)}
         </div>
-        <p>{intro[range]}</p>
+        <p>{intro[range]}{draft.grade && ' 切到未证实关联时将取消影响等级。'}</p>
       </section>
       {audit && range==='linked' && <Field name="下游角色">
         <SelectControl label="下游角色" value={scope} options={roles.map(r=>({...r,count:countFor(r.value)}))}
@@ -120,6 +122,10 @@ export function DirectoryFilters({ f, close, apply }: {
             <SelectControl label="上游食品品类" value={draft.category} options={categoryList}
               onChange={category=>change({category})}/>
           </Field>
+          {range!=='unlinked' && <Field name="健康影响等级" wide>
+            <GradeFilter value={draft.grade} onChange={grade=>change({grade})}/>
+            {draft.grade && <small>仅筛选有对应样品的记录，每份按最需关注的一项归类。</small>}
+          </Field>}
           {(draft.incident || incidentOptions.length>1) && <Field name="对应通报" wide>
             <SelectControl label="对应通报" value={draft.incident}
               options={[{value:'',label:'不限通报日期'}, ...incidentOptions.map(e=>({value:e.date,label:dotDate(e.date)+' · '+e.title}))]}

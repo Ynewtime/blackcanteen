@@ -1,3 +1,5 @@
+import { noticeRole } from './data/schema.ts'
+import { impactFields, impactHeaders } from './health/impact.ts'
 import { hasTrade, type Outlet } from './catalog.ts'
 import { intermediaries, reviewedOn } from './data/index.ts'
 
@@ -17,7 +19,7 @@ export function merchantCsv(partners: Outlet[]) {
   const rows = [[
     '商户名称', '主体全称', '类型', '省级', '城市', '区县', '公开地点', '上游企业', '中间环节（通报列明）',
     '商品', '商标', '记录时间', '依据', '有明确购销记录', '该样品抽检结果', '抽样编号', '来源定位',
-    '记录说明', '披露日期', '来源', '原文链接', '补充来源链接', '收录说明', '上游角色', '上游省级', '上游城市', '上游区县', '检验项目或结论', '受检方处置',
+    '记录说明', '披露日期', '来源', '原文链接', '补充来源链接', '收录说明', '上游角色', '上游省级', '上游城市', '上游区县', '检验项目或结论', '受检方处置', ...impactHeaders,
   ]]
   for (const p of partners) {
     for (const link of p.incoming) {
@@ -32,9 +34,9 @@ export function merchantCsv(partners: Outlet[]) {
         sources.map(s => s.publisher + '《' + s.title + '》').join(' / '),
         sources[0].url, sources.slice(1).map(s => s.url).join(' '),
         '公开资料选录至 ' + reviewedOn + '。检验结论仅限所列样品。中间环节仅供溯源，不能据此认定责任。',
-        link.origin==='label' || supplier.labelledProducer ? '标称生产商' : hasTrade(link) ? '列明供货方' : '关联上游',
+        noticeRole(supplier,link) || (hasTrade(link) ? '列明供货方' : '关联上游'),
         supplier.place.province, supplier.place.city, supplier.place.district,
-        link.issue || link.finding || supplier.events.find(e=>e.date===link.eventDate)?.title || '', link.outcome || '',
+        link.issue || link.finding || supplier.events.find(e=>e.date===link.eventDate)?.title || '', link.outcome || '', ...impactFields([link]),
       ])
     }
   }

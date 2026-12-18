@@ -100,9 +100,17 @@ export type Supplier = Subject & {
   scope?: string
   /** The published inspection names this entity as the labelled producer. */
   labelledProducer?: boolean
+  labelledImporter?: boolean
   /** Newest first. A link need not concern any of these problem batches. */
   events: [Incident, ...Incident[]]
   links: Link[]
+}
+
+/** Roles printed in the notice imply no direct trade or assignment of blame. */
+export function noticeRole(s:Supplier, l?:Link) {
+  if (s.labelledImporter) return '标称进口商'
+  if (s.labelledProducer || l?.origin==='label') return '标称生产商'
+  return ''
 }
 
 export function source(publisher: string, date: string, title: string, url: string): Source {

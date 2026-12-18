@@ -57,6 +57,8 @@ function EntityName({edge, upstream}: {edge: TraceEdge; upstream: boolean}) {
   </div>
 }
 
+import { ImpactButton } from './health/Health.tsx'
+
 function EvidenceColumn({ edge, reverse, pivot, outside, scope }:{scope?:DirectoryScope; edge:TraceEdge; reverse:boolean; pivot:()=>void; outside:number}) {
   return <div className="trace-proof-pane" key={edge.key} role="region" aria-label="所选关系的原文与路径" tabIndex={0}>
     <TraceEvidence edge={edge} reverse={reverse} pivot={pivot} outside={outside} scope={scope}/>
@@ -125,7 +127,8 @@ export function TraceViews({mode,rows,focus,pivot,onSelect,scope}: Props) {
         <button className="trace-turn" onClick={turn}><ArrowRightLeft size={15}/>{reverse ?
           trade ? '从供应商查' : '从上游查' : trade ? '从下游查' : '从商户查'}</button>
       </header>
-      {active.trade && <SampleNotice row={active.trade}/>}
+      {active.trade ? <SampleNotice row={active.trade} cited={active.record?.refs[0].url}/> :
+        <div className="sample-mobile"><ImpactButton link={active.samples[0]} variant="card"/></div>}
       <div className="trace-stage-body" ref={rails}>
         {list ? <>
           <div className="trace-rail rail-one">

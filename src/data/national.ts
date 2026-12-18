@@ -1,3 +1,4 @@
+import { assayVerdict } from '../health/assays.ts'
 import release from './national.json' with { type: 'json' }
 import type { Art, Category, Incident, Link, Partner, Place, Source, Supplier } from './schema.ts'
 import type { Citation, CustomerKind, Review, Supply } from './downstream/schema.ts'
@@ -68,7 +69,7 @@ for (const [rowId, source, primaryLocator, fragment, id, targetId, origin, when,
   const eventDate = refs[0].date
   const trade = origin !== 'label'
   const dayKnown = dateType === '购进' || dateType === '收货'
-  const assessment = issue.startsWith('检出') ? issue+'，判定不合格' : issue+'不合格'
+  const assessment = assayVerdict(rowId,issue)
   const finding = item + ' · ' + assessment
   const period = when.replaceAll('-', '.') + ' ' + dateType
   const buying = dayKnown ? '' : '未单列供货日期。'

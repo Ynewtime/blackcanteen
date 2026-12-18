@@ -7,7 +7,7 @@ export function merchant(id: string, name: string, fullName: string, kind: Partn
 
 /** A sample only establishes the names and the result in the relevant row. */
 export function sampleRow(target: Partner, date: string, item: string, ref: Source, locator: string,
-  details: Partial<Pick<Link, 'sampleId' | 'note' | 'mark' | 'eventDate'>> = {}): Link {
+  details: Partial<Pick<Link, 'sampleId' | 'note' | 'mark' | 'eventDate' | 'sources'>> = {}): Link {
   const failed = !!details.eventDate
   return {
     target,

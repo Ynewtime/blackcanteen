@@ -138,8 +138,29 @@ dialog::backdrop { background: rgba(28,29,24,.34); backdrop-filter: blur(3px) }
 .about-intro { align-items: flex-start; background: #f7f7f3; padding: 17px; border-radius: 12px; gap: 12px }
 .about-intro svg { color: var(--accent-text); margin-top: 3px }
 .about-intro p { color: var(--muted); font-size: .875rem; margin-top: 4px }
-.about-text h3 { font-size: 1.0625rem; margin: 21px 0 6px }
-.about-text p + p { margin-top: 10px }
+.about-text { margin:12px 0 17px }
+.about-text .topic { border-bottom:1px solid var(--hairline) }
+.about-text .topic > summary {
+  display:flex; justify-content:space-between; align-items:center; gap:8px; padding:13px 0;
+  font-size:.975rem; line-height:1.5; font-weight:610; list-style:none; cursor:pointer;
+}
+.about-text summary::-webkit-details-marker { display:none }
+.about-text .topic > summary svg { color:var(--muted) }
+.about-text .topic[open] > summary { color:#23594d; padding-bottom:8px }
+.about-text .topic[open] > summary svg { transform:rotate(180deg) }
+.about-text .topic[open] { padding-bottom:14px }
+.about-text .topic p,.about-text .grade-guide { font-size:.9rem; color:var(--ink-soft); line-height:1.75 }
+.about-text p + p,.about-text .grade-guide + p { margin-top:8px }
+.about-intro .coverage { display:grid; grid-template-columns:auto auto; gap:3px 18px; width:fit-content; margin:7px 0 1px; font-variant-numeric:tabular-nums }
+.about-intro:has(.download-projects) { padding-bottom:8px }
+.download-projects { display:flex; align-items:center; gap:6px; min-height:37px; color:#225748; font-weight:570; font-size:.86rem; text-align:left }
+.download-projects:hover { text-decoration:underline }
+.download-projects svg { margin:0; color:inherit }
+@media (max-width:465px) {
+  .about-intro>svg { display:none }
+  .about-intro .coverage { gap:2px 10px; font-size:.82rem }
+  .download-projects { font-size:.8rem }
+}
 .batch-warning { padding: 13px 14px; align-items: flex-start; background-color: #fff5e9; color: #8a4b21; font-size: .875rem; border-radius: 10px; line-height: 1.75 }
 .batch-warning svg { margin-top: 3px }
 .batch-warning.safe, .matched-target { color: #28664b; background: #ecf5ed }

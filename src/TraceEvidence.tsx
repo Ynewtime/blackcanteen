@@ -1,5 +1,6 @@
 import { SampleNotice, Connection } from './SampleNotice.tsx'
-import { sampleContext } from './sampleContext.ts'
+import { sampleKey } from './health/assays.ts'
+import { sampleContext, sampleFor } from './sampleContext.ts'
 import { BookOpen, ChevronDown, ExternalLink, FileSearch, MapPin, Network, Store } from 'lucide-react'
 import { dotDate } from './catalog.ts'
 import { RecordDetails } from './Detail.tsx'
@@ -10,13 +11,13 @@ import { edgeStatus, type TraceEdge } from './tracing.ts'
 import { useApp } from './state.ts'
 import { BlockButton } from './ui.tsx'
 
-export function Observation({ item }: { item: Supply }) {
+export function Observation({ item,compact=false }: { item: Supply; compact?:boolean }) {
   const note = timingNote(item)
   return <div className="flow-proof">
     <p><b>{whenLabel(item)} · {item.basis}</b>{item.context && <span>{item.context}</span>}</p>
-    <p>{item.product}{item.sample && <span className={'observation-role role-label ' + item.sample.role}>
-      {item.sample.role === 'tested' ? '受检样品对应这笔进货' : '通报列明经手这批食品'}</span>}</p>
-    <p>{item.note}{note && <span className="trace-note">{note}</span>}</p>
+    {!compact && <p>{item.product}{item.sample && <span className={'observation-role role-label ' + item.sample.role}>
+      {item.sample.role === 'tested' ? '受检样品对应这笔进货' : '通报列明经手这批食品'}</span>}</p>}
+    <p>{!compact && item.note}{note && <span className="trace-note">{note}</span>}</p>
     <CitationList item={item}/>
   </div>
 }
@@ -52,12 +53,20 @@ export function TraceEvidence({ edge, reverse, close, pivot, outside, scope }: P
   const preview = trade && !!pivot
   const sale = record?.sale
   const heading = reverse ? supplier.fullName : target.full
-  const batch = !trade && supplierRows(supplier.id).find(r=>r.records.some(item=>
-    item.sample?.role==='tested' && edge.samples.some(link=>link.eventDate===item.sample?.date && link.target.id===item.sample?.target)))
+  const batch = !trade && supplierRows(supplier.id).find(r=>r.records.some(item=>{
+    const l=sampleFor(item)
+    return l && item.sample?.role==='tested' && edge.samples.some(other=>sampleKey(l)===sampleKey(other))
+  }))
   const timeLabel = trade ? edge.basis : '通报披露'
+  // The selected inspection already identifies the product and its date.
+  // Retain independent dates, other transactions and intermediary roles.
+  const shown=record && sampleFor(record)
+  const sameTime=record?.sample?.role==='tested' && record.when && shown?.period.startsWith(when+' ') && /购进|收货/.test(shown.period)
+  const facts=preview && (!sameTime || edge.via || record!==trade.latest || sale)
   function inspect() {
     close?.()
-    open({ side: 'supplier', id: supplier.id, date: trade ? sampleContext(trade).incident.date : edge.samples[0].eventDate })
+    const link=trade ? sampleContext(trade).sample : edge.samples[0]
+    open({side:'supplier',id:supplier.id,date:link.eventDate,sample:sampleKey(link)})
   }
   return <section className="trace-evidence" aria-label={sale ? '交易凭据' : trade ? '供货凭据' : '抽检凭据'} key={edge.key}>
     <header>
@@ -73,7 +82,7 @@ export function TraceEvidence({ edge, reverse, close, pivot, outside, scope }: P
       </div>
     </header>
     {trade && <>
-      {(!preview || close) && <SampleNotice row={trade}/>}
+      {(!preview || close) && <SampleNotice row={trade} cited={preview?primary?.url:undefined}/>}
       <Connection row={trade} reverse={reverse}/>
     </>}
     <ol className={'trace-steps' + (sale ? ' reported' : '')}>
@@ -81,23 +90,23 @@ export function TraceEvidence({ edge, reverse, close, pivot, outside, scope }: P
       {edge.via && <li><span>经手方</span><strong>{record?.via || edge.via}</strong></li>}
       <li><span>{sale ? '财报客户' : trade ? '下游' : '被抽样方'}</span><strong>{target.full}</strong></li>
     </ol>
-    {preview && <dl className="trace-facts">
+    {facts && <dl className="trace-facts">
       {sale ? <>
         <div><dt>销售期间</dt><dd>{when}</dd></div>
         <div><dt>销售额</dt><dd>{sale.amount} 元</dd></div>
         <div><dt>品项明细</dt><dd>未披露具体商品和门店</dd></div>
-      </> : <div><dt>{record.sample ? '对应商品' : '商品'}</dt><dd>{edge.product}</dd></div>}
+      </> : !shown && <div><dt>商品</dt><dd>{edge.product}</dd></div>}
       {edge.via && <div><dt>经手方</dt><dd>{record.via}</dd></div>}
-      {!sale && <div><dt>{record.sample ? '对应时间' : '供货时间'}</dt><dd>{when}<small>{timeLabel}</small></dd></div>}
+      {!sale && !sameTime && <div><dt>{record.sample ? '对应时间' : '供货时间'}</dt><dd>{when}<small>{timeLabel}</small></dd></div>}
       {record !== trade.latest && <div><dt>最近往来</dt><dd>{whenLabel(trade.latest)} · {trade.latest.product}
         <small>与上述抽检分开记录</small></dd></div>}
     </dl>}
     {!trade && !!pivot && <p className="trace-date"><b>{when}</b><span>{timeLabel}</span></p>}
-    {primary && !!pivot && <a href={primary.url} className="trace-origin" target="_blank" rel="noopener noreferrer" title={primary.title}>
+    {preview && primary && <a href={primary.url} className="trace-origin" target="_blank" rel="noopener noreferrer" title={primary.title}>
       {primary.publisher.split('（')[0]}<ExternalLink size={14}/>{trade && <span>{dotDate(primary.date)} 披露</span>}
     </a>}
     {preview && <div className="trace-summary">
-      {!sale && <p>{record.note}</p>}
+      {!sale && (!record.sample?.rowId || trade.records.length>1 || record.sample.role!=='tested') && <p>{record.note}</p>}
       {record.timing !== 'window' && timingNote(record) && <p className="trace-note">{timingNote(record)}</p>}
       <details>
         <summary>原文与定位 · {record.refs.length}<ChevronDown size={15}/></summary>
@@ -120,13 +129,13 @@ export function TraceEvidence({ edge, reverse, close, pivot, outside, scope }: P
       close?.()
       go('downstream', { view:'graph', scope, pivot: reverse ? 'up' : 'down', focus:edge.key })
     }}><Network size={15} />{reverse ? '查看该上游全部 ' + outside + ' 个下游' : '查看该下游全部 ' + outside + ' 家供应商'}</button>}
-    {trade ? !preview && trade.records.map((item,i) => <Observation item={item} key={i} />)
+    {trade ? !preview && trade.records.map((item,i) => <Observation item={item} compact={trade.records.length===1 && item.sample?.role==='tested' && !!item.sample.rowId} key={i} />)
       : edge.samples.map((link,i) => <RecordDetails link={link} supplier={supplier} key={i} />)}
     <div className="trace-evidence-actions">
       <button className="subtle" onClick={inspect}><BookOpen size={16} />查看上游抽检档案</button>
       {!trade && <>
         <button className="subtle" onClick={() => {
-          close?.(); open({ side: 'partner', id: edge.shop.id })
+          close?.(); open({ side: 'partner', id: edge.shop.id,sample:sampleKey(edge.samples[0]) })
         }}><Store size={16}/>查看商户档案</button>
         {batch && <button className="subtle" onClick={() => {
           close?.(); go('downstream', { view:'graph', supplier:supplier.id, focus:batch.key,

@@ -112,7 +112,7 @@ test('every sample and every trade occurrence appears exactly once on the map',(
   assert.equal(rowsFor({}).rows.length,counts.samples)
   assert.equal(rowsFor({range:'linked'}).rows.length,582)
   assert.equal(rowsFor({range:'other'}).rows.length,63)
-  assert.equal(rowsFor({range:'labels'}).rows.length,1583)
+  assert.equal(rowsFor({range:'labels'}).rows.length,1593)
   assert.ok(all.every(r=>r.points.some(p=>p.path.length)))
   for(const r of all) {
     assert.equal(matchScope(r,'other'),!r.link)

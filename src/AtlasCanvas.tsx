@@ -49,15 +49,19 @@ function arc(p:DrawPoint,q:DrawPoint) {
   const ratio=Math.min(.54,82/Math.max(1,Math.hypot(dx,dy)))
   return 'M'+p.x+' '+p.y+'Q'+((q.x+p.x)/2-dy*ratio)+' '+((q.y+p.y)/2+dx*ratio)+' '+q.x+' '+q.y
 }
+import { assessment } from './health/impact.ts'
+import { GradeTag, Project } from './health/Health.tsx'
+
 function Preview({group,row:r}:{group:AreaGroup;row:AtlasItem}) {
   if (!r) return null
   const last=r.points.at(-1)!
   return <>
     <div><strong>{group.name}</strong><span>{group.items.length} 条记录</span></div>
     <b><FoodArt art={r.link?.art??r.supplier.art}/>{r.product}</b>
+    {r.link && <span className="preview-grade"><GradeTag grade={assessment(r.link).primary.grade}/><Project link={r.link}/></span>}
     <span>{r.supplier.name}</span>
     <small>{r.orders.length && !r.orders[0].sale?<ArrowRight size={13}/>:<Link2 size={13}/>}
-      {r.labelled?'标称生产关联':r.link?'同批次记录':'未证实关联问题批次'}</small>
+      {r.labelled?(r.supplier.labelledImporter?'标称进口关联':'标称生产关联'):r.link?'同批次记录':'未证实关联问题批次'}</small>
     <span>{last.name}</span>
   </>
 }
@@ -239,7 +243,7 @@ function Canvas({pick,area,groups,chosen,geo,layer,change}:Props & {geo:MapLevel
     {boxMode && <span className="brush-help" role="status">拖动框选地区中心点</span>}
     {hover && hovered && preview && !boxMode ? <div className="map-preview" style={{
       width:tipWidth,left:clamp(hover.x+(hover.x>view.w/2?-tipWidth-17:17),6,view.w-tipWidth-6),
-      top:clamp(hover.y-57,6,view.h-205)}}>
+      top:clamp(hover.y-57,6,view.h-245)}}>
       <Preview group={hovered} row={preview}/>
     </div> : null}
     {!boxMode && (geo.approximate || focus || !canPick || layer!=='any') && <div className="atlas-scale-note">

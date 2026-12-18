@@ -21,6 +21,8 @@ import './workbench.css'
 import './sampleNotice.css'
 import './directoryFilters.css'
 import './atlas.css'
+import './health/health.css'
+import './experience.css'
 
 function Masthead() {
   const { page, go, setOverlay, entries } = useApp()
@@ -48,7 +50,7 @@ function Masthead() {
 function App() {
   const state = useAppState()
   const { page, focus, overlay, homeVersion, writable, setOverlay } = state
-  const title = (focus && entities.get(focus.id)?.name) ??
+  const title = overlay?.type==='health' ? overlay.sample.product+'的健康影响' : (focus && entities.get(focus.id)?.name) ??
     (page === 'downstream' ? '下游企业名单' : page === 'map' ? '溯源地图' : page === 'events' ? '事件档案' : page === 'list' ? '我的黑名单' : '食品安全溯源')
   useEffect(() => {
     document.title = title + ' · 黑食堂'

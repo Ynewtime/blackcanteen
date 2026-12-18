@@ -1,5 +1,7 @@
 import { inLocation, locationKeys, locationTerms } from './directoryRegions.ts'
-import { sampleRole, sampleSummary, type Scope } from './sampleContext.ts'
+import { assessment, impactFields, impactHeaders, matchesGrade } from './health/impact.ts'
+import { asGrade, type Grade } from './health/profiles.ts'
+import { sampleFor, sampleRole, sampleSummary, type Scope } from './sampleContext.ts'
 import type { TimelineFilters, TraceMode } from './tracing.ts'
 import { categories, dotDate, index, matches, namesOf } from './catalog.ts'
 import { byName } from './regions.ts'
@@ -165,6 +167,7 @@ export const coverages = { known: '已查到下游', missing: '未确认下游' 
 
 export type DirectoryFilter = TimelineFilters & {
   scope: DirectoryScope
+  grade: Grade | ''
   category: Category | ''
   pivot: 'up' | 'down'
   focus: string
@@ -175,7 +178,7 @@ export type DirectoryFilter = TimelineFilters & {
 }
 export const defaultDirectory: DirectoryFilter = {
   axis: 'trade', direction: 'newest', year: '',
-  scope: defaultScope, category: '', pivot: 'up', focus: '', q: '', supplier: '', incident:'', kind: '', region: '', status: '', sort: 'latest', view: 'list', coverage: '', timing: '',
+  scope: defaultScope, grade:'', category: '', pivot: 'up', focus: '', q: '', supplier: '', incident:'', kind: '', region: '', status: '', sort: 'latest', view: 'list', coverage: '', timing: '',
 }
 
 export function directoryHash(fields: Partial<DirectoryFilter> = {}) {
@@ -203,6 +206,7 @@ export function parseDirectory(hash: string): DirectoryFilter | undefined {
     || !['trade','published'].includes(next.axis) || !['newest','oldest'].includes(next.direction)
     || (next.year && !/^(?:20\d{2}|unknown)$/.test(next.year))
     || (next.view !== 'timeline' && (next.year || next.axis !== 'trade' || next.direction !== 'newest'))
+    || (next.grade && (!asGrade(next.grade) || next.scope==='unlinked' || next.view==='reviews'))
     || (next.category && !categories.includes(next.category))
     || !['up','down'].includes(next.pivot)
     || (next.focus && !relationships.some(row => row.key === next.focus))
@@ -228,10 +232,10 @@ const sorts: Record<DirectoryFilter['sort'], (a: Relation, b: Relation) => numbe
 function inspectionTerms(s:Supply) {
   if (!s.sample) return []
   const supplier = index.get(s.id)!
-  const link = supplier.links.find(l=>l.eventDate===s.sample?.date && l.target.id===s.sample?.target && (!s.sample?.rowId || s.sample.rowId===l.rowId))
+  const link = sampleFor(s)
   if (!link) return []
   const title = link.finding ?? supplier.events.find(e=>e.date===link.eventDate)?.title
-  return [title, link.mark, link.sampleId, link.locator, link.eventDate, scopeLabels[s.sample.role]]
+  return [title, ...assessment(link).terms, link.mark, link.sampleId, link.locator, link.eventDate, scopeLabels[s.sample.role]]
 }
 
 export function directoryRows(f: DirectoryFilter) {
@@ -245,8 +249,8 @@ export function directoryRows(f: DirectoryFilter) {
     if (f.supplier && supplier.id !== f.supplier) return []
     if (f.kind && latest.kind !== f.kind) return []
     if (!inLocation(latest.place, f.region)) return []
-    if (!f.q.trim() && !f.timing && !f.incident && !f.category) return [row]
-    const found = records.filter(s => (!f.category || (s.category ?? supplier.category) === f.category) && (!f.incident || s.sample?.date===f.incident) &&
+    if (!f.q.trim() && !f.timing && !f.incident && !f.category && !f.grade) return [row]
+    const found = records.filter(s => (!f.grade || matchesGrade(sampleFor(s),f.grade)) && (!f.category || (s.category ?? supplier.category) === f.category) && (!f.incident || s.sample?.date===f.incident) &&
       (!f.timing || s.timing === f.timing) && matches(f.q,
       ...namesOf(supplier), s.category ?? supplier.category, s.name, s.full, ...locationTerms(s.place), kinds[s.kind],
       s.product, s.via, s.basis, s.sale && '财报客户 公司销售额', s.sale?.brand, ...inspectionTerms(s)))
@@ -289,7 +293,7 @@ export const method = '人工核查至 ' + reviewedOn + '。近期供货指 ' + 
 export function directoryCsv(rows: Relation[]) {
   const header = ['供应商', '下游名称', '下游全称或品牌', '业态', '下游地区', '关系状态', '筛选范围内最近记录时间', '时间含义',
     '中间商', '商品或记录范围', '其他时间信息', '供货说明', '主要来源', '主要来源日期', '原文定位', '原文链接', '补充来源', '资料条数', '同一关系的其他记录', '状态依据',
-    '与不合格样品的关系', '关联说明', '上游收录原因（限该样品）', '实际受检单位', '抽检样品所列时间', '抽检披露日', '抽检原文定位', '抽检原文', '核查说明']
+    '与不合格样品的关系', '关联说明', '上游收录原因（限该样品）', '实际受检单位', '抽检样品所列时间', '抽检披露日', '抽检原文定位', '抽检原文', '核查说明', ...impactHeaders]
   return [header, ...rows.map(row => {
     const { supplier, latest: s, records } = row
     const [ref, ...rest] = s.refs
@@ -297,7 +301,8 @@ export function directoryCsv(rows: Relation[]) {
     const earlier = records.slice(1).map(r => [whenLabel(r), r.basis, r.product, r.refs[0].locator].join(' · '))
     return [supplier.fullName, s.name, s.full, kinds[s.kind], s.place || '未列明', statuses[statusAt(s, reviewedOn)],
       whenLabel(s), s.basis === timeKinds[s.timing] ? s.basis : timeKinds[s.timing] + ' · ' + s.basis, s.via || '', s.product, s.context || '', s.note,
-      ref.publisher + '《' + ref.title + '》', ref.date, ref.locator, ref.url, [...new Set(extra)].join(' / '), String(records.length), earlier.join(' / '), timingNote(s), ...sampleSummary(row), method]
+      ref.publisher + '《' + ref.title + '》', ref.date, ref.locator, ref.url, [...new Set(extra)].join(' / '), String(records.length), earlier.join(' / '), timingNote(s), ...sampleSummary(row), method,
+      ...impactFields(records.flatMap(r=>sampleFor(r)??[]),true)]
   })]
 }
 

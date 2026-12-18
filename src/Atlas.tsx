@@ -4,6 +4,7 @@ import { atlasItems, keyOf, layers, mapDefaults, mapHash, matchRows, orderRows, 
   ranges, regionOptions, mapYears, threeYearsFrom, splitArea, type AtlasFilter, type AtlasItem } from './atlas.ts'
 import { AtlasCanvas, pointIcons } from './AtlasCanvas.tsx'
 import { MapRecord, MapResults } from './MapRecord.tsx'
+import { GradeFilter, HealthSearch } from './health/Health.tsx'
 import { categories, dotDate } from './catalog.ts'
 import { reviewedOn } from './data/index.ts'
 import { recentFrom } from './downstream.ts'
@@ -47,7 +48,7 @@ function Credits() {
     <summary><Info size={14}/>统计口径与地图来源</summary>
     <p>按资料列明的地址或主体名称中的行政区归类。各点代表地区，连线只表达记录中的关联，无法还原配送路线或门店坐标。框选以地图上的地区中心点为准。只公开到省或市的记录停留在该级，地点未披露的主体保留在清单里。</p>
     <p>年份按通报或资料披露时间统计。近期供货样品须有核查日前六个月内的明确供货记录。抽样日期和披露日期都不能替代进货日期。</p>
-    <p>同一份样品可以有多个角色，在同一区域只计一条。下游企业包括有供货依据的受检单位与经手方。品牌与商户按受检单位所在地区展示，商标只归到相应商品。标称生产关联用虚线，不能据此推定直接供货。普通往来须单独选择，按逐笔记录计数。</p>
+    <p>同一份样品可以有多个角色，在同一区域只计一条。下游企业包括有供货依据的受检单位与经手方。品牌与商户按受检单位所在地区展示，商标只归到相应商品。仅标称生产或进口的关联用虚线，不能据此推定直接供货。普通往来须单独选择，按逐笔记录计数。</p>
     <p>底图为简化行政区示意，省市与区县数据版本不同，部分地区只标出中心点。抽检覆盖不均，颜色深浅仅代表本库的记录量，不能用来比较地区食品安全水平。</p>
     <p>底图基于 <a href="https://github.com/Supeset/China-GeoData" target="_blank" rel="noopener noreferrer">China-GeoData</a>、
       <a href="https://docs.overturemaps.org/attribution/" target="_blank" rel="noopener noreferrer">Overture Maps 2026-12-16</a> 和
@@ -62,7 +63,7 @@ function Explorer({f}:{f:AtlasFilter}) {
   const {showMap,notify}=useApp()
   const wrap=useRef<HTMLDivElement>(null)
   const items=atlasItems()
-  const data=useMemo(()=>matchRows(items,{q:f.q,category:f.category,range:f.range,year:f.year}),[items,f.q,f.category,f.range,f.year])
+  const data=useMemo(()=>matchRows(items,{q:f.q,category:f.category,range:f.range,year:f.year,grade:f.grade}),[items,f.q,f.category,f.range,f.year,f.grade])
   const {rows:local,counts,byArea,coarser}=useMemo(()=>projectRows(data,f),[data,f])
   const rows=useMemo(()=>orderRows(local,f),[local,f])
   const found=f.row?rows.findIndex(r=>r.id===f.row):0
@@ -86,7 +87,7 @@ function Explorer({f}:{f:AtlasFilter}) {
     try {await navigator.clipboard.writeText(url); notify('已复制地图链接，包含范围和所选记录')}
     catch {notify('请复制地址栏中的地图链接')}
   }
-  const active=f.q || f.year || f.layer!=='any' || f.category || f.range!=='samples' || f.area || f.pick.length || f.sort!=='across'
+  const active=f.q || f.year || f.grade || f.layer!=='any' || f.category || f.range!=='samples' || f.area || f.pick.length || f.sort!=='across'
   const branchCount=[...byArea.values()].filter(g=>g.items.length).length
   const labels=f.area || f.pick.length ? f.pick.length?'框选区域':splitArea(f.area).at(-1) : '全国'
   const remaining=coarser && branchCount>0
@@ -95,14 +96,15 @@ function Explorer({f}:{f:AtlasFilter}) {
       <div className="container atlas-wrap">
         <div>
           <h1>溯源地图<span className="period"/></h1>
-          <p aria-live="polite">{labels} · {rows.length.toLocaleString('zh-CN')} 条{other?'普通往来':both?'记录':'不合格样品记录'}
+          <p aria-live="polite">{labels} · {rows.length.toLocaleString('zh-CN')} 条{other?'普通往来':both&&!f.grade?'记录':'不合格样品记录'}
             {!f.area && !f.pick.length && branchCount>0?' · 涉及 '+branchCount+' 个省级地区':''}</p>
         </div>
         <div className="map-inputs">
           <SearchBox query={f.q} update={q=>change({q})} placeholder="搜索企业、商品、商标或抽检项目"/>
           <SelectControl label="地图食品品类" value={f.category} options={foods} onChange={category=>change({category})}/>
+          {!other && <GradeFilter value={f.grade} onChange={grade=>change({grade})}/>}
           <SelectControl label="地图记录范围" value={f.range} icon={Layers} options={scopes}
-            onChange={range=>change({range,layer:range==='other'&&f.layer==='store'?'any':f.layer})}/>
+            onChange={range=>change({range,grade:range==='other'?'':f.grade,layer:range==='other'&&f.layer==='store'?'any':f.layer})}/>
         </div>
       </div>
     </div>
@@ -111,8 +113,8 @@ function Explorer({f}:{f:AtlasFilter}) {
         <div className="atlas-layers" role="group" aria-label="按地区内的角色查看">
           {choices.map(role=>{
             const Icon=role==='any'?undefined:pointIcons[role]
-            return <button key={role} className={role} aria-pressed={f.layer===role} disabled={role==='store' && other} onClick={()=>change({layer:role})}>
-              {Icon && <Icon size={16}/>}<span>{layers[role]}</span><small>{counts[role]}</small></button>
+            return <button key={role} title={layers[role]+' · '+counts[role]+' 条记录，按角色分别统计'} className={role} aria-pressed={f.layer===role} disabled={role==='store' && other} onClick={()=>change({layer:role})}>
+              {Icon && <Icon size={16}/>}<span>{layers[role]}</span><small>{counts[role]}<span> 条</span></small></button>
           })}
         </div>
         <div className="map-utilities">
@@ -128,7 +130,8 @@ function Explorer({f}:{f:AtlasFilter}) {
         {f.range==='recent' && <>供货记录在 {dotDate(recentFrom)} 至 {dotDate(reviewedOn)} 之间，未确认目前仍在供货。</>}
         {f.year==='3y' && <>按资料披露日筛选，范围为 {dotDate(threeYearsFrom)} 至 {dotDate(reviewedOn)}。</>}
       </p>}
-      {(other || both) && <p className="map-warning">当前{other?'只显示':'包含'}未证实关联问题批次的普通往来。单凭企业交易或销售额，无法确认下游收到不合格商品。</p>}
+      {f.grade && <p className="map-time-note">按每份样品最需关注的一项归类。{both?'普通往来没有对应样品，已从本次筛选中排除。':''}</p>}
+      {(other || (both && !f.grade)) && <p className="map-warning">当前{other?'只显示':'包含'}未证实关联问题批次的普通往来。单凭企业交易或销售额，无法确认下游收到不合格商品。</p>}
       {found<0 && <p className="map-warning">所选记录不在当前范围内，{rows.length?'已显示首条。':'请调整筛选条件。'}</p>}
       <div className="map-layout" ref={wrap}>
         <section className="map-panel" aria-label="按行政区浏览">
@@ -162,5 +165,5 @@ export function Atlas() {
   const filter=useMemo(()=>parseMap(directory),[directory])
   if (!filter) return <div className="container sub-page"><Empty title="此地图链接已失效" hint="请重新选择地区或记录。"
     actions={<button className="primary" onClick={()=>showMap(mapHash(mapDefaults))}>返回全国地图</button>}/></div>
-  return <Explorer f={filter}/>
+  return <HealthSearch value={filter.q}><Explorer f={filter}/></HealthSearch>
 }

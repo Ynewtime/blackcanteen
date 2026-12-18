@@ -1,7 +1,11 @@
+import { noticeRole } from './data/schema.ts'
 import { useState, type ReactNode } from 'react'
-import { ChevronLeft, ChevronRight, ChevronDown, Download, ExternalLink, FileSearch, MapPin, Waypoints, Link2, ArrowUpRight, ChevronsUpDown } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Download, ExternalLink, FileSearch, MapPin, Waypoints, Link2, ArrowUpRight, ChevronsUpDown } from 'lucide-react'
 import { dotDate } from './catalog.ts'
-import { finding, mapBadge, mapCsv } from './mapExport.ts'
+import { assessment } from './health/impact.ts'
+import { sampleKey } from './health/assays.ts'
+import { GradeTag, ImpactButton, Project, useMatchedItem } from './health/Health.tsx'
+import { mapBadge, mapCsv } from './mapExport.ts'
 import { downloadCsv } from './merchantCsv.ts'
 import { intermediaries, reviewedOn } from './data/index.ts'
 import { mapDirectory, type AtlasFilter, type AtlasItem, type AreaPoint } from './atlas.ts'
@@ -31,14 +35,14 @@ function Chain({row}:{row:AtlasItem}) {
   const handled=points.filter(p=>p.supply?.sample?.role==='handled')
   const shop=points.at(-1)!
   const received=orders.find(o=>o.sample?.role==='tested')
-  const source=row.labelled ? '标称生产商' : l && !orders.length ? '通报所列上游' : '供应商'
+  const source=row.labelled ? noticeRole(s,l) : l && !orders.length ? '通报所列上游' : '供应商'
   return <ol className={'map-chain'+(orders.length && !orders[0].sale?'':' indirect')}>
-    <ChainNode point={points[0]} role={source} action={()=>open({side:'supplier',id:s.id,date:l?.eventDate})}/>
+    <ChainNode point={points[0]} role={source} action={()=>open({side:'supplier',id:s.id,date:l?.eventDate,sample:l&&sampleKey(l)})}/>
     {handled.map(p=><ChainNode key={p.fullName} point={p} role={p.supply?.basis==='经销'?'经销企业':'该批经手方'}/>)}
     {!handled.length && l?.via?.map(id=><li key={id} className="buyer unnamed"><div><Waypoints size={16}/></div>
       <section><b>{intermediaries[id].name}</b></section></li>)}
     {l ? <ChainNode point={shop} role={received?'下游受检单位':'受检单位'}
-      action={()=>open({side:'partner',id:l.target.id})} extra={received?.closed?<em>公告载明该店已闭店</em>:null}/>
+      action={()=>open({side:'partner',id:l.target.id,sample:sampleKey(l)})} extra={received?.closed?<em>公告载明该店已闭店</em>:null}/>
       : <ChainNode point={shop} role={orders[0].sale?'财报列名客户':'下游客户'}/>}
   </ol>
 }
@@ -53,9 +57,11 @@ function Stepper({rows,pos,choose}:StepProps) {
 }
 
 export function MapRecord({rows,pos,choose,showAll}:{showAll?:(r:AtlasItem)=>void} & StepProps) {
-  const {go,open:openDetails}=useApp()
+  const {go,open:openDetails,showHealth}=useApp()
   const row=rows[pos]
   const {supplier:s,link:l,orders,product,date,labelled}=row
+  const match=useMatchedItem(l)
+  const primary=l && assessment(l).primary
   const order=orders.find(o=>o.sample?.role==='tested') ?? orders[0]
   const repeatedDate=order?.when && l?.period?.startsWith(whenLabel(order)+' ') && /购进|收货/.test(l.period)
   const sources=l?.sources ?? order.refs
@@ -64,25 +70,29 @@ export function MapRecord({rows,pos,choose,showAll}:{showAll?:(r:AtlasItem)=>voi
   const edge = l ? (labelled ? '同一抽检记录列出两方，未证实直接购销。' :
     orders.length ? '' : '仅记录同一份样品，未确认直接供货。') :
     '仅有商业往来证据，未证实客户收到过不合格样品。'
-  return <aside className="map-record" aria-label="选中记录">
+  return <aside className="map-record" data-row={row.id} aria-label="选中记录">
     <header><h2><Waypoints size={18}/>{l?'样品关联':'普通往来'}</h2>
-      <button className="map-compact" onClick={e=>e.currentTarget.closest('aside')?.scrollIntoView({block:'start'})}>
-        <FoodArt art={l?.art??s.art}/>
-        <span><strong>{product}</strong>
-          <small className={l?'sample':''}>{l ? finding(row) : '普通往来 · 未证实涉及问题批次'}</small>
+      <div className="compact-product" aria-live="polite"><FoodArt art={l?.art??s.art}/><strong>{product}</strong></div>
+      <Stepper rows={rows} pos={pos} choose={choose}/>
+      {l && primary ? <button className="map-compact" title="查看健康影响与实测" aria-haspopup="dialog"
+        onClick={()=>showHealth(l,match?.assay[0])}>
+        <span className="compact-finding">
+          <span><GradeTag grade={primary.grade}/><Project link={l}/></span>
+          <small>{match && <b>{primary.name} · </b>}{primary.effect}</small>
         </span>
-        <ChevronDown size={15}/>
-      </button>
-      <Stepper rows={rows} pos={pos} choose={choose}/></header>
+        <ChevronRight size={16}/>
+      </button> : <p className="compact-trade">普通往来 · 未证实涉及问题批次</p>}
+    </header>
     <div className="record-body" key={row.id}>
       <div className="map-product" aria-live="polite">
         <FoodArt art={l?.art??s.art}/>
         <div>
           <h3>{product}</h3>
-          {l && <p>{finding(row)}</p>}
+          {l && <p><Project link={l}/></p>}
           <small>{l?.period ?? (order.basis+' · '+whenLabel(order))}{l?.mark && ' · 商标 '+l.mark}</small>
         </div>
       </div>
+      {l && <ImpactButton link={l}/>}
       <Chain row={row}/>
       {edge && <p className="edge-caution"><Link2 size={15}/>{edge}</p>}
       {l?.outcome && <p className="map-outcome">{l.outcome==='立案调查'?'通报时已立案调查，未披露最终结论。':'受检方处置结果为'+l.outcome+'。'}</p>}
@@ -108,7 +118,7 @@ export function MapRecord({rows,pos,choose,showAll}:{showAll?:(r:AtlasItem)=>voi
       {showAll && <button onClick={()=>showAll(row)}><MapPin size={14}/>全国定位</button>}
     </footer>
   </aside>
-  function goDetails() { openDetails({side:'supplier',id:s.id,date:l?.eventDate}) }
+  function goDetails() { openDetails({side:'supplier',id:s.id,date:l?.eventDate,sample:l&&sampleKey(l)}) }
 }
 
 const perPage=10
@@ -132,7 +142,7 @@ export function MapResults({rows,pos,choose,sort,sortBy}:ResultsProps) {
         return <li key={r.id}>
           <button className="map-columns" aria-pressed={i+start===pos} onClick={()=>choose(i+start)}>
             <span className="table-product"><FoodArt art={r.link?.art??r.supplier.art}/>
-              <span><b>{r.product}</b><small>{r.link ? finding(r) : mapBadge(r)}</small></span></span>
+              <span><b>{r.product}</b><small>{r.link ? <><GradeTag grade={assessment(r.link).primary.grade}/><Project link={r.link}/></> : mapBadge(r)}</small></span></span>
             <span className="table-up"><b>{r.supplier.name}</b><small>{r.link && mapBadge(r)+' · '}{r.points[0].path.join(' · ')||'地区未披露'}</small></span>
             <span className="table-end"><b>{last.name}</b><small>{last.path.join(' · ')||'地区未披露'}</small></span>
             <span className="table-date">{dotDate(r.date) || '日期未披露'}</span>

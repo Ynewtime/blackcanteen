@@ -140,9 +140,9 @@ export function Empty({ title, hint, actions, icon: Icon = SearchX }: {
   </div>
 }
 
-export function Modal({ title, close, children, before, footer, drawer = false }: {
+export function Modal({ title, close, children, before, footer, drawer = false, className = '' }: {
   title: string; close: () => void; children: ReactNode; before?: ReactNode
-  footer?: ReactNode; drawer?: boolean
+  footer?: ReactNode; drawer?: boolean; className?: string
 }) {
   const ref = useRef<HTMLDialogElement>(null)
   const label = useId()
@@ -152,7 +152,7 @@ export function Modal({ title, close, children, before, footer, drawer = false }
     el.showModal()
     return () => el.close()
   }, [])
-  return <dialog ref={ref} className={drawer ? 'drawer' : 'modal'} aria-labelledby={label}
+  return <dialog ref={ref} className={[(drawer ? 'drawer' : 'modal'),className].filter(Boolean).join(' ')} aria-labelledby={label}
     onCancel={e => { e.preventDefault(); close() }}
     onPointerDown={e => { startedOutside.current = e.target === e.currentTarget }}
     onClick={e => { if (startedOutside.current && e.target === e.currentTarget) close() }}>

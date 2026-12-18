@@ -1,7 +1,7 @@
 import type { Link } from './data/schema.ts'
 import type { Supply } from './data/downstream/schema.ts'
 import type { Relation } from './downstream.ts'
-import { incidentFor } from './catalog.ts'
+import { incidentFor, index } from './catalog.ts'
 
 export const scopes = {
   linked: '通报可追溯的批次',
@@ -16,6 +16,13 @@ export function sampleRole(row: Relation): Role {
   return row.records.find(r => r.sample)?.sample?.role ?? 'unlinked'
 }
 
+export function sampleFor(item:Supply):Link|undefined {
+  const ref=item.sample
+  if (!ref) return
+  const links=index.get(item.id)?.links.filter(l=>l.eventDate===ref.date && l.target.id===ref.target && (!ref.rowId||l.rowId===ref.rowId))
+  return links?.length===1?links[0]:undefined
+}
+
 // A customer's most recent order and the one the authority tested can differ.
 // Keep each observation intact in the timeline. Only an explicit source pointer
 // can identify a tested lot. Showing the supplier's history is not a match.
@@ -24,10 +31,10 @@ export function sampleContext(row: Relation) {
   const matched = records.filter(s => s.sample)
   const selected = matched[0]?.sample
   const role = sampleRole(row)
-  const examples = selected ? matched.map(({sample: ref}) => {
-    const links = supplier.links.filter(l => l.eventDate === ref!.date && l.target.id === ref!.target && (!ref!.rowId || l.rowId === ref!.rowId))
-    if (links.length !== 1) throw Error('抽检资料不能唯一匹配 ' + row.key)
-    return links[0]
+  const examples = selected ? matched.map(item => {
+    const link=sampleFor(item)
+    if (!link) throw Error('抽检资料不能唯一匹配 ' + row.key)
+    return link
   }) : supplier.links.filter(l => l.eventDate === supplier.events[0].date)
   const sample = examples[0]
   const incident = incidentFor(supplier, sample)!

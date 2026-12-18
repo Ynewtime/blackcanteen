@@ -1,63 +1,82 @@
 import { useWindow } from './useWindow.tsx'
 import { useLayoutEffect, useRef, useState, type ChangeEvent } from 'react'
 import {
-  Ban, BookOpen, Download, FileText, ListFilter, Pencil, Plus, RotateCcw, Upload,
+  Ban, BookOpen, Download, ChevronRight, ListFilter, Pencil, Plus, RotateCcw, Upload,
 } from 'lucide-react'
+import { FindingTitle, GradeFilter, HealthSearch, ImpactButton } from './health/Health.tsx'
+import { asGrade, type Grade } from './health/profiles.ts'
+import { sampleKey } from './health/assays.ts'
 import { byName, placeName } from './regions.ts'
 import { byPlace, entities, findReports, incidentStatus, index, isRetired, matches, reports, searchTerms, statuses, subjectFocus, subjectType } from './catalog.ts'
 import { reviewedOn } from './data/index.ts'
 import { additions, downloadBackup, maxBytes, readBackup } from './personal.ts'
 import { useApp } from './state.ts'
-import { DateText, Empty, FoodArt, OutletArt, SearchBox, SelectControl, Status } from './ui.tsx'
+import { DateText, Empty, FoodArt, OutletArt, SearchBox, SelectControl } from './ui.tsx'
 
 export function Archive() {
   const { open, setOverlay, focus } = useApp()
   const [query, setQuery] = useState<string>(()=>history.state?.archive?.query ?? '')
+  const [grade,setGrade]=useState<Grade|''>(()=>asGrade(history.state?.archive?.grade))
   const [status, setStatus] = useState<string>(()=>history.state?.archive?.status ?? '')
   const [year, setYear] = useState<string>(()=>history.state?.archive?.year ?? '')
   const [order, setOrder] = useState<string>(()=>history.state?.archive?.order ?? 'latest')
   useLayoutEffect(()=>{
-    if (!focus) history.replaceState({...history.state,archive:{query,status,year,order}},'')
-  },[focus,query,status,year,order])
+    if (!focus) history.replaceState({...history.state,archive:{query,status,year,order,grade}},'')
+  },[focus,query,status,year,order,grade])
   const years = [{ value: '', label: '全部年份' }, ...[...new Set(reports.map(r => r.event.date.slice(0, 4)))].map(value => ({ value, label: value + ' 年' }))]
-  const results = findReports(query, status, year)
-  const {limit,more}=useWindow(JSON.stringify([query,status,year,order]),results.length)
+  const results = findReports(query, status, year, '', grade)
+  const {limit,more}=useWindow(JSON.stringify([query,status,year,order,grade]),results.length)
   if (order === 'earliest') results.reverse()
-  const options = [{ value: '', label: '全部记录' }, ...statuses.map(s => ({ value: s, label: s === '已处罚' ? '含处罚信息' : s }))]
-  return <section className="container sub-page archive">
+  const options = [{ value: '', label: '处理状态' }, ...statuses.map(s => ({ value: s, label: s === '已处罚' ? '含处罚信息' : s }))]
+  const filtered=!!(query || status || year || grade || order!=='latest')
+  function reset() { setQuery(''); setStatus(''); setYear(''); setGrade(''); setOrder('latest') }
+  return <HealthSearch value={query}><section className="container sub-page archive">
     <header className="page-title">
       <div>
-        <h1>事件档案<span className="period" /></h1>
-        <p>按披露日期查看 {reports.length} 条抽检不合格事件，点开可查样品和原文。</p>
+        <div className="archive-heading">
+          <h1>事件档案<span className="period" /></h1>
+          <small role="status">{results.length.toLocaleString('zh-CN')} 条</small>
+          {filtered && <button className="subtle clear-archive" onClick={reset}><RotateCcw size={14}/>重置</button>}
+        </div>
+        <p>按披露日合并同一上游的样品记录。</p>
       </div>
       <button className="subtle" onClick={() => setOverlay({ type: 'about' })}><BookOpen size={16} />收录说明</button>
     </header>
     <div className="archive-tools">
-      <SearchBox query={query} update={setQuery} placeholder="搜索事件、公司或品牌" />
+      <SearchBox query={query} update={setQuery} placeholder="搜索商户、商品或检验项目" />
+      <GradeFilter value={grade} onChange={setGrade}/>
       <SelectControl label="披露年份" value={year} onChange={setYear} options={years} />
       <SelectControl label="处理状态" icon={ListFilter} value={status} onChange={setStatus} options={options} />
       <SelectControl label="事件排序" value={order} onChange={setOrder}
         options={[{ value: 'latest', label: '最新披露' }, { value: 'earliest', label: '最早披露' }]} />
-      <small role="status">共 {results.length} 条</small>
     </div>
     <div className="timeline">
-      {results.slice(0,limit).map(({ event, supplier }, i) => {
+      {results.slice(0,limit).map(({ event, supplier,matched,total }, i) => {
+        const first=matched[0]
         const year = event.date.slice(0, 4)
         return <div className="timeline-item" key={supplier.id + event.date}>
           {(i === 0 || year !== results[i - 1].event.date.slice(0, 4)) && <h2>{year} 年</h2>}
           <article className="timeline-card">
-            <div className="timeline-top"><DateText value={event.date} /><Status>抽检不合格</Status></div>
-            <h3><button className="card-title" onClick={() => open({ side: 'supplier', id: supplier.id, date: event.date })}>{event.title}{event.status !== '抽检不合格' && ' · '+incidentStatus(supplier,event)}</button></h3>
-            <div className="timeline-supplier"><FoodArt art={supplier.links.find(l=>l.eventDate===event.date)?.art ?? supplier.art} />{supplier.name}</div>
-            <span className="with-icon timeline-count"><FileText size={15} />{event.sources.length} 个来源</span>
+            <div className="timeline-top"><DateText value={event.date} />
+              {event.status!=='抽检不合格' && <small>{incidentStatus(supplier,event)}</small>}</div>
+            <div className="archive-issue">
+              <h3><button className="card-title" onClick={() => open({ side:'supplier',id:supplier.id,date:event.date,sample:sampleKey(first) })}>
+                <FindingTitle link={first}/>
+                {total>1 && <small>{total===matched.length ? '共 '+total+' 份样品' : '匹配 '+matched.length+' / '+total+' 份'}</small>}
+              </button></h3>
+              <ImpactButton link={first} variant="inline"/>
+            </div>
+            <div className="timeline-supplier"><FoodArt art={first.art ?? supplier.art}/><span>{supplier.name}
+              <small>受检方 · {first.target.name}</small></span></div>
+            <ChevronRight className="archive-arrow" size={16}/>
           </article>
         </div>
       })}
     </div>
     {more}
-    {!results.length && <Empty title="没有匹配的事件" hint="试试换个关键词或清除年份和状态筛选。"
-      actions={<button className="secondary" onClick={() => { setQuery(''); setStatus(''); setYear('') }}><RotateCcw size={15} />重置条件</button>} />}
-  </section>
+    {!results.length && <Empty title="没有匹配的事件" hint="试试换个关键词或清除筛选条件。"
+      actions={<button className="secondary" onClick={reset}><RotateCcw size={15} />重置条件</button>} />}
+  </section></HealthSearch>
 }
 
 export function Blacklist() {

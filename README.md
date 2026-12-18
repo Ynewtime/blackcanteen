@@ -4,17 +4,19 @@
 
 [打开溯源地图](https://black-canteen.glossy-vine-6352.chatgpt.site/#/map) · [打开网页版](https://black-canteen.glossy-vine-6352.chatgpt.site/) · [下游企业名单](https://black-canteen.glossy-vine-6352.chatgpt.site/#/downstream) · [逐家核查](https://black-canteen.glossy-vine-6352.chatgpt.site/#/downstream?view=reviews) · [深圳龙岗区](https://black-canteen.glossy-vine-6352.chatgpt.site/#/home?side=partner&partner=%E5%B9%BF%E4%B8%9C%2F%E6%B7%B1%E5%9C%B3%2F%E9%BE%99%E5%B2%97%E5%8C%BA) · [有购销记录的门店与摊位](https://black-canteen.glossy-vine-6352.chatgpt.site/#/home?side=partner&kind=stores&proof=trade)
 
-[全国抽检与地图口径](docs/national.md) · [使用流程复核与示例](docs/user-journey.md) · [数据范围和核查方法](docs/downstream.md)
+[健康影响与检验结果](docs/health.md) · [全国抽检与地图口径](docs/national.md) · [使用流程复核与示例](docs/user-journey.md) · [数据范围和核查方法](docs/downstream.md)
 
 ## 快速上手
 
+- 点样品上的健康影响等级查看逐项检验结果、适用人群、可能后果与依据。点「吃过怎么办」可看对应提示。等级仅为本站科普说明。试查[同批次 11 个项目](https://black-canteen.glossy-vine-6352.chatgpt.site/#/health/r-59adb70afe85?project=维生素B2)或[标示与标准不同的样品](https://black-canteen.glossy-vine-6352.chatgpt.site/#/health/r-87894fbf990a)。
+- 每份样品按最需关注的项目归入一个等级。筛选可选「重点关注」「需留意」「指标提示」「资料不足」。点结果旁的样品数查看分级说明，或下载全部 2,495 个项目条目的 CSV。
 - 从[溯源地图](https://black-canteen.glossy-vine-6352.chatgpt.site/#/map)进入省、市、区县，或框选地图上的多个区域。切换图标角色和记录范围，点开样品看抽检项目、供货路径和原文。年份按披露时间统计，近期供货单独筛选。
 - 搜索「龙岗区」查看被抽样商户，或在地区筛选中选择商户或供应商所在地。搜索「哈尔滨福润」可核对密云同一家商户的两份不合格样品。
 - 多个关键词用空格隔开，例如「冯氏 姜」。展开供货路径可查看中间商。只有被抽样商户会计入商户结果。
 - 可按日期、记录数、关联主体数、地区或名称拼音排序。组合筛选品类、商户类型和供货依据。购销记录限于有明确购进或销售依据的不合格样品。
-- 商户结果可复制筛选链接、导出 CSV 或勾选拉黑，误操作可以撤销。从供应商档案批量操作时，候选为该供应商及其历年相关的被抽样商户。
+- 供应商与商户结果可复制筛选链接、导出 CSV，筛选后的商户还可勾选拉黑，误操作可以撤销。从供应商档案批量操作时，候选为该供应商及其历年相关的被抽样商户。
 - 「下游名单」可搜索供应商、品牌、门店、商品或中间商，也可从上游档案点击「查看下游名单」。点下游名称看路径、历次交易、资料标题和原文位置。
-- 在「全部状态」里可以查看各状态的数量和时间界线。「筛选」可切换关联范围，指定下游所在地、角色、业态、供应商、品类与时间依据，或更改排序。「⋯」内可逐家核查、查看判定标准、复制链接和导出 CSV。
+- 在「全部状态」里可以查看各状态的数量和时间界线。「筛选」可切换关联范围，指定下游所在地、角色、业态、供应商、品类与时间依据，或更改排序。标题旁可逐家核查。判定标准、复制链接和导出 CSV 在宽屏直接显示，小屏收进更多菜单。
 - [关系图](https://black-canteen.glossy-vine-6352.chatgpt.site/#/downstream?view=graph)直观看上游、商品或经手方和下游。[分栏](https://black-canteen.glossy-vine-6352.chatgpt.site/#/downstream?view=columns)适合连续对照企业与原文。[时间线](https://black-canteen.glossy-vine-6352.chatgpt.site/#/downstream?view=timeline)按年份逐次核对购销或披露，导出对应年份的明细。抽检页也提供这三种视图，保留卡片和列表。手机上点击企业打开凭据抽屉。
 - 「逐家核查」可单看[未确认下游的供应商](https://black-canteen.glossy-vine-6352.chatgpt.site/#/downstream?scope=all&view=reviews&coverage=missing)，核对缺哪一环证据。下游名单与核查页都可以复制筛选链接或按当前结果导出 CSV，导出不限于已展开或已加载的行。
 - 「数据说明」可下载离线版。构建后也可打开 [dist/blackcanteen.html](dist/blackcanteen.html)。离线查询可用，查看外部原文需要网络。
@@ -78,6 +80,8 @@ PW_WEBKIT=1 npm run test:e2e
 测试覆盖全国新收录样品、地图下钻、框选、图层和导出、正反向查询、多段路径、年份切换、跨标签页同步、批量选择和撤销、导入导出、离线重载、不同屏宽以及 axe 无障碍扫描。可另外运行 `npm run check:links` 用 curl 检查抽检档案、供货记录与逐家核查引用的来源链接和 PDF 类型。这一步需要联网，响应成功仍须人工核对正文与批次。
 
 ## 维护公开记录
+
+补充项目与检验数据前请先看[样品键、判定与健康资料校验](docs/health.md)。不要从同一家企业或另一份样品套用结果。
 
 1. 从监管通报、原始抽检表、判决、企业回应或可查证的媒体调查核对公司全称、披露日、商品和样本。保留具体网页或 PDF 页码，避免只引用社交平台截图。
 2. 按 [数据类型](src/data/schema.ts) 维护 [福润与华康](src/data/furun.ts)、[餐饮及食品品牌](src/data/dining.ts)、[加工企业](src/data/processing.ts)、[抽检样品](src/data/sampling.ts)、[各地补充记录](src/data/regional.ts)、[深圳](src/data/shenzhen.ts)、[吉林](src/data/jilin.ts) 或 [购销路径](src/data/procurement.ts)。事件和供货关系各自附来源。

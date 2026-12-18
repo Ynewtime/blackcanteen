@@ -13,7 +13,9 @@ const results = (page: Page) => page.locator('.flow-actions [role=status]')
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const settings = (page:Page) => page.locator('.flow-filter-toggle').click()
 const applySettings = (page:Page) => page.getByRole('dialog').locator('button.apply').click()
-const more = (page:Page) => button(page,'更多操作').click()
+const more = async (page:Page) => {
+  if (await button(page,'更多操作').isVisible()) await button(page,'更多操作').click()
+}
 const states = (page:Page) => page.getByRole('button',{name:/^供货状态/}).click()
 const csv = async (page: Page) => {
   await more(page)
@@ -59,7 +61,7 @@ test('main navigation, status filters and actual scope of the downloadable list'
   await page.getByRole('button', { name: /^停采或闭店/ }).click()
   await expect(rows(page)).toHaveCount(n.closed)
   await expect(rows(page).filter({hasText:'长椿路二店'})).toHaveCount(1)
-  await rows(page).filter({hasText:'长椿路二店'}).locator('button').click()
+  await rows(page).filter({hasText:'长椿路二店'}).locator('.flow-customer button').click()
   await expect(page.locator('.flow-proof')).toContainText('后续是否恢复采购未知')
   await more(page)
   await button(page, '判定标准').click()

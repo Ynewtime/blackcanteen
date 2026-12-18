@@ -1,3 +1,6 @@
+import { grades } from './health/profiles.ts'
+import { HealthSearch, ImpactButton } from './health/Health.tsx'
+import { sampleKey } from './health/assays.ts'
 import { useWindow } from './useWindow.tsx'
 import { sampleContext } from './sampleContext.ts'
 import { DirectoryFilters } from './DirectoryFilters.tsx'
@@ -104,8 +107,7 @@ function RelationRow({ row, scope }: { row: Relation; scope:DirectoryScope }) {
   const location = s.place || '地区未列明'
   const label = s.timing === 'unknown' ? timeKinds.unknown : whenLabel(s)
   const mixed = context.matched.length>0 && context.matched.length<records.length
-  const product = mixed ? '抽检样品 · '+context.title : s.sample && context.title.includes(s.product.split(' · ')[0])
-    ? context.title : s.product
+  const product = context.role==='unlinked' ? s.product : context.sample.item+(context.examples.length>1 ? ' 等 '+context.examples.length+' 份样品':'')
   const sameSupplier = supplierRows(supplier.id,scope).length
   const current = parseDirectory(directory??'')
   return <li className={'flow-row' + (expanded ? ' expanded' : '')}>
@@ -118,8 +120,10 @@ function RelationRow({ row, scope }: { row: Relation; scope:DirectoryScope }) {
         <small>{kinds[s.kind]} · {location}</small>
       </div>
       <div className="flow-producer">
-        <FoodArt art={context.sample?.art ?? supplier.art} />
-        <div><strong>{supplier.name}</strong><small>{s.via ? '经中间商 · ' : s.sale ? '财报客户 · ' : ''}{product}</small></div>
+        <FoodArt art={context.role!=='unlinked'?context.sample.art ?? supplier.art:supplier.art} />
+        <div><strong>{supplier.name}</strong><small>{s.via ? '经中间商 · ' : s.sale ? '财报客户 · ' : ''}{mixed && '抽检样品 · '}{product}</small>
+          {context.role!=='unlinked' && !expanded && <ImpactButton link={context.sample} variant="compact"/>}
+        </div>
       </div>
       <div className="flow-time">
         <strong>{label}</strong>
@@ -145,9 +149,9 @@ function RelationRow({ row, scope }: { row: Relation; scope:DirectoryScope }) {
           {s.via && <><span>经 {s.via}</span><ArrowRight size={16} /></>}
           <span>{s.full}</span>
         </div>
-        {records.map((item,i) => <Observation item={item} key={i} />)}
+        {records.map((item,i) => <Observation item={item} key={i} compact={records.length===1 && item.sample?.role==='tested' && !!item.sample.rowId}/>)}
         <div className="flow-jump">
-          <button className="subtle" onClick={() => open({ side: 'supplier', id: supplier.id, date:context.incident.date })}>查看上游抽检档案</button>
+          <button className="subtle" onClick={() => open({ side: 'supplier', id: supplier.id, date:context.incident.date, sample:sampleKey(context.sample) })}>查看上游抽检档案</button>
           {sameSupplier>1 && (current?.supplier!==supplier.id || current.incident) &&
             <button className="trace-link" onClick={() => go('downstream', { supplier: supplier.id, scope })}>
               查看该供应商的 {sameSupplier} 条关系
@@ -249,6 +253,7 @@ function DirectoryContent({ f }: { f: DirectoryFilter }) {
   if (!isReview && f.scope !== defaultScope) chips.push([rangeTitle, { scope:defaultScope }])
   if (f.supplier) chips.push([index.get(f.supplier)!.name, { supplier:'',incident:'' }])
   if (f.incident) chips.push(['通报 '+dotDate(f.incident),{incident:''}])
+  if (f.grade) chips.push([grades[f.grade], {grade:''}])
   if (f.category) chips.push([f.category, { category:'' }])
   if (f.kind) chips.push([kinds[f.kind], { kind:'' }])
   if (f.region) chips.push([f.region === 'unknown' ? '地区未披露' : f.region, { region:'' }])
@@ -264,7 +269,11 @@ function DirectoryContent({ f }: { f: DirectoryFilter }) {
     <header className="lookup">
       <div className="trace-wide lookup-inner">
         <div className="lookup-heading">
-          <h1>{isReview ? '供应商核查' : '下游企业名单'}<span className="period" /></h1>
+          <div className="lookup-title">
+            <h1>{isReview ? '供应商核查' : '下游企业名单'}<span className="period" /></h1>
+            {!isReview && <button className="subtle audit-link" onClick={() => go('downstream', { view:'reviews', scope:f.scope })}>
+              <BookOpenCheck size={16}/>逐家核查</button>}
+          </div>
           <p className="flow-actions">
             <button className={'scope-caption '+f.scope} aria-haspopup="dialog" onClick={()=>setFiltersOpen(true)}
               aria-label={'切换关联范围，'+rangeTitle}>{rangeTitle}<ChevronDown size={13}/></button>
@@ -295,12 +304,15 @@ function DirectoryContent({ f }: { f: DirectoryFilter }) {
         }}/>}
         <div className="workspace-options">
           {!isReview && <SupplyStates rows={all} status={f.status} select={status => change({ status, year:'' })}/>}
-          <Disclosure label="更多操作" className="record-actions">
-            {!isReview && <button onClick={() => go('downstream', { view:'reviews', scope:f.scope })}>
-              <BookOpenCheck size={16}/>逐家核查 · {suppliers.length}</button>}
+          <div className="direct-actions">
+            <button className="subtle" onClick={() => setRules(true)}><CircleHelp size={16}/>判定标准</button>
+            {location.protocol!=='file:' && <button className="subtle" onClick={copyLink}><Link2 size={15}/>复制链接</button>}
+            <button className="subtle" onClick={exportRows} disabled={!exportSize}><Download size={15}/>导出 CSV</button>
+          </div>
+          <Disclosure label="更多操作" className="record-actions" trigger={<><span>更多</span><ChevronDown size={15}/></>}>
             <button onClick={() => setRules(true)}><CircleHelp size={16}/>判定标准</button>
-            {location.protocol !== 'file:' && <button onClick={copyLink}><Link2 size={16}/>复制链接</button>}
-            <button onClick={exportRows} disabled={!exportSize}><Download size={16}/>导出 CSV</button>
+            {location.protocol !== 'file:' && <button className="menu-file" onClick={copyLink}><Link2 size={16}/>复制链接</button>}
+            <button className="menu-file" onClick={exportRows} disabled={!exportSize}><Download size={16}/>导出 CSV</button>
           </Disclosure>
         </div>
       </div>
@@ -339,7 +351,7 @@ function DirectoryContent({ f }: { f: DirectoryFilter }) {
             onSelect={(focus,pivot) => change({ focus,pivot })} />}
       <div className="scope-strip">
         <span>{isReview ? '共核查 ' + suppliers.length + ' 家供应商，其中 ' + new Set(scopeCount.map(r=>r.supplier.id)).size + ' 家在本范围内有记录。' : !size ? '可查看每家供应商的核查结果。' : timeline ? '每条记录按原文标注时间。统计期末不代表交货日。' : scopeNote}</span>
-        {!isReview && <button className="subtle" onClick={() => go('downstream', { view:'reviews', scope:f.scope })}><BookOpenCheck size={15}/>逐家核查 · {suppliers.length}</button>}
+
       </div>
     </div>
     {filtersOpen && <DirectoryFilters f={f} close={() => setFiltersOpen(false)}
@@ -377,5 +389,5 @@ export function Downstream() {
     <Empty title="名单链接的条件已失效" hint="请重新选择供应商或筛选条件。"
       actions={<button className="primary" onClick={() => go('downstream')}>查看下游名单</button>} />
   </section>
-  return <DirectoryContent f={data} />
+  return <HealthSearch value={data.q}><DirectoryContent f={data} /></HealthSearch>
 }

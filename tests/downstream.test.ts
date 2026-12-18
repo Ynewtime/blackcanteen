@@ -131,7 +131,7 @@ test('each CSV row is one distinct relationship or one supplier and carries its 
   const csv = directoryCsv(relationships)
   assert.equal(csv.length, relationships.length + 1)
   assert.equal(new Set(csv.map(row => row.length)).size, 1)
-  assert.ok(csv.slice(1).every(r => r[15].startsWith('https://') && r.at(-1)?.includes(reviewedOn)))
+  assert.ok(csv.slice(1).every(r => r[15].startsWith('https://') && r[csv[0].indexOf('核查说明')]?.includes(reviewedOn)))
   const one = csvText(directoryCsv(select({q:'海底捞'})))
   assert.match(one,/客家水咸菜/)
   assert.match(one,/历史供货/)

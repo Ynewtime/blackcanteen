@@ -5,10 +5,12 @@ import {
 } from './catalog.ts'
 import type { Category, Subject } from './data/schema.ts'
 import { defaultRegion, regionTree, type Region, type RegionNode, type Scope } from './regions.ts'
+import { gradeOptions } from './health/impact.ts'
+import { GradeGuide } from './health/Health.tsx'
 import { Modal, SearchBox } from './ui.tsx'
 
 export type FilterState = Refinements & { category: Category | '' }
-export const initialFilters: FilterState = { category: '', kind: '', proof: '', region: defaultRegion }
+export const initialFilters: FilterState = { category: '', kind: '', proof: '', grade: '', region: defaultRegion }
 export const categoryOptions = [{ value: '' as const, label: '全部品类' }, ...categories.map(k => ({ value: k, label: k }))]
 const scopes = [
   { value: 'partner', label: '商户所在地' },
@@ -44,6 +46,11 @@ export function FilterDialog({ filters, query, side, apply, close }: Props) {
       查看 {who === 'partner' ? partners.length + ' 家商户' : found.length + ' 家供应商'}
     </button>
   </>}>
+    <div className="filter-health">
+      <Choices label="健康影响等级" options={gradeOptions} value={draft.grade ?? ''}
+        onChange={grade => set({ ...draft, grade })}/>
+      <GradeGuide/>
+    </div>
     <Choices label="食品品类" options={categoryOptions} value={draft.category}
       onChange={category => set({ ...draft, category })} />
     <Choices label="商户类型" options={kinds} value={draft.kind}

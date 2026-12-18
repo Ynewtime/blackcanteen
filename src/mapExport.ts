@@ -1,3 +1,6 @@
+import { noticeRole } from './data/schema.ts'
+import { impactFields, impactHeaders } from './health/impact.ts'
+import { assayVerdict } from './health/assays.ts'
 import { csvText } from './merchantCsv.ts'
 import { incidentFor } from './catalog.ts'
 import { statusLabel, whenLabel } from './downstream.ts'
@@ -9,7 +12,7 @@ const basis = (p:AreaPoint) => p.basis==='name' ? '按名称归类' : p.basis===
 
 export function mapBadge(row:AtlasItem) {
   if (!row.link) return '未证实同批'
-  if (row.labelled) return '标称生产'
+  if (row.labelled) return noticeRole(row.supplier,row.link).slice(0,-1)
   if (row.link.origin==='case') return '核查处置'
   if (row.orders.some(o=>o.sample?.role==='handled')) return '有经手记录'
   if (row.orders.length) return '列明供货方'
@@ -18,7 +21,7 @@ export function mapBadge(row:AtlasItem) {
 export function finding(row:AtlasItem) {
   const {link:l,supplier:s}=row
   if (!l) return ''
-  if (l.issue) return l.issue.startsWith('检出') ? l.issue+'，判定不合格' : l.issue+'不合格'
+  if (l.issue) return assayVerdict(l.rowId ?? '',l.issue)
   return l.finding ?? incidentFor(s,l)?.title ?? ''
 }
 
@@ -27,7 +30,7 @@ export function finding(row:AtlasItem) {
 export function mapCsv(rows:AtlasItem[]) {
   const header=['记录类型','上游全称','上游地区','上游位置依据','经手方或中间环节','受检单位或往来客户','对应地区','位置依据',
     '商品或记录范围','食品品类','商标','检验项目或结论','记录时间及口径','抽样编号','受检方处置','供货时间','供货证据时效',
-    '披露日期','发布机构','原文标题','原文定位','原文链接','补充原文','记录说明','记录编号','整理日期']
+    '披露日期','发布机构','原文标题','原文定位','原文链接','补充原文','记录说明','记录编号','整理日期',...impactHeaders]
   const values=rows.map(row=>{
     const {points,link:l,orders}=row
     const first=points[0], last=points.at(-1)!
@@ -41,7 +44,7 @@ export function mapCsv(rows:AtlasItem[]) {
       row.product,row.category,l?.mark ?? '',finding(row),l?.period ?? order.basis,l?.sampleId ?? '',l?.outcome ?? '',
       order ? whenLabel(order) : '未确认购销',order ? statusLabel(order) : '',row.date,sources[0].publisher,sources[0].title,
       l ? l.locator ?? '' : order.refs[0].locator,sources[0].url,sources.slice(1).map(s=>s.url).join(' '),
-      l?.note ?? order.note,row.id,reviewedOn,
+      l?.note ?? order.note,row.id,reviewedOn,...impactFields(l?[l]:[]),
     ]
   })
   return csvText([header,...values])

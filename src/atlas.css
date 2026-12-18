@@ -36,7 +36,7 @@
 .picked-areas { font-size:.85rem; color:var(--cool); gap:8px; flex-wrap:wrap; margin:-2px 0 16px }
 .picked-areas button:not(:last-child) { padding-inline:10px; background:#fff; border:1px solid var(--map-line); border-radius:8px; min-height:30px }
 .map-warning { padding:10px 14px; border-radius:9px; background:#fff2e6; color:#843818; font-size:.875rem; margin:0 0 16px }
-.map-compact { display:none }
+.map-compact, .compact-product, .compact-trade { display:none }
 .map-layout { display:grid; grid-template-columns:minmax(0,1fr) clamp(358px,29%,412px); gap:22px; scroll-margin-top:12px; align-items:start }
 .map-panel, .map-record, .map-table { background:white; border:1px solid var(--map-line); border-radius:var(--round); box-shadow:0 3px 6px #162a1203; min-width:0; overflow:hidden }
 .map-record>header, .map-table>header, .map-regions { padding:12px 21px; min-height:62px; border-bottom:1px solid #e7eae4 }
@@ -201,16 +201,18 @@
   .atlas-stage { height:clamp(408px,60vw,528px) }
   .map-layout { gap:12px }
   .map-record { min-height:0; scroll-margin-top:10px }
-  .map-record>header { gap:8px }
+  .map-record>header { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:6px 9px }
   .map-record>header h2 { display:none }
-  .map-compact { display:flex; align-items:center; gap:10px; min-width:0; text-align:left; overflow-wrap:anywhere }
-  .map-compact .food-art { width:42px; height:42px; flex-shrink:0 }
-  .map-compact>span { min-width:0 }
+  .compact-product { display:flex; gap:9px; align-items:center; min-width:0; overflow-wrap:anywhere }
+  .compact-product strong { font-size:1rem; line-height:1.4; font-weight:680 }
+  .compact-product .food-art { width:37px; height:37px; flex:none }
+  .compact-trade { display:block; grid-column:1/-1; color:var(--cool); font-size:.84rem }
+  .map-compact { grid-column:1/-1; display:flex; align-items:center; justify-content:space-between; text-align:left;
+    border-radius:8px; background:#f7f8f5; padding:7px 10px; color:#394840; gap:10px; min-width:0; overflow-wrap:anywhere }
   .map-compact>svg { color:var(--pine); flex:none }
-  .map-compact strong, .map-compact small { display:block }
-  .map-compact strong { font-size:1rem; line-height:1.4; font-weight:680 }
-  .map-compact small { color:var(--cool); font-size:.8rem; line-height:1.5; margin-top:2px }
-  .map-compact .sample { color:#ab3511 }
+  .compact-finding { font-size:.875rem; line-height:1.6; font-weight:600 }
+  .compact-finding small { display:block; color:#4d564f; font-size:.83rem; font-weight:450; margin-top:3px }
+  .map-compact:hover { background:#edf3ef }
   .map-record .map-product :is(.food-art, h3, p) { display:none }
   .map-record .map-product small { margin:0; font-size:.84rem }
   .map-stepper { flex:none }
@@ -341,7 +343,7 @@
   .atlas-layers button svg { width:12px }
   .map-legend i { width:23px }
   .map-inputs input::placeholder { font-size:.82rem }
-  .map-compact .food-art, .map-compact>svg,.map-table-tools .select-control>svg:first-child { display:none }
+  .compact-product .food-art, .map-table-tools .select-control>svg:first-child { display:none }
   .map-compact { gap:5px }
   .map-intro>.container>div:first-child { gap:4px; display:grid }
 }

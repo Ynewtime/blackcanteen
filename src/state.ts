@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { index, outlets, type Focus, type Outlet } from './catalog.ts'
-import type { Subject, Supplier } from './data/schema.ts'
+import { healthHash, healthPath, readCare, readProject, readSample, sampleMap, sampleOf, type Sample } from './health/registry.ts'
+import type { Link, Subject, Supplier } from './data/schema.ts'
 import { additions, loadEntries, newEntry, storageKey, type Entry } from './personal.ts'
 import { parseView } from './viewLink.ts'
 import { directoryHash, type DirectoryFilter } from './downstream.ts'
@@ -8,7 +9,8 @@ import { directoryHash, type DirectoryFilter } from './downstream.ts'
 export type Page = 'home' | 'events' | 'list' | 'downstream' | 'map'
 type Route = { page: Page; focus?: Focus; depth: number; unavailable?: boolean; directory?: string }
 export type Overlay =
-  | { type: 'about' }
+  | { type: 'about'; grades?:boolean }
+  | { type: 'health'; sample: Sample; project?: string }
   | { type: 'batch'; supplier: Supplier }
   | { type: 'selection'; partners: Outlet[] }
   | { type: 'import'; items: Entry[] }
@@ -18,6 +20,10 @@ export type Overlay =
 type Notice = { message: string; undo?: () => void }
 
 function readRoute(): Route {
+  if (location.hash.startsWith(healthPath)) {
+    const sample=readSample(location.hash)
+    return sample ? {page:'map',depth:0,directory:sampleMap(sample)} : {page:'home',depth:0,unavailable:true}
+  }
   const [base, side, id, date] = location.hash.replace(/^#\/?/, '').split('/')
   if (base.startsWith('map?') || (base === 'map' && !side)) {
     return { page: 'map', depth: 0, directory: location.hash }
@@ -34,7 +40,7 @@ function readRoute(): Route {
       ? index.get(id)?.events.some(e => !date || e.date === date)
       : outlets.has(id) && !date
     if (!valid) return { page, depth: 0, unavailable: true }
-    return { page, focus: { side, id, date }, depth: history.state?.traceDepth ?? 0,
+    return { page, focus: { side, id, date, sample:history.state?.sample }, depth: history.state?.traceDepth ?? 0,
       directory: page === 'downstream' || page === 'map' ? history.state?.directory : undefined }
   }
   return { page, depth: 0 }
@@ -47,6 +53,20 @@ function useNavigation() {
   const lastView = useRef(location.hash.startsWith('#/home?') ? location.hash : '')
   useEffect(() => {
     const handlePop = () => {
+      const sample=readSample(location.hash)
+      if (sample) {
+        const project=readProject(location.hash,sample)
+        const care=readCare(location.hash)
+        // A shared link opens with just this sample selected on the map.
+        // In-app navigation keeps the current search, drawer and scroll position.
+        if (!history.state?.health) {
+          history.replaceState({},'',sampleMap(sample))
+          history.pushState({health:true},'',healthHash(sample,project,care))
+          setRoute({page:'map',depth:0,directory:sampleMap(sample)})
+        }
+        setOverlay({type:'health',sample,project})
+        return
+      }
       const next = readRoute()
       if (next.page === 'home' && !next.focus) {
         const view = location.hash.startsWith('#/home?') ? location.hash : ''
@@ -67,6 +87,16 @@ function useNavigation() {
     window.addEventListener('popstate', handlePop)
     return () => window.removeEventListener('popstate', handlePop)
   }, [])
+  const showHealth = useCallback((link:Link,project?:string) => {
+    const sample=sampleOf(link)
+    if (!sample) return
+    history.pushState({health:true},'',healthHash(sample,project))
+    setOverlay({type:'health',sample,project})
+  },[])
+  const closeHealth = useCallback(()=>{
+    if (history.state?.health) history.back()
+    else setOverlay(undefined)
+  },[])
   const go = useCallback((page: Page, fields?: Partial<DirectoryFilter>) => {
     const url = page === 'downstream' ? directoryHash(fields) : '#/' + page
     const returnToList = fields?.view === 'reviews' && /^#\/downstream(?:\?|$)/.test(location.hash)
@@ -100,7 +130,7 @@ function useNavigation() {
     // Changing the selected incident is an in-place edit of the current profile.
     const editing = route.focus?.side === side && route.focus.id === id
     const depth = editing ? route.depth : route.depth + 1
-    const state = { ...history.state, traceDepth: depth, directory: route.directory }
+    const state = { ...history.state, traceDepth: depth, directory: route.directory, sample:focus.sample }
     if (editing) history.replaceState(state, '', hash)
     else history.pushState(state, '', hash)
     setOverlay(undefined)
@@ -115,7 +145,7 @@ function useNavigation() {
     }
   }, [route])
 
-  return { ...route, overlay, setOverlay, go, open, close, homeVersion, filterDirectory, showMap }
+  return { ...route, overlay, setOverlay, go, open, close, homeVersion, filterDirectory, showMap, showHealth, closeHealth }
 }
 
 export function useAppState() {

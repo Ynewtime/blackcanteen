@@ -6,6 +6,7 @@ const blueWhale = source('蓝鲸新闻 · 东方财富', '2026-12-11', '哈尔�
 const shandong = source('澎湃新闻', '2026-12-12', '山东三家企业与宰销濒死猪企业存在关联，当地均开展调查', 'https://www.thepaper.cn/newsDetail_forward_34685434?commTag=true')
 const miyun = source('北京市密云区市场监管局', '2023-09-01', '食品安全监督抽检公告 2023 年第 4 期，第 2、3 项', 'https://www.bjmy.gov.cn/zwgk/zfxxgk/fdzdgknr/spyp/spaq/202309/t20230901_158699.html')
 const linfeng = source('北京市市场监管局', '2026-09-14', '第 4 期抽检结果信息表 · 第 1765 项（PDF 第 42 页）', 'https://scjgj.beijing.gov.cn/zwxx/gs/spzlgs/202609/P020261216633869450904.pdf#page=42')
+const miyunAttachment = source(miyun.publisher, miyun.date, '第 4 期附件 4 · 不合格信息表', 'https://www.bjmy.gov.cn/zwgk/zfxxgk/fdzdgknr/spyp/spaq/202309/P020231222605368643018.xls')
 const miyunTable = source('密云区市场监管局 · 中国质量新闻网', '2023-08-10', '“你点我检”不合格产品信息 · 第 1、2 项', 'https://www.cqn.com.cn/ms/content/2023-08/10/content_8968248.htm')
 const yuee = source('北京市市场监管局', '2026-12-04', '第 6 期抽检结果信息表 · 第 2641 项（PDF 第 65 页）', 'https://scjgj.beijing.gov.cn/zwxx/gs/spzlgs/202612/P020261204770719462977.pdf#page=65')
 const liu = source('北京市市场监管局', '2026-03-27', '第 2 期抽检结果信息表 · 第 208 项（PDF 第 6 页）', 'https://scjgj.beijing.gov.cn/zwxx/gs/spzlgs/202603/P020260327635934885548.pdf#page=6')
@@ -62,13 +63,13 @@ export const furun: Supplier = {
     },
     {
       target: longyang, item: '后尖肉（猪肉）', period: '2023.06.03 批次', evidence: '抽检不合格', eventDate: '2023-09-01',
-      locator: '不合格表第 1 项', sampleId: 'DBJ23110118100237741',
-      note: '该样品恩诺沙星和磺胺类总量不符合标准。密云区于 2023 年通报。', sources: [miyun, miyunTable],
+      locator: '官方附件 4 第 2 项 · 转载表第 1 项', sampleId: 'DBJ23110118100237741',
+      note: '该样品恩诺沙星和磺胺类总量不符合标准。密云区于 2023 年通报。', sources: [miyun, miyunAttachment, miyunTable],
     },
     {
       target: longyang, item: '通脊（猪肉）', period: '2023.06.03 批次', evidence: '抽检不合格', eventDate: '2023-09-01',
-      locator: '不合格表第 2 项', sampleId: 'DBJ23110118100237742',
-      note: '该份通脊的恩诺沙星项目不符合标准。', sources: [miyun, miyunTable],
+      locator: '官方附件 4 第 3 项 · 转载表第 2 项', sampleId: 'DBJ23110118100237742',
+      note: '该份通脊的恩诺沙星项目不符合标准。', sources: [miyun, miyunAttachment, miyunTable],
     },
     sampleRow(merchant('yuee', '月娥肉摊', '密云县密云镇月娥肉摊', '市场摊位', '北京', '', '密云区', '华远农副产品综合批发市场 11 号厅 32 号'), '2026-05-23', '猪前尖', yuee, '附件 1 第 2641 项'),
     sampleRow(merchant('liulingyun', '刘玲云鲜肉店', '北京刘玲云鲜肉店', '生鲜门店', '北京', '', '密云区', '华远农副产品综合批发市场 11 号厅 62 号'), '2026-01-19', '猪后腿肉', liu, '附件 1 第 208 项'),

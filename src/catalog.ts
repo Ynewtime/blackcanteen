@@ -3,8 +3,11 @@ import { retiredIds, suppliers } from './data/index.ts'
 import { byName, defaultRegion, inRegion, placePath, type Region } from './regions.ts'
 import type { Category, Incident, Link, Partner, Source, Subject, Supplier } from './data/schema.ts'
 
+import { assessment, matchesGrade } from './health/impact.ts'
+import type { Grade } from './health/profiles.ts'
+
 export type Side = 'supplier' | 'partner'
-export type Focus = { side: Side; id: string; date?: string }
+export type Focus = { side: Side; id: string; date?: string; sample?: string }
 export type Edge = Link & { supplier: Supplier }
 export type Outlet = Partner & { incoming: Edge[] }
 
@@ -94,10 +97,10 @@ const sharedFields = new Map(suppliers.map(s => {
   const shared = labels.filter(label => !matches(label, ...products))
   return [s.id, [...searchTerms({ ...s, keywords: [] }), s.links.some(l=>l.category && l.category!==s.category) ? undefined : s.category, ...shared]]
 }))
-const eventFields = (e: Incident, link?: Link) => [link?.finding ?? e.title, e.status, e.date, '抽检不合格']
+const eventFields = (e: Incident, link: Link) => [link.finding ?? e.title, e.status, e.date, '抽检不合格']
 export const edgeFields = (edge: Link) => [
   ...searchTerms(edge.target), edge.target.kind, edge.item, edge.period, edge.evidence,
-  edge.sampleId, edge.locator, edge.mark, edge.finding, edge.issue, edge.category, edge.outcome, edge.test, hasTrade(edge) ? '购销记录 采购记录 进货记录' : '',
+  ...assessment(edge).terms, edge.sampleId, edge.locator, edge.mark, edge.finding, edge.issue, edge.category, edge.outcome, edge.test, hasTrade(edge) ? '购销记录 采购记录 进货记录' : '',
 ]
 
 // A standalone place means "near here". Do not make a city name inside a
@@ -168,7 +171,7 @@ export const proofs = [
 ] as const
 export type Kind = typeof kinds[number]['value']
 export type Proof = typeof proofs[number]['value']
-export type Refinements = { region: Region; kind: Kind; proof: Proof }
+export type Refinements = { region: Region; kind: Kind; proof: Proof; grade?: Grade | '' }
 export const noFilters: Refinements = { region: defaultRegion, kind: '', proof: '' }
 
 const groups: Partial<Record<Partner['kind'], Exclude<Kind, '' | 'stores' | 'shops'>>> = {
@@ -225,12 +228,11 @@ export function byPlace(a: Subject, b: Subject) {
 }
 
 export function searchCatalog(query: string, category: Category | '', sort: Sort, filters: Refinements = noFilters) {
-  const { kind, proof } = filters
+  const { kind, proof, grade } = filters
   const geographic = !filters.region.key && regionFromQuery(query)
   const region = geographic || filters.region
   if (geographic) query = ''
   const partnerRegion = region.scope === 'partner' ? region.key : ''
-  const requireLink = !!(partnerRegion || kind || proof || category)
   const direction = sort === 'earliest' ? -1 : 1
   const found = suppliers
     .filter(s => (!category || s.links.some(l=>(l.category ?? s.category)===category)) &&
@@ -241,22 +243,20 @@ export function searchCatalog(query: string, category: Category | '', sort: Sort
       const edgeBase = sharedFields.get(s.id)!
       const allRows = !query.trim() || matches(query, ...edgeBase)
       const links = s.links.filter(l => {
-        if (category && (l.category ?? s.category)!==category) return false
+        if (!matchesGrade(l,grade) || (category && (l.category ?? s.category)!==category)) return false
         if (!matchesKind(l.target, kind) || !matchesProof(l, proof) || !inRegion(l.target.place, partnerRegion)) return false
         if (allRows) return true
         const associated = incidentFor(s, l)
         return matches(query, ...edgeBase, ...edgeFields(l), ...(associated ? eventFields(associated, l) : []))
       })
-      const events = s.events.filter(e => matches(query, ...fields, ...eventFields(e)))
-      const linked = s.events.filter(e => links.some(l => l.eventDate === e.date))
-      // Filtering to a particular local sample should open that event, not a later unrelated one.
-      const candidates = linked.length ? linked : events
-      const event = (sort === 'earliest' ? candidates.at(-1) : candidates[0]) ?? s.events[0]
-      const visible = links.length > 0 || (!requireLink && events.length > 0)
+      // All query terms must describe a single sample. Concatenating the
+      // supplier's products can manufacture a match with no underlying record.
+      links.sort((a,b)=>direction*((b.eventDate??'').localeCompare(a.eventDate??'') || newestRecord(a,b)))
+      const event = links.length ? incidentFor(s,links[0]) ?? s.events[0] : s.events[0]
       const count = byMerchant(links).length
-      return { supplier: s, links, direct, event, count, visible }
+      return { supplier: s, links, direct, event, count }
     })
-    .filter(row => row.visible)
+    .filter(row => row.links.length > 0)
   found.sort((a, b) => {
     if (sort === 'curated') return Number(b.direct) - Number(a.direct)
     const name = byName(a.supplier.name, b.supplier.name)
@@ -294,15 +294,15 @@ export function incidentFor(supplier: Supplier, link: Link) {
   return supplier.events.find(e => e.date === link.eventDate)
 }
 
-export function findReports(query: string, status: string, year = '', category = '') {
-  // Only relate a particular event to a merchant when the disclosure establishes the link.
-  return reports.filter(({ supplier, event }) => {
-    if ((status && status !== '抽检不合格' && status !== event.status) || (year && !event.date.startsWith(year))) return false
-    const fields = [...sharedFields.get(supplier.id)!, ...eventFields(event)]
-    const links = supplier.links.filter(l=>incidentFor(supplier,l)===event && (!category || (l.category??supplier.category)===category))
-    if (category && !links.length) return false
-    return (!category && matches(query,...fields)) || links.some(link =>
-      matches(query, ...sharedFields.get(supplier.id)!, ...eventFields(event,link), ...edgeFields(link)))
+export function findReports(query: string, status: string, year = '', category = '', grade:Grade|''='') {
+  // Only the matching samples may supply the findings, even when the notice
+  // contains several shops, foods or test results for one business on one day.
+  return reports.flatMap(({ supplier, event }) => {
+    if ((status && status !== '抽检不合格' && status !== event.status) || (year && !event.date.startsWith(year))) return []
+    const lot = supplier.links.filter(l=>incidentFor(supplier,l)===event)
+    const matched = lot.filter(l=>matchesGrade(l,grade) && (!category || (l.category??supplier.category)===category) &&
+      matches(query,...sharedFields.get(supplier.id)!, ...eventFields(event,l),...edgeFields(l)))
+    return matched.length ? [{supplier,event,matched,total:lot.length}] : []
   })
 }
 

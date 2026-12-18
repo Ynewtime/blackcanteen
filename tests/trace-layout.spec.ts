@@ -126,6 +126,12 @@ test('view, status and export menus stay reachable in portrait, landscape and sp
     for (const [width,height] of sizes) {
       await page.setViewportSize({width,height})
       for (const selector of selectors) {
+        if (selector==='.record-actions' && width>=1000) {
+          for (const name of ['判定标准','复制链接','导出 CSV']) {
+            await expect(page.getByRole('button',{name,exact:true})).toBeInViewport({ratio:.95})
+          }
+          continue
+        }
         const trigger = page.locator(selector+' .disclosure-trigger')
         await trigger.click()
         const menu = page.locator(selector+' .disclosure-body')

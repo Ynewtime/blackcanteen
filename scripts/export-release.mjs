@@ -4,6 +4,7 @@ import {join,resolve} from 'node:path'
 import assert from 'node:assert/strict'
 import {atlasItems, matchScope} from '../src/atlas.ts'
 import {mapCsv} from '../src/mapExport.ts'
+import {projectRows, sourceRows} from '../src/health/exports.ts'
 import {csvText} from '../src/merchantCsv.ts'
 import {reviewedOn} from '../src/data/index.ts'
 import release from '../src/data/national.json' with {type:'json'}
@@ -82,3 +83,8 @@ const other=full.filter(r=>!r.link)
 await save('11-单列-普通往来逐笔记录',mapCsv(other),other.length)
 const unlinked=directoryRows({...defaultDirectory,scope:'unlinked'}).filtered
 await table('12-单列-'+scopeLabels.unlinked+'名单',directoryCsv(unlinked))
+
+const health=projectRows(full)
+assert.equal(unique(health.slice(1).map(r=>r[0])),samples.length)
+await table('13-样品逐项检验结果与健康影响',health)
+await table('14-健康科普来源索引',sourceRows(samples))

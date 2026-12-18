@@ -206,13 +206,12 @@ input::placeholder, textarea::placeholder { color: #75766f; opacity: 1 }
   .block-button:hover:not(:disabled), .chip:hover { border-color: #e68662; color: #b43611; background: #fff4ee }
 }
 .catalog.list { gap: 10px }
-.list .catalog-card { display: grid; grid-template-columns: minmax(240px, 1fr) minmax(240px, 1fr) minmax(250px, 1.12fr) minmax(91px, .42fr) 86px; align-items: center; padding: 18px 22px; gap: 14px; border-radius: 12px }
+.list .catalog-card { display: grid; grid-template-columns: minmax(240px, 1fr) minmax(240px, 1fr) minmax(250px, 1.12fr) minmax(112px, .42fr) 86px; align-items: center; padding: 18px 22px; gap: 14px; border-radius: 12px }
 .list .card-top { gap: 11px }
 .list .card-top > .block-button { position: absolute; right: 22px; top: 50%; margin-top: -16px; height: 32px }
 .list .issue, .list .link-row, .list .card-bottom { margin: 0 }
 .list .issue { align-items: flex-start; flex-direction: column; gap: 4px }
 .list .card-bottom { border: 0; padding: 0; flex-direction: column; gap: 5px; align-items: flex-start }
-.list .ref-count { display: none }
 .list .trace-link { margin-left: 0 }
 .list .food-art, .list .outlet-art { width: 42px; height: 42px }
 .list .identity h3 { font-size: 1.0625rem }
