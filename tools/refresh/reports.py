@@ -44,6 +44,7 @@ def write_run(root, report):
     counts = Counter()
     for ref in files:
         counts.update(ref.get("counts", {}))
+    open_rows = [r for r in candidates if not r.get("reviewed_as")]
     summary = dict(
         feeds=len(report["feeds"]),
         notices=len(notices),
@@ -52,10 +53,12 @@ def write_run(root, report):
         changed_notices=sum(n["revision"] == "内容变化" for n in notices),
         changed_files=sum(a.get("revision") == "内容变化" for a in files),
         unique_rows=len(candidates),
-        assay_diffs=sum(bool(row["assay_differences"]) for row in candidates),
+        reviewed_rows=len(candidates) - len(open_rows),
+        reopened=sum(row["queue"] == "重新复核" for row in open_rows),
+        assay_diffs=sum(bool(row["assay_differences"]) for row in open_rows),
         page_hints=sum(len(n["hints"]) for n in notices),
-        needs_review=sum(not row["existing"] for row in candidates),
-        matches=sum(bool(row["existing"]) for row in candidates),
+        needs_review=sum(not row["existing"] for row in open_rows),
+        matches=sum(bool(row["existing"]) for row in open_rows),
         first_seen=sum(row["revision"] == "首次见到" for row in candidates),
         holds=counts["hold"],
         passes=counts["pass"],
@@ -85,6 +88,9 @@ def write_run(root, report):
         folder / "02-样品待核.csv",
         dict(
             queue="待办",
+            reviewed_on="复核日期",
+            reviewed_note="既有结论",
+            reviewed_sample="已收录编号",
             revision="相对上次采集",
             match="与库内样品比对",
             existing="可能匹配的样品编号",
@@ -181,7 +187,8 @@ def write_run(root, report):
         "数据基准 " + report["reviewed_on"] + "。" + report["scope"],
         f"已读 {len(notices)} 篇原文、{len(files)} 个附件入口。{summary['previously_listed']} 篇已在库内被引用。",
         f"跳过 {counts['pass']} 行合格结果，单列 {counts['hold']} 行待核。按附件和行号去重后有 {len(candidates)} 行候选。",
-        f"其中 {summary['matches']} 行有库内匹配线索，{summary['needs_review']} 行尚未匹配。未匹配不代表新增，不能直接入库。",
+        f"{summary['reviewed_rows']} 行原件相同且已经复核。其余有 {summary['matches']} 行存在库内匹配线索，"
+        f"{summary['needs_review']} 行尚未匹配。未匹配不代表新增，不能直接入库。",
         f"有 {summary['assay_diffs']} 行的检验表述和可能匹配的旧记录不同。可能是简称、格式或缺值，请核对原件。",
         f"识别 {summary['page_hints']} 处核查线索。供货、处置和标签身份必须核对原文。扫描件、跨页和复检须逐项复核。",
         f"有 {summary['errors']} 项异常、{summary['manual_files']} 个附件需人工查页。查看 04、05、06、07 表，空结果不能推断没有新通报。",

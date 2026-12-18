@@ -38,6 +38,7 @@ def entry(tag, title, subtitle, fields, links, kind=""):
 
 def sections(report, scans):
     priority, issues, candidates, notices, hints, manual = [], [], [], [], [], []
+    reviewed = []
     files = {r["url"]: r for r in scans}
     feeds = {f["code"]: f["name"] for f in report["feeds"]}
 
@@ -194,10 +195,13 @@ def sections(report, scans):
             else c["match"]
         )
         row = entry(
-            tag,
+            c.get("reviewed_as") or tag,
             title,
             area(n) + " · " + c["role"],
             [
+                ("复核日期", c.get("reviewed_on")),
+                ("既有结论", c.get("reviewed_note")),
+                ("正式库编号", c.get("reviewed_sample")),
                 ("待核事项", c["flags"]),
                 ("旧库比对", c.get("assay_check")),
                 ("旧库项目", c.get("old_assays")),
@@ -227,8 +231,11 @@ def sections(report, scans):
             [link("监管原文", c["url"]), link("对应附件", c["attachment"], c.get("page"))],
             kind,
         )
+        if c.get("reviewed_as"):
+            reviewed.append(dict(row, kind=c["reviewed_as"]))
+            continue
         candidates.append(row)
-        if changed or conflict or field_diffs:
+        if changed or conflict or field_diffs or c.get("queue") == "重新复核":
             priority.append(row)
 
     rank = {
@@ -246,7 +253,7 @@ def sections(report, scans):
     manual.sort(key=lambda r: (r["kind"] != "定位提示", r["tag"] != "异议等字样"))
     notices.sort(key=lambda r: r["kind"] == "内容相同")
     candidates.sort(key=lambda r: (r["tag"] not in rank, r["kind"] == "库内线索"))
-    return [
+    groups = [
         ("优先核对", "汇总异议、变化和覆盖缺口。这里的条目与其他分类会有重叠。", priority),
         ("样品候选", "逐行对照原表。未匹配不等于新增，标称生产不证明实际供货。", candidates),
         ("监管公告", "更正与撤回需优先核实。首次见到按本地记录判断。", notices),
@@ -254,6 +261,11 @@ def sections(report, scans):
         ("附件查页", "只提示待看的页码。表头可能命中，未命中也要查原件。", manual),
         ("覆盖缺口", "本轮发现的抓取异常和目录问题。未抓到内容不能推断没有新通报。", issues),
     ]
+    if reviewed:
+        groups.append(
+            ("已复核", "与已复核的正文、附件和表内位置相同。原件或匹配信息变化时重新核对。", reviewed)
+        )
+    return groups
 
 
 def render(folder, report, scans=()):

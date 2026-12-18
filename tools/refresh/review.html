@@ -126,7 +126,7 @@ const make=(name,content)=>{const node=document.createElement(name);if(content!=
 const s=data.summary
 const groups=data.groups
 const q=byId('q'), filter=byId('filter'), nav=document.querySelector('nav')
-byId('stats').textContent=[s.feeds?s.feeds+' 个栏目':'指定原文',s.notices+' 篇公告',s.unique_rows+' 行候选',s.matches+' 行有旧库匹配线索'].join('  ·  ')
+byId('stats').textContent=[s.feeds?s.feeds+' 个栏目':'指定原文',s.notices+' 篇公告',s.unique_rows+' 行候选',(s.reviewed_rows||0)+' 行已复核',s.matches+' 行有旧库匹配线索'].join('  ·  ')
 byId('stamp').textContent=(data.offline?'缓存回放':'联网采集')+' '+data.at.slice(0,16).replace('T',' ')+'（北京时间）'
 byId('scope').textContent=data.scope
 for(const filename of data.csv){

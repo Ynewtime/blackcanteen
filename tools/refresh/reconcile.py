@@ -30,6 +30,15 @@ def compatible_food(old, current):
     )
 
 
+def compatible_merchant(old, current):
+    if key(old) == key(current):
+        return True
+    # Applied only after an exact sample-code match. A labelled platform and
+    # online storefront suffix is not a second sampled business.
+    merchant, sep, platform = key(current).partition(";网络平台:")
+    return bool(sep and merchant == key(old) and re.fullmatch(r"[^;]+;网店名称:[^;]+", platform))
+
+
 def sample_date(period):
     m = re.match(r"^(20\d\d[./-]\d\d[./-]\d\d)(?:\s|$)", period)
     return parse_date(m[1]) if m else ""
@@ -110,7 +119,7 @@ class Catalog:
             old = self.ids[prior]
             if (
                 not compatible_food(old["item"], item["food"])
-                or key(old["merchant"]) != key(item["merchant"])
+                or not compatible_merchant(old["merchant"], item["merchant"])
                 or (item["day"] and sample_date(old["period"]) not in ("", item["day"]))
             ):
                 item["flags"].append("抽样编号匹配但商品、单位或批次不同")

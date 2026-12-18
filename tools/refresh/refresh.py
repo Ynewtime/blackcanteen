@@ -7,8 +7,9 @@ import sys
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
-from http_source import Reader, Unavailable, digest, official
-from pages import CORRECT, article, discover
+from decisions import apply_decisions
+from http_source import Reader, Unavailable, digest, official, qinghai_list
+from pages import CORRECT, article, channel_page, discover
 from reconcile import Catalog, changed, hash_values, reconcile
 from reports import store, write_run
 
@@ -81,32 +82,47 @@ def get_item(reader, state, notice, ref, images=False):
     return rows
 
 
-def scan(reader, catalog, feed_items, urls, first, last, limit, state, pages=1, images=False):
+def scan(
+    reader, catalog, feed_items, urls, first, last, limit, state, pages=1, images=False, *, partial=False
+):
     notices, feeds, errors, candidates = [], [], [], []
 
-    def fail(stage, url, exc):
+    def fail(stage, url, exc, code):
         message = str(exc) if isinstance(exc, Unavailable) else type(exc).__name__
-        errors.append(dict(stage=stage, url=url, message=message))
+        errors.append(dict(stage=stage, url=url, message=message, feed=code))
         return message
 
     image_budget = 100
     requests = {}
     for code, feed in feed_items.items():
-        entry = dict(code=code, **feed, issues=[], found=0, selected=0, skipped=0)
+        entry = dict(code=code, **feed, issues=[], found=0, selected=0, skipped=0, pages_read=0)
         feeds.append(entry)
-        print(f"目录 {len(feeds)}/{len(feed_items)} {feed['name']}", file=sys.stderr, flush=True)
+        if not partial:
+            print(f"目录 {len(feeds)}/{len(feed_items)} {feed['name']}", file=sys.stderr, flush=True)
         links = {}
         for idx in range(pages):
-            if idx and not feed.get("page"):
+            channel = feed.get("format") == "channel"
+            qinghai = feed.get("format") == "qinghai"
+            if idx and not (channel or qinghai or feed.get("page")):
                 entry["issues"].append("仅配置首个目录页")
                 break
-            url = feed["url"] + (feed["page"].replace("{n}", str(idx)) if idx else "")
+            url = feed["url"]
+            if idx and qinghai:
+                url = qinghai_list(idx + 1)
+            elif idx and not channel:
+                n = idx + feed.get("second", 1) - 1
+                url += feed["page"].replace("{n}", str(n))
             try:
-                items, warnings = discover(reader.read(url))
+                items, warnings = (
+                    channel_page(reader, url, idx + 1) if channel else discover(reader.read(url))
+                )
+                entry["pages_read"] += 1
                 entry["issues"].extend(warnings)
             except (OSError, ValueError, subprocess.SubprocessError) as exc:
-                entry["issues"].append(fail("目录", url, exc))
+                entry["issues"].append(fail("目录", url, exc, code))
                 break
+            if not items:
+                continue
             if not any(i["url"] not in links for i in items):
                 entry["issues"].append("分页内容重复")
                 break
@@ -137,12 +153,13 @@ def scan(reader, catalog, feed_items, urls, first, last, limit, state, pages=1, 
     for url in urls:
         requests[url] = dict(url=url, feed="指定原文")
     for pos, (url, listing) in enumerate(requests.items(), 1):
-        print(f"公告 {pos}/{len(requests)} {listing['feed']}", file=sys.stderr, flush=True)
+        if not partial:
+            print(f"公告 {pos}/{len(requests)} {listing['feed']}", file=sys.stderr, flush=True)
         try:
             page = reader.read(url)
             notice = article(page, listing)
         except (OSError, ValueError, subprocess.SubprocessError) as exc:
-            fail("公告", url, exc)
+            fail("公告", url, exc, listing["feed"])
             continue
         if (
             not listing.get("listed")
@@ -185,7 +202,9 @@ def scan(reader, catalog, feed_items, urls, first, last, limit, state, pages=1, 
             try:
                 candidates.extend(get_item(reader, state["files"], notice, ref, images))
             except (OSError, ValueError, subprocess.SubprocessError) as exc:
-                ref["error"] = fail("附件", ref["url"], exc)
+                ref["error"] = fail("附件", ref["url"], exc, listing["feed"])
+    if not partial:
+        candidates = apply_decisions(reconcile(candidates, catalog, state["rows"]), notices, catalog)
     return dict(
         reviewed_on=catalog.reviewed,
         scanned_at=datetime.now(BEIJING).isoformat(timespec="seconds"),
@@ -196,7 +215,7 @@ def scan(reader, catalog, feed_items, urls, first, last, limit, state, pages=1, 
         feeds=feeds,
         notices=notices,
         errors=errors,
-        candidates=reconcile(candidates, catalog, state["rows"]),
+        candidates=candidates,
     )
 
 

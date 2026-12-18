@@ -1,12 +1,13 @@
 """Discover dated bulletins. Refuse to infer a publication date from a food date."""
 
+import json
 import re
 from datetime import date
 from urllib.parse import unquote, urljoin, urlsplit
 
 from bs4 import BeautifulSoup
 
-from http_source import Unavailable, digest, official
+from http_source import CHANNELS, Unavailable, channel_url, digest, official
 
 
 def text(value):
@@ -26,7 +27,7 @@ def parse_date(value):
 DAY = r"(?<!\d)20\d\d[年./-]\d{1,2}[月./-]\d{1,2}日?(?!\d)"
 TITLE = re.compile(r"不合格|抽检|监督抽样|抽样检验|你点我检|食品.{0,12}风险控制|核查处置")
 IGNORE = re.compile(
-    r"化妆品|药品|药械|工业产品|检验机构招标|意见征集|抽检计划|监督抽查实施细则|招标公告|招聘|处罚裁量|保健食品广告"
+    r"化妆品|药品|药械|工业产品|检验机构招标|意见征集|抽检计划|监督抽查实施细则|招标公告|招聘|处罚裁量|保健食品广告|邀您参与|征集公告|问卷调查|线上投票|陪同抽检|活动预告"
 )
 DISPOSAL = re.compile(r"核查处置|处置情况|行政处罚|风险控制|案件查处|处罚决定")
 CORRECT = re.compile(r"更正|修正|撤销|勘误|补充说明|撤回|复检合格|澄清|声明|复检.{0,5}推翻")
@@ -46,8 +47,23 @@ def soup_of(body):
 
 
 def link_date(a, url):
-    context = a.find_parent(["li", "tr", "article", "dd"]) or a.parent
-    days = {parse_date(x) for x in re.findall(DAY, text(context.get_text()))}
+    context = (
+        a.find_parent(["li", "tr", "article", "dd"]) or a.find_parent(class_="b-content") or a.parent
+    )
+    # Hebei publishes both a drafting date and a publication date. Read by heading.
+    if context.name == "tr" and (table := context.find_parent("table")):
+        header = table.find("tr")
+        names = [text(cell.get_text()) for cell in header.find_all(["th", "td"])]
+        cells = context.find_all(["th", "td"])
+        if "发布日期" in names and len(cells) == len(names):
+            if day := parse_date(cells[names.index("发布日期")].get_text()):
+                return day, "目录日期"
+    # Zhengzhou groups multiple anchors in a single list item. Never let a date
+    # from a sibling bleed over into the current notice.
+    if len(context.select("a[href]")) > 1:
+        context = a
+    local = re.sub(r"(?<=\d)([年./月-])\s+(?=\d)", r"\1", " ".join(context.stripped_strings))
+    days = {parse_date(x) for x in re.findall(DAY, local)}
     if len(days) == 1 and next(iter(days)):
         return next(iter(days)), "目录日期"
     part = re.search(r"/t?(20\d{6})(?=[_./])", urlsplit(url).path)
@@ -56,16 +72,112 @@ def link_date(a, url):
     return "", "日期待核"
 
 
+def government_link(base, href):
+    target = urljoin(base, href)
+    parsed = urlsplit(target)
+    if parsed.scheme == "http" and parsed.netloc == urlsplit(base).netloc:
+        target = parsed._replace(scheme="https").geturl()
+    return official(target)
+
+
+def channel_page(reader, directory, page_number):
+    """Validate the municipal channel, the pagination and the article paths."""
+    channel_id, size, _ = CHANNELS[directory]
+    if page_number == 1:
+        dom = soup_of(reader.read(directory).body)
+        meta = dom.select_one("meta#channelId")
+        if not (meta and meta.get("content") == channel_id) and not re.search(
+            r"""\bchannelId\s*=\s*['"]""" + channel_id + r"""['"]""", str(dom)
+        ):
+            raise Unavailable("栏目编号已变化")
+    doc = reader.read(channel_url(directory, page_number))
+    try:
+        data = json.loads(doc.body)["data"]
+        rows = data["results"]
+        if data["page"] != page_number or data["channelId"] != channel_id or not isinstance(rows, list):
+            raise ValueError
+        if not rows or len(rows) > size:
+            raise ValueError
+        results = []
+        for row in rows:
+            if row["channelId"] != channel_id:
+                raise ValueError
+            title = text(row["title"])
+            if not TITLE.search(title) or IGNORE.search(title):
+                continue
+            link = government_link(directory, row["url"])
+            day = parse_date(row["publishedTimeStr"][:10])
+            if not link.startswith(directory.rsplit("/", 1)[0] + "/") or not day:
+                raise ValueError
+            if not re.fullmatch(r"/[a-z]+/c\d+/\d{6}/[a-zA-Z0-9_-]+\.shtml", urlsplit(link).path):
+                raise ValueError
+            results.append(dict(url=link, title=title[:200], listed=day, date_basis="目录日期"))
+        return results, []
+    except (KeyError, IndexError, TypeError, ValueError, RecursionError) as exc:
+        raise Unavailable("公开栏目返回的清单格式未识别") from exc
+
+
+def embedded_list(dom, content):
+    # Jiangxi publishes a literal JSON array inside a script. No code evaluation.
+    match = re.search(r"\barticleList\s*:\s*(?=\[)", content)
+    if not match:
+        return
+    try:
+        entries, _ = json.JSONDecoder().raw_decode(content[match.end() :])
+        if not isinstance(entries, list) or len(entries) > 500:
+            raise ValueError
+        for item in entries:
+            href = json.loads(item["urls"])["pc"]
+            if not re.fullmatch(r"/amr/spcjxx/content/content_\d+\.html", href):
+                raise ValueError
+            li = dom.new_tag("li")
+            link = dom.new_tag("a", href=href)
+            link.string = item["title"]
+            li.append(link)
+            li.append(item["pubDate"][:10])
+            dom.append(li)
+    except (KeyError, IndexError, TypeError, ValueError, RecursionError) as exc:
+        raise Unavailable("内嵌公告清单格式未识别") from exc
+
+
+def article_path(directory, url):
+    """Only allow exceptions to a same-column article path on known publishers."""
+    parsed = urlsplit(url)
+    if (
+        url == directory
+        or parsed.hostname != urlsplit(directory).hostname
+        or ".." in parsed.path.split("/")
+    ):
+        return False
+    if directory.startswith("https://scjgj.qinghai.gov.cn/Article/ArticlePageSJJ?"):
+        return parsed.path == "/Article/FormDetailsSJJ" and parsed.query.startswith("Article_ID=")
+    if directory == "https://scjg.hebei.gov.cn/node/1042?attr=270":
+        return bool(re.fullmatch(r"/info/\d+", parsed.path))
+    if directory.startswith("https://scjg.henan.gov.cn/zw/"):
+        return bool(re.fullmatch(r"/20\d{2}/\d{2}-\d{2}/\d+\.html", parsed.path))
+    if directory.startswith("https://scjg.ln.gov.cn/scjdglj/fw/wyk/tbtg/spcj/"):
+        return bool(
+            re.fullmatch(r"/scjdglj/fw/wyk/tbtg/spcj/(?:\d{19}|[a-f0-9]{32})/index\.shtml", parsed.path)
+        )
+    column = re.search(r"/col/col(\d+)/", directory)
+    archive = column and ("/art_" + column[1] + "_") in parsed.path
+    if not url.startswith(directory.rsplit("/", 1)[0] + "/") and not archive:
+        return False
+    return bool(
+        re.search(r"/(?!index[_0-9]*\.)[^/]+\.(?:s?html?|jhtml|jsp)$", parsed.path, re.IGNORECASE)
+    )
+
+
 def discover(page):
     """Only follow individual notice links under the configured column."""
     dom = soup_of(page.body)
     found, issues = {}, []
     # Static e-government archives can embed an HTML list inside XML CDATA.
     # Extract the anchors only. Do not execute publisher scripts.
-    prefix = page.url.rsplit("/", 1)[0] + "/"
-    column = re.search(r"/col/col(\d+)/", page.url)
     for block in list(dom.select("script")):
         content = block.string or ""
+        if page.url.startswith("https://amr.jiangxi.gov.cn/amr/spcjxx/"):
+            embedded_list(dom, content)
         if "<record>" in content and "<![CDATA[" in content:
             items = re.findall(r"<!\[CDATA\[(.*?)\]\]>", content, re.DOTALL)
             dom.append(BeautifulSoup("".join(items), "html.parser"))
@@ -77,20 +189,11 @@ def discover(page):
         if not href or href.startswith(("#", "javascript:", "mailto:")):
             continue
         try:
-            url = official(urljoin(page.url, href))
+            url = government_link(page.url, href)
         except ValueError:
             issues.append("站外或参数异常的公告链接")
             continue
-        archive = (
-            column
-            and urlsplit(url).hostname == urlsplit(page.url).hostname
-            and ("/art_" + column[1] + "_") in urlsplit(url).path
-        )
-        if not url.startswith(prefix) and not archive:
-            continue
-        if url == page.url or not re.search(
-            r"/(?!index[_0-9]*\.)[^/]+\.(?:s?html?|jsp)$", urlsplit(url).path, re.IGNORECASE
-        ):
+        if not article_path(page.url, url):
             continue
         day, how = link_date(a, url)
         title = re.sub(r"(?:发布日期[:：]?)?" + DAY + r"$", "", title)
@@ -176,7 +279,7 @@ def article(page, listing):
         ):
             continue
         try:
-            link = official(urljoin(page.url, href))
+            link = government_link(page.url, href)
         except ValueError:
             flags.append("有无法自动读取的附件链接")
             continue

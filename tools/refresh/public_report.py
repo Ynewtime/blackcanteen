@@ -1,0 +1,265 @@
+"""Publish only validated counters and one-way change indicators, never the local review."""
+
+import json
+import re
+from collections import Counter, defaultdict
+from datetime import date
+
+from http_source import digest
+from refresh import FEEDS
+from reports import store, table
+
+# No article, attachment or spreadsheet strings may be projected into CI output.
+# Titles, redirects, locators, names and even filenames may be controlled by a publisher.
+COLUMNS = dict(
+    code="栏目编号",
+    province="地区",
+    level="层级",
+    name="栏目",
+    status="结果",
+    pages_read="目录页数",
+    latest="可见最新日期",
+    found="识别公告",
+    selected="选中",
+    notices="已读",
+    disposal="处置公告",
+    earlier="已复核行",
+    unmatched="未匹配行",
+    matches="比对既有记录",
+    reopened="重核行",
+    holds="单列行",
+    manual="待查附件",
+    text_only="无附件公告",
+    first_seen="新见原文",
+    changes="变化原文或附件",
+    errors="异常数",
+    skipped="达到上限未取",
+    flags="范围提示",
+    url="政府栏目",
+)
+HEX = re.compile(r"[0-9a-f]{64}")
+ISSUES = {
+    "可见最新公告早于截止日 60 天，检查栏目是否已迁移": "可见最新日期超过60天",
+    "达到单栏目条数上限": "条数受限",
+    "可见最早日期晚于起点，可能需翻页": "日期未覆盖起点",
+    "分页内容重复": "分页重复",
+    "仅配置首个目录页": "只检查首页",
+    "站外或参数异常的公告链接": "存在未解析链接",
+}
+
+
+def read_previous(path):
+    """An artifact is input, never code or a source of URLs to crawl."""
+    if path.stat().st_size > 8_000_000:
+        raise ValueError("上次索引文件过大")
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if data.get("schema") != 1 or not isinstance(data.get("fingerprints"), dict):
+        raise ValueError("上次索引版本不符")
+    prior = data["fingerprints"]
+    if any(
+        not HEX.fullmatch(k) or not isinstance(v, str) or not HEX.fullmatch(v) for k, v in prior.items()
+    ):
+        raise ValueError("上次索引摘要无效")
+    return prior
+
+
+def checked_day(value):
+    try:
+        return date.fromisoformat(value).isoformat() if value else ""
+    except (ValueError, TypeError):
+        return ""
+
+
+def failure_class(error):
+    value = error["message"]
+    match = re.search(r"(?:HTTP |curl )\d{1,3}\b", value)
+    if match:
+        return match[0]
+    if value == "域名解析失败":
+        return "域名解析"
+    if value == "无本地快照":
+        return "缺少快照"
+    if error["stage"] == "目录":
+        return "目录格式或下载"
+    if error["stage"] == "附件":
+        return "附件格式或下载"
+    return "正文格式或下载"
+
+
+def projection(report, options, previous=None):
+    """Group by the publishing agency, not the sampled business's address."""
+    counts, errors, fingerprints = defaultdict(Counter), defaultdict(set), {}
+    owners = {n["url"]: n["feed"] for n in report["notices"]}
+    for error in report["errors"]:
+        code = error["feed"]
+        counts[code]["errors"] += 1
+        errors[code].add(failure_class(error))
+
+    def track(url, checksum, group, page=False):
+        if not HEX.fullmatch(checksum):
+            raise ValueError("摘要异常")
+        identifier = digest(url.encode())
+        fingerprints[identifier] = checksum
+        if previous is None:
+            return
+        old = previous.get(identifier)
+        if old is None:
+            group["first_seen"] += int(page)
+        elif old != checksum:
+            group["changes"] += 1
+
+    for notice in report["notices"]:
+        group = counts[notice["feed"]]
+        group["notices"] += 1
+        group["disposal"] += int(notice["kind"] == "核查处置")
+        group["text_only"] += int(not notice["attachments"])
+        group["corrections"] += int(any("更正或撤回" in f for f in notice["flags"]))
+        track(notice["url"], notice["content_sha256"], group, True)
+        for ref in notice["attachments"]:
+            group["manual"] += int(bool(ref.get("manual")))
+            group["holds"] += ref.get("counts", {}).get("hold", 0)
+            group["passes"] += ref.get("counts", {}).get("pass", 0)
+            if ref.get("sha256"):
+                track(ref["url"], ref["sha256"], group)
+    for row in report["candidates"]:
+        group = counts[owners[row["url"]]]
+        if row.get("reviewed_as"):
+            group["earlier"] += 1
+        elif row["existing"]:
+            group["matches"] += 1
+        else:
+            group["unmatched"] += 1
+        group["reopened"] += int(row["queue"] == "重新复核")
+
+    output = []
+    totals = Counter()
+    for item in sorted(report["feeds"], key=lambda f: (FEEDS[f["code"]]["province"], f["code"])):
+        code = item["code"]
+        feed = FEEDS[code]
+        metrics = counts[code]
+        for key in ("found", "selected", "skipped", "pages_read"):
+            metrics[key] = int(item[key])
+        totals.update(metrics)
+        flags = [label for issue, label in ISSUES.items() if issue in item["issues"]]
+        flags.extend(sorted(errors[code]))
+        if not item["pages_read"]:
+            status = "目录未读到"
+        elif metrics["errors"]:
+            status = "部分异常"
+        elif metrics["skipped"]:
+            status = "达到上限"
+        elif "可见最新日期超过60天" in flags:
+            status = "栏目可能过旧"
+        elif not metrics["notices"]:
+            status = "本次未读到适用公告"
+        else:
+            status = "已读公告"
+        row = {key: metrics[key] for key in COLUMNS}
+        row.update(
+            code=code,
+            province=feed["province"],
+            level=feed["level"],
+            name=feed["name"],
+            url=feed["url"],
+            status=status,
+            latest=checked_day(item["latest"]),
+            flags="、".join(flags),
+        )
+        output.append(row)
+    regions = {r["province"] for r in output} - {"全国"}
+    reached = {r["province"] for r in output if r["pages_read"]} & regions
+    active = {r["province"] for r in output if r["notices"]} & regions
+    counters = {
+        k: totals[k]
+        for k in (
+            "notices",
+            "disposal",
+            "first_seen",
+            "changes",
+            "corrections",
+            "pages_read",
+            "skipped",
+            "errors",
+            "passes",
+            "holds",
+            "earlier",
+            "matches",
+            "unmatched",
+            "reopened",
+            "manual",
+            "text_only",
+        )
+    }
+    counters.update(
+        targets=len(output),
+        read=sum(bool(r["pages_read"]) for r in output),
+        regions=len(regions),
+        regions_read=len(reached),
+        regions_with_notices=len(active),
+        regions_unreached=sorted(regions - reached),
+        stale=sum("可见最新日期超过60天" in r["flags"] for r in output),
+        national_read=sum(int(r["level"] == "国家" and r["pages_read"] > 0) for r in output),
+    )
+    return dict(
+        schema=1,
+        checked_on=checked_day(report["scanned_at"][:10]),
+        offline=bool(report["offline"]),
+        window=options,
+        compared=previous is not None,
+        counts=counters,
+        feeds=output,
+        fingerprints=fingerprints,
+    )
+
+
+def markdown(public):
+    c = public["counts"]
+    window = public["window"]
+    gaps = "、".join(c["regions_unreached"]) or "无"
+    lines = [
+        "## 黑食堂 · 全国抽检通报核对",
+        "",
+        f"北京时间 {window['first']} 至 {window['last']}，每栏最多 {window['pages']} 页、{window['limit']} 篇。"
+        + ("本次为本地缓存回放。" if public["offline"] else ""),
+        "",
+        f"- 读到 **{c['read']} / {c['targets']}** 个栏目，含总局 {c['national_read']} 个。"
+        f"省级行政区读到 {c['regions_read']} / {c['regions']} 个，{c['regions_with_notices']} 个读到适用公告。",
+        f"- 未读到目录的省级行政区有 {gaps}。{c['stale']} 个栏目最新日期超过 60 天。"
+        f"共 {c['errors']} 项访问或解析异常，{c['skipped']} 篇因单栏上限未读取。",
+        f"- 读到 **{c['notices']}** 篇公告，其中核查处置 {c['disposal']} 篇，更正或撤回线索 {c['corrections']} 篇。",
+        f"- 尚未与正式库匹配 **{c['unmatched']}** 行，另有 {c['matches']} 行有库内线索。"
+        f"已复核同版 {c['earlier']} 行。{c['reopened']} 行需重新复核。",
+        f"- 单列异议等 {c['holds']} 行，需人工查页的附件 {c['manual']} 个，无可识别附件的公告 {c['text_only']} 篇。",
+        f"- 只与上一轮成功采集的索引相比，新见原文 {c['first_seen']} 篇，变化的原文或附件 {c['changes']} 项。"
+        if public["compared"]
+        else "- 本轮建立索引，没有可比较的上次结果。",
+        "",
+        "地区按发布机关归类。目录可读不代表全省覆盖，缺少记录不能推断没有新通报。"
+        "候选只供核对，不计入正式库。公开报告不含候选行及其单位名称。",
+        "",
+        "下载本次报告，在项目根目录执行 `npm run data:national -- --replay coverage.json` 可按相同范围重新采集。",
+        "",
+        "### 各栏目",
+        "",
+        "| 入口 | 结果 | 最新可见 | 已读公告 | 未匹配行 | 异常和范围提示 |",
+        "| --- | --- | --- | ---: | ---: | --- |",
+    ]
+    for r in public["feeds"]:
+        lines.append(
+            f"| [{r['name']}]({r['url']}) | {r['status']} | {r['latest'] or '—'} | "
+            f"{r['notices']} | {r['unmatched']} | {r['flags'] or '—'} |"
+        )
+    return "\n".join(lines) + "\n"
+
+
+def publish(report, options, folder, previous=None):
+    folder.mkdir(parents=True, exist_ok=True)
+    public = projection(report, options, previous)
+    store(folder / "coverage.json", public)
+    (folder / "summary.md").write_text(markdown(public), encoding="utf-8")
+    # reports.table refuses overwrites by design. Here only this specific public
+    # file is replaced, leaving the immutable timestamped local reviews intact.
+    csv_path = folder / "feeds.csv"
+    csv_path.unlink(missing_ok=True)
+    table(csv_path, COLUMNS, public["feeds"])
+    return public

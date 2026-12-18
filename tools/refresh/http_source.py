@@ -21,6 +21,47 @@ def digest(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
+# These public JSON endpoints are used by the two municipal directories themselves.
+# Match the complete request, rather than allowing arbitrary search parameters.
+CHANNELS = {
+    "https://www.heihe.gov.cn/hhs/c102629/zfxxgk.shtml": (
+        "6ecf6d93edfd448da45d39001c35b1e3",
+        25,
+        "true",
+    ),
+    "https://www.jms.gov.cn/jms/c100186/common_list.shtml": (
+        "cf5f6c0f46a24a73a31f5a8943cdddbe",
+        15,
+        "false",
+    ),
+}
+
+
+def channel_url(directory: str, page: int) -> str:
+    if directory not in CHANNELS or page not in range(1, 9):
+        raise Unavailable("栏目或页码未登记")
+    channel, size, aggregate = CHANNELS[directory]
+    return (
+        f"https://{urlsplit(directory).hostname}/common/search/{channel}"
+        f"?_isAgg={aggregate}&_isJson=true&_pageSize={size}&_template=index"
+        f"&_rangeTimeGte=&_channelName=&page={page}"
+    )
+
+
+PUBLIC_LISTS = {channel_url(directory, page) for directory in CHANNELS for page in range(1, 9)}
+
+
+def qinghai_list(page: int) -> str:
+    return (
+        "https://scjgj.qinghai.gov.cn/Article/ArticlePageSJJ?ParentSectionName="
+        + quote("食品抽检信息")
+        + f"&section_id=666C81E4-9E71-4405-98D1-A89BE67C661C&page={page}&pagesize=15"
+    )
+
+
+PUBLIC_LISTS.update(qinghai_list(n) for n in range(1, 9))
+
+
 def official(url: str) -> str:
     """Validate before following links, redirects or saving external citations."""
     if len(url) > 4096 or re.search(r"[\x00-\x1f\\]", url):
@@ -35,9 +76,20 @@ def official(url: str) -> str:
         or not re.fullmatch(r"(?:[a-z0-9-]+\.)+gov\.cn", host)
     ):
         raise Unavailable("仅接受无凭据的 HTTPS 政府网站")
+    if url in PUBLIC_LISTS:
+        return url
+    if (
+        host == "scjgj.qinghai.gov.cn"
+        and parts.path == "/Article/FormDetailsSJJ"
+        and re.fullmatch(r"Article_ID=[\da-fA-F]{8}-(?:[\da-fA-F]{4}-){3}[\da-fA-F]{12}", parts.query)
+    ):
+        return urlunsplit(("https", host, parts.path, parts.query, ""))
     params = []
     for k, v in parse_qsl(parts.query, keep_blank_values=True, max_num_fields=30):
         if k.lower() in {"sessionid", "sid", "from", "xxgkhide", "spm"} or k.lower().startswith("utm_"):
+            continue
+        if host == "scjg.hebei.gov.cn" and parts.path == "/node/1042" and k == "attr" and v == "270":
+            params.append((k, v))
             continue
         if k.lower() not in {
             "id",
