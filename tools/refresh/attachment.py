@@ -7,7 +7,7 @@ from pathlib import Path
 
 from http_source import Unavailable
 from pages import text
-from tables import column, extract, sheet_rows
+from tables import column, extract, field, sheet_rows
 
 
 def pdf_rows(path):
@@ -27,7 +27,7 @@ def pdf_rows(path):
                 if not tables:
                     yield number, None, "未定位表格"
                 for index, raw in enumerate(tables, 1):
-                    rows = [[text(cell) for cell in row] for row in raw]
+                    rows = [[field(text(cell)) for cell in row] for row in raw]
                     own = next(
                         (row for row in rows[:12] if {"merchant", "food"} <= set(map(column, row))), None
                     )

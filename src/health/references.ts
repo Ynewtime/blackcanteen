@@ -1,5 +1,6 @@
 // Public health guidance, separate from evidence of the particular sample.
 export const references = {
+  ash: { title:"联合国粮农组织｜食品成分分析与总灰分的含义", url:"https://www.fao.org/4/y4705e/y4705e12.htm" },
   risk: { title:"世界卫生组织｜食品中的农药残留物", url:"https://www.who.int/zh/news-room/fact-sheets/detail/pesticide-residues-in-food" },
   dose: { title:"香港食物安全中心｜如何理解农药残留限量", url:"https://www.cfs.gov.hk/sc_chi/faq/faq_07.html" },
   add: { title:"世界卫生组织｜食品添加剂的安全评价", url:"https://www.who.int/zh/news-room/fact-sheets/detail/food-additives" },

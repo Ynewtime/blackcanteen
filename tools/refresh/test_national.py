@@ -141,9 +141,26 @@ class Directories(unittest.TestCase):
 class Reviews(unittest.TestCase):
     def test_review_keys(self):
         entries = decisions(Path(__file__).parent / "reviews")
-        day = [d for _, _, d in entries.values() if d["reviewed_on"] == "2026-12-18"]
-        self.assertEqual(len(day), 184)
-        self.assertEqual(len({d["reviewed_sample"] for d in day if d["reviewed_sample"]}), 18)
+        samples = set()
+        for file, rows, accepted in [
+            ("2026-12-18.json", 184, 18),
+            ("2026-12-18-national.json", 223, 33),
+        ]:
+            data = json.loads((Path(__file__).parent / "reviews" / file).read_text(encoding="utf-8"))
+            records = data["decisions"]
+            self.assertEqual(len(records), rows)
+            self.assertEqual(len({r[0] for r in records}), rows)
+            self.assertEqual(sum(bool(r[-1]) for r in records), accepted)
+            for uid, doc_index, sheet, row, number, _, sample in records:
+                url, page_hash, attachment, file_hash = data["files"][doc_index]
+                key = uid, url, attachment, sheet, row, number
+                stored_page, stored_file, current = entries[key]
+                if current["reviewed_on"] == data["reviewed"]:
+                    self.assertEqual((stored_page, stored_file), (page_hash, file_hash))
+                    self.assertEqual(current["reviewed_sample"], sample)
+                if sample:
+                    self.assertNotIn(sample, samples)
+                    samples.add(sample)
 
     def test_only_actual_business_matches(self):
         self.assertTrue(compatible_merchant("示例店", "示例店；网络平台：示例平台；网店名称：示例网店"))

@@ -28,15 +28,15 @@ const lookup=(id:string)=>all.find(r=>r.id===id)!.link!
 
 test('one and only one documented sample for every health view, including stores with repeated notices',()=>{
   const keys=new Set(samples.map(sampleKey))
-  assert.equal(keys.size,2193)
+  assert.equal(keys.size,2226)
   assert.equal(keys.size,samples.length)
   assert.ok(Object.keys(results).every(k=>keys.has(k)))
-  assert.equal(analyses.filter(a=>a.items.some(i=>i.assay[1])).length,1981)
-  assert.equal(checks.filter(i=>i.assay[1]).length,2270)
-  assert.equal(checks.length,2513)
-  assert.equal(analyses.filter(a=>a.items.length>1).length,246)
-  assert.equal(analyses.filter(a=>new Set(a.items.map(i=>i.grade)).size>1).length,53)
-  assert.equal(new Set(checks.map(i=>projectName(i.assay[0]))).size,177)
+  assert.equal(analyses.filter(a=>a.items.some(i=>i.assay[1])).length,2014)
+  assert.equal(checks.filter(i=>i.assay[1]).length,2313)
+  assert.equal(checks.length,2556)
+  assert.equal(analyses.filter(a=>a.items.length>1).length,252)
+  assert.equal(analyses.filter(a=>new Set(a.items.map(i=>i.grade)).size>1).length,55)
+  assert.equal(new Set(checks.map(i=>projectName(i.assay[0]))).size,179)
   for(const l of samples) {
     const sample=sampleOf(l)
     assert.equal(sample.link,l)
@@ -77,7 +77,7 @@ test('one and only one documented sample for every health view, including stores
 
 test('health evidence has traceable references, distinct from the inspection of the lot',()=>{
   const refs=Object.values(references)
-  assert.equal(refs.length,82)
+  assert.equal(refs.length,83)
   assert.equal(new Set(refs.map(r=>r.url)).size,refs.length)
   for(const r of refs) {
     const url=new URL(r.url)
@@ -129,7 +129,7 @@ test('ratios only compare unambiguous readings and never affect severity',()=>{
     ['3mg/kg','1—2mg/kg'],['3mg/kg；5mg/kg','≤2mg/kg'],['1.5×10²mg/kg','≤2mg/kg'],
     ['0.086','≤0.02'],['12CFU/g','n=5,c=2,m=10CFU/g'],['未检出','≤2mg/kg'],
   ]) assert.equal(comparison(['测试',reading,standard]),'')
-  assert.equal(checks.filter(i=>comparison(i.assay)).length,864)
+  assert.equal(checks.filter(i=>comparison(i.assay)).length,875)
   for (const {assay:a} of checks) if(a[4] || !a[1]) assert.equal(comparison(a),'')
 })
 
@@ -150,7 +150,7 @@ test('different products in a case are not cross-assigned lab readings or intend
 })
 
 test('directory, home, archive, map and saved links filter the exact same sample population',()=>{
-  assert.deepEqual(gradeKeys.map(g=>samples.filter(l=>matchesGrade(l,g)).length),[392,1222,549,30])
+  assert.deepEqual(gradeKeys.map(g=>samples.filter(l=>matchesGrade(l,g)).length),[396,1234,566,30])
   for(const grade of gradeKeys) {
     const expected=new Set(samples.filter(l=>matchesGrade(l,grade)).map(sampleKey))
     const {found,partners}=searchCatalog('','','latest',{...noFilters,grade})
@@ -220,7 +220,7 @@ test('older batches retain the regulator file, item number, scientific notation 
     assert.ok(link.locator && link.sources.some(s=>/\.gov\.cn\/.+\.xlsx?(?:$|\?)/.test(s.url)))
   }
   assert.equal(all.filter(r=>r.labelled&&r.supplier.labelledImporter).length,3)
-  assert.equal(all.filter(r=>r.labelled&&noticeRole(r.supplier,r.link)==='标称生产商').length,1607)
+  assert.equal(all.filter(r=>r.labelled&&noticeRole(r.supplier,r.link)==='标称生产商').length,1640)
 })
 
 test('every result card and every care prompt describes a matching sample',()=>{
@@ -234,7 +234,7 @@ test('every result card and every care prompt describes a matching sample',()=>{
   const cross=searchCatalog('黄豆芽 绿豆芽','','latest')
   assert.equal(cross.found.some(r=>r.supplier.name==='洮南凤东豆芽加工部'),false)
   const guided=analyses.filter(a=>a.items.some(adviceFor))
-  assert.equal(guided.length,231)
+  assert.equal(guided.length,234)
   assert.equal(guided.filter(a=>a.items.filter(adviceFor).length>1).length,1)
   assert.equal(readCare(healthHash(sampleOf(lookup('r-05a5dd2b88ca')),undefined,true)),true)
   assert.ok(!readCare('#/health/r-05a5dd2b88ca?care=1&care=1'))
@@ -243,7 +243,7 @@ test('every result card and every care prompt describes a matching sample',()=>{
 
 test('multi-result explanations follow published counts, thresholds, units and inequalities',()=>{
   const plans=checks.filter(i=>i.readingNote)
-  assert.equal(plans.length,360)
+  assert.equal(plans.length,370)
   assert.ok(plans.every(i=>i.refs.includes('microPlan') && !comparison(i.assay)))
   assert.equal(plans.filter(i=>i.readingNote.startsWith('通报按')).length,13)
   const note=(id:string)=>assessment(lookup(id)).primary.readingNote
@@ -271,4 +271,32 @@ test('the reviewed workbooks retain superscripted limits and distinguish qualita
   assert.equal(group('r-48a434aab349').assay[1],undefined)
   assert.equal(comparison(group('r-fd4fc223f563').assay),'')
   assert.match(comparison(group('r-c43cec6b7064').assay),/2\.5 倍，高出 150%/)
+})
+
+test('verified PDF cells keep independent upper bounds, lower bounds and manufacturer roles',()=>{
+  const mix=assessment(lookup('r-999208d0ffcd'))
+  assert.equal(mix.primary.name,'铅')
+  assert.equal(mix.items.length,3)
+  assert.deepEqual(mix.items.map(i=>i.assay[2]),['n=5,c=2,m=10⁴,M=10⁵CFU/g','n=5,c=2,m=50,M=10²CFU/g','≤0.18mg/kg'])
+  assert.match(mix.items[1].readingNote,/5 份均高于单份上限 100 CFU/)
+  assert.match(comparison(mix.primary.assay),/1.33 倍/)
+  const tablet=assessment(lookup('r-0d4c905aa61a'))
+  assert.equal(tablet.items[1].grade,'indicator')
+  assert.ok(tablet.items[1].refs.includes('ash'))
+  assert.equal(tablet.items[2].assay[1],'未检出')
+  const coffee=lookup('r-94c1b5633291')
+  assert.equal(coffee.item,'生酮咖啡™（固体饮料）')
+  assert.equal(assessment(coffee).primary.assay[2],'≥10⁶CFU/g')
+  assert.ok(!comparison(assessment(coffee).primary.assay))
+  const nuts=sampleOf(lookup('r-c00448e5f3c1'))
+  assert.equal(nuts.supplier.fullName,'安徽省巢湖市烔炀明智炒货厂')
+  assert.match(nuts.link.note,/委托生产企业为无为市严桥李氏食品有限公司/)
+  assert.match(nuts.link.note,/复检结果/)
+  assert.ok(!nuts.link.purchase)
+  const shop=lookup('r-cada95709925')
+  assert.equal(shop.target.kind,'网店')
+  assert.equal(shop.target.fullName,'重庆初橙电子商务有限公司')
+  assert.equal(shop.target.place?.district,'两江新区')
+  assert.match(shop.note,/淘宝航仔川渝特产批发超市/)
+  assert.ok(!shop.purchase)
 })

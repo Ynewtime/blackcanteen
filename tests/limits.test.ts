@@ -10,15 +10,15 @@ import { profileFor } from '../src/health/profiles.ts'
 test('two papayas, one project and limit, two exposure concentrations but the same project grade', () => {
   const { rows, summary } = audit()
   assert.deepEqual(summary, {
-    reviewedOn: '2026-12-18', samples: 2193, items: 2513, reported: 2270, missing: 243,
-    comparableItems: 864, comparableSamples: 805,
+    reviewedOn: '2026-12-18', samples: 2226, items: 2556, reported: 2313, missing: 243,
+    comparableItems: 875, comparableSamples: 816,
   })
   const cases = rows.filter(r => r.item === '木瓜' && r.project === '噻虫胺' &&
     ['r-b3e29104ce82','r-7950161c4bb8'].includes(r.id))
   assert.deepEqual(cases.map(r => [r.reading, r.standard, r.ratio, r.percent, r.grade]).sort(), [
     ['0.011mg/kg','≤0.01mg/kg','1.1','10','需留意'], ['0.14mg/kg','≤0.01mg/kg','14','1300','需留意'],
   ])
-  assert.equal(rows.filter(r => /µ/.test(r.reading+r.standard) && r.ratio).length, 35)
+  assert.equal(rows.filter(r => /µ/.test(r.reading+r.standard) && r.ratio).length, 36)
   for (const row of rows) {
     assert.equal(!!row.text, !!row.ratio)
     assert.equal(!!row.ratio, !!row.percent)

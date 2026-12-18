@@ -25,7 +25,7 @@ test('home grade selection, care, native Back and supplier drawer preserve the s
   await expect(dialog.locator('.grade-guide .grade-tag')).toHaveText(Object.values(grades))
   await dialog.getByRole('button',{name:'重点关注',exact:true}).click()
   await dialog.locator('button.apply').click()
-  await expect(page.locator('.merchant-intro')).toContainText('392 份不合格样品')
+  await expect(page.locator('.merchant-intro')).toContainText('396 份不合格样品')
   await expect(impact(page).first().locator('.grade-tag')).toHaveText('重点关注')
   await search(page).fill('倦鸟酒')
   await expect(impact(page)).toHaveCount(1)
@@ -119,7 +119,7 @@ test('a label discrepancy is not called an excess and the fallback link is easy 
 test('map keeps area, grade and chosen sample and clears the grade on ordinary transactions',async({page},info)=>{
   await page.goto('/#/map')
   await select(page).selectOption('serious')
-  await expect(page.locator('.map-table h2')).toContainText('392')
+  await expect(page.locator('.map-table h2')).toContainText('396')
   await expect(area(page).locator('.grade-tag:visible')).toHaveText('重点关注')
   const current=await area(page).getAttribute('data-row')
   const hash=new URL(page.url()).hash
@@ -185,7 +185,7 @@ test('archive brings the correct secondary ingredient into view without changing
   await expect(page.locator('.archive-heading small')).toHaveText('0 条')
   await button(page,'重置').click()
   await expect(search(page)).toHaveValue('')
-  await expect(page.locator('.archive-heading small')).toHaveText('2,133 条')
+  await expect(page.locator('.archive-heading small')).toHaveText('2,166 条')
 })
 
 test('the offline page gives the same impact, amount, guidance, and detailed export',async({page,context})=>{
@@ -241,13 +241,13 @@ test('sample count explains grades and exports the complete, itemized public dat
   const notes=page.locator('.data-notes[open]')
   await expect(notes.locator('.topic[open] summary')).toHaveText('健康影响怎么看？')
   await expect(notes.locator('.grade-guide .grade-tag')).toHaveText(Object.values(grades))
-  await expect(notes).toContainText('1,981 份')
+  await expect(notes).toContainText('2,014 份')
   const event=page.waitForEvent('download')
   await notes.locator('.download-projects').click()
   const file=await event
   expect(file.suggestedFilename()).toContain('逐项检验结果与健康影响')
   const csv=await readFile(await file.path(),'utf8')
-  expect(csv.trim().split(/\r?\n/)).toHaveLength(2514)
+  expect(csv.trim().split(/\r?\n/)).toHaveLength(2557)
   expect(csv).toContain('1.79×10³μg/kg')
   expect(csv).toContain('0.915mg/每日')
   expect(csv).not.toContain('q=维生素B2')
