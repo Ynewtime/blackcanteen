@@ -1,6 +1,6 @@
 import { type CSSProperties, useId, useLayoutEffect, useRef, useState } from 'react'
 import { ChevronDown, Handshake, Layers3, Package, Store } from 'lucide-react'
-import { sampleContext, sampleRole } from './sampleContext.ts'
+import { roleLabel, sampleRole } from './sampleContext.ts'
 import { placeName } from './regions.ts'
 import { connected, explainEdge, graphPages, productLabel, type Branch, type TraceEdge } from './tracing.ts'
 import { EdgeBadge } from './TraceEvidence.tsx'
@@ -97,13 +97,13 @@ function Counterpart({ edge, reverse, active, pick }: {
 }) {
   const title = reverse ? edge.supplier.name : edge.target.name
   const area = reverse ? placeName(edge.supplier.place, true) : edge.target.place
-  const context = edge.trade && sampleContext(edge.trade)
+  const role = edge.trade && sampleRole(edge.trade)
   return <button type="button" className={'map-leaf' + (edge.record?.sale ? ' reported' : '')} aria-pressed={edge === active}
       onClick={() => pick(edge)} title={title + ' · ' + (area || explainEdge(edge))}>
     <span className="map-leaf-name">{reverse ? <FoodArt art={edge.supplier.art}/> : <Store size={15}/>}
       <strong>{title}</strong></span>
-    {context && <span className={'leaf-role role-label ' + context.role}>
-      {edge.record?.sale ? '仅公司交易，未证实涉及该批次' : context.shortLabel}
+    {edge.trade && <span className={'leaf-role role-label ' + role}>
+      {edge.record?.sale ? '仅公司交易，未证实涉及该批次' : roleLabel(edge.trade,reverse)}
     </span>}
     <span className="map-leaf-meta"><EdgeBadge edge={edge}/><span>{edge.when}{edge.count > 1 && ' 等 ' + edge.count + ' 条'}</span></span>
   </button>
@@ -120,7 +120,9 @@ export function TraceGraph({rows, active, reverse, pick, select, selector}: Prop
   const title = reverse && rows.some(e => e.target.name !== target.name) ? target.full : target.name
   const root = <>
     <span className="root-art">{reverse ? <Store size={29}/> : <FoodArt art={supplier.art}/>}</span>
-    <small>{reverse ? trade ? '下游主体' : '被抽样商户' : trade ? '供应商' : '关联上游'}{selector && <ChevronDown size={14}/>}</small>
+    <small className={selector ? 'root-chooser' : ''}>{selector ? <>
+      {reverse ? '切换下游' : '切换供应商'} {Number(selector.value)+1}/{selector.options.length}<ChevronDown size={14}/>
+    </> : reverse ? trade ? '下游主体' : '被抽样商户' : trade ? '供应商' : '关联上游'}</small>
     <strong>{reverse ? title : supplier.name}</strong>
     <span className="root-area">{reverse ? active.record?.sale ? '财报客户' : target.role : placeName(supplier.place, true)}</span>
     {selector && <select aria-label={selector.label} value={selector.value} onChange={e => selector.onChange(e.currentTarget.value)}>

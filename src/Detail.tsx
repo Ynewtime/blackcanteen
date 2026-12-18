@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { byUpstream } from './downstream.ts'
+import { defaultScope, parseDirectory, scopeLabels, supplierRows } from './downstream.ts'
 import { placeName } from './regions.ts'
 import { ArrowLeft, Ban, ChevronDown, ExternalLink, FileText, Link2, Network, Store } from 'lucide-react'
 import {
@@ -95,25 +95,32 @@ function Connection({ links, supplier }: { links: Link[]; supplier: Supplier }) 
   </li>
 }
 
-function Connections({ item }: { item: Supplier }) {
+function Connections({ item, date }: { item: Supplier; date:string }) {
+  const [allDates, setAllDates] = useState(false)
+  const multiple = item.events.length > 1
+  const links = allDates ? item.links : item.links.filter(l=>l.eventDate === date)
   const [query, setQuery] = useState('')
   const [proof, choose] = useState<Proof>('')
-  const records = item.links.filter(l => matchesProof(l, proof) && matches(query, ...edgeFields(l)))
+  const records = links.filter(l => matchesProof(l, proof) && matches(query, ...edgeFields(l)))
   const groups = byMerchant(records.sort(newestRecord))
   return <>
     <div className="detail-subhead">
       <h4><Link2 size={18} />被抽样商户 <span>{groups.length} 家</span></h4>
       <small role="status">{records.length} 条记录</small>
     </div>
+    {multiple && <div className="connection-period" role="group" aria-label="商户记录范围">
+      <button aria-pressed={!allDates} onClick={()=>{setAllDates(false); setQuery(''); choose('')}}>本次通报</button>
+      <button aria-pressed={allDates} onClick={()=>setAllDates(true)}>全部通报（{item.events.length}）</button>
+    </div>}
     <p className="helper">{item.scope ?? '仅列出抽检不合格的样品。检验结论仅适用于对应商品和批次。'}</p>
-    {item.links.length >= 4 && <div className="connection-tools">
+    {links.length >= 4 && <div className="connection-tools">
       <SearchBox query={query} update={setQuery} placeholder="查商户、地区或商品" />
       <SelectControl label="筛选关联依据" value={proof} options={proofs} onChange={choose} />
     </div>}
     <ul className="connections">
       {groups.map(links => <Connection key={links[0].target.id} links={links} supplier={item} />)}
     </ul>
-    {!item.links.length ? <p className="helper">暂无可展示的不合格样品。</p> :
+    {!links.length ? <p className="helper">暂无可展示的不合格样品。</p> :
       !groups.length && <p className="helper">没有符合条件的记录。
         <button className="subtle" onClick={() => { setQuery(''); choose('') }}>清除条件</button>
       </p>}
@@ -122,8 +129,15 @@ function Connections({ item }: { item: Supplier }) {
 
 function SupplierDetail({ item, date }: { item: Supplier; date?: string }) {
   const event = item.events.find(e => e.date === date) ?? item.events[0]
-  const { selected, open, go } = useApp()
-  const buyers = byUpstream.get(item.id)?.length ?? 0
+  const { selected, open, go, directory } = useApp()
+  const scope = parseDirectory(directory ?? '')?.scope ?? defaultScope
+  const buyers = supplierRows(item.id,scope)
+  const hiddenOnly = !buyers.length && scope===defaultScope && supplierRows(item.id,'unlinked').length > 0
+  const focusedRows = buyers.filter(r=>r.records.some(s=>s.sample?.date===event.date))
+  const byNotice = item.events.length>1 && focusedRows.length>0 && scope!=='all'
+  const buyerHint = hiddenOnly ? '仅有未证实关联的往来，筛选查看' : byNotice ?
+    '本次通报 · ' + focusedRows.length + ' 条关系' :
+    buyers.length ? scopeLabels[scope] + ' · ' + buyers.length + ' 条' : '查看核查说明'
   const incoming = outlets.get(item.id)
   return <>
     <div className="profile">
@@ -153,11 +167,11 @@ function SupplierDetail({ item, date }: { item: Supplier; date?: string }) {
     {incoming && <button className="upstream-link" onClick={() => open({ side: 'partner', id: item.id })}>
       <Network size={16} />查看上游供应商（{bySupplier(incoming.incoming).length}）
     </button>}
-    <button className="directory-link" onClick={() => go('downstream', { supplier: item.id })}>
-      <Network size={18} /><span>查看下游名单 <small>{buyers ? buyers + ' 条供货关系' : '查看核查说明'}</small></span>
+    <button className="directory-link" onClick={() => go('downstream', { supplier:item.id, scope:hiddenOnly?'unlinked':scope, incident:byNotice ? event.date : '' })}>
+      <Network size={18} /><span>查看下游名单 <small>{buyerHint}</small></span>
       <ChevronDown size={17} />
     </button>
-    <Connections item={item} />
+    <Connections key={item.id+'/'+event.date} item={item} date={event.date} />
     <Evidence sources={sourcesOf(item)} />
   </>
 }

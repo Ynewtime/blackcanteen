@@ -25,7 +25,7 @@ export const disclosures: Supply[] = [
         title: "市乡村振兴促进会赴赣州考察现代农业合作项目",
         url: "https://xczxhxzjlj.sz.gov.cn/gkmlpt/content/12/12377/post_12377102.html",
         date: "2025-09-12",
-        locator: "「在寻乌县」段，点名海底捞、盒马鲜生"
+        locator: "「在寻乌县」段中提及海底捞的部分"
       }
     ],
     timing: "statement"
@@ -84,7 +84,7 @@ export const disclosures: Supply[] = [
         title: "市乡村振兴促进会赴赣州考察现代农业合作项目",
         url: "https://xczxhxzjlj.sz.gov.cn/gkmlpt/content/12/12377/post_12377102.html",
         date: "2025-09-12",
-        locator: "「在寻乌县」段，点名海底捞、盒马鲜生"
+        locator: "「在寻乌县」段中提及盒马鲜生的部分，仅作品牌合作背景"
       }
     ],
     timing: "unknown",
@@ -220,7 +220,7 @@ export const disclosures: Supply[] = [
     name: "良品铺子",
     full: "湖北良品铺子食品工业有限公司",
     kind: "其他",
-    place: "湖北 · 武汉 · 东西湖",
+    place: "湖北 · 武汉 · 东西湖区",
     product: "手撕牛肉（五香味），计量称重",
     when: "",
     basis: "委托生产",
@@ -251,7 +251,7 @@ export const disclosures: Supply[] = [
     full: "武汉大润发江汉超市发展有限公司",
     sample: { target:'rt-jianghan', date:'2018-10-22', role:'tested' },
     kind: "商超",
-    place: "湖北 · 武汉 · 江汉",
+    place: "湖北 · 武汉 · 江汉区",
     product: "上海青（普通白菜）",
     state: "history",
     when: "",
@@ -281,7 +281,7 @@ export const disclosures: Supply[] = [
     name: "永辉超市成都双楠店",
     full: "永辉超市成都双楠店",
     kind: "商超",
-    place: "四川 · 成都 · 武侯",
+    place: "四川 · 成都 · 武侯区",
     product: "水鳕鱼（整条）切片",
     state: "history",
     when: "2018-12-05",
@@ -457,7 +457,7 @@ export const disclosures: Supply[] = [
     full: "杭州欧尚超市有限公司",
     sample: { target:'auchan-hz', date:'2018-10-22', role:'tested' },
     kind: "商超",
-    place: "浙江 · 杭州 · 拱墅",
+    place: "浙江 · 杭州 · 拱墅区",
     product: "营养鲜鸡蛋，20 枚装，1 千克/盒",
     when: "",
     basis: "经销",

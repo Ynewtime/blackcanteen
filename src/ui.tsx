@@ -92,7 +92,7 @@ export function Sources({ items }: { items: Source[] }) {
 
 type SelectProps<T extends string> = {
   value: T; onChange: (value: T) => void; label: string; icon?: LucideIcon
-  options: readonly { value: T; label: string }[]
+  options: readonly { value: T; label: string; count?: number }[]
 }
 
 export function SelectControl<T extends string>({ value, onChange, label, icon: Icon, options }: SelectProps<T>) {
@@ -101,7 +101,7 @@ export function SelectControl<T extends string>({ value, onChange, label, icon: 
     <span>{options.find(option => option.value === value)?.label}</span>
     <ChevronDown size={15} />
     <select aria-label={label} value={value} onChange={e => onChange(e.currentTarget.value as T)}>
-      {options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
+      {options.map(option => <option key={option.value} value={option.value}>{option.label}{option.count !== undefined && '（' + option.count + ' 条）'}</option>)}
     </select>
   </label>
 }

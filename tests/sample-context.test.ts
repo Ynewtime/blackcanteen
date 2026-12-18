@@ -7,7 +7,7 @@ import { defaultDirectory, directoryCsv, directoryHash, directoryRows, parseDire
 import { sampleContext, sampleRole } from '../src/sampleContext.ts'
 import { timelineData, tradeEdges } from '../src/tracing.ts'
 
-const select = (f:Partial<DirectoryFilter>) => directoryRows({...defaultDirectory, ...f}).filtered
+const select = (f:Partial<DirectoryFilter>) => directoryRows({...defaultDirectory, scope:'all', ...f}).filtered
 
 test('Shenzhen Qin Hai is a disclosed customer, not the tested business or an identified recipient of the seasoning', () => {
   const filter = { region:'广东 · 深圳', supplier:'longsheng' }
@@ -75,7 +75,7 @@ test('batch filters partition relations by actual role, time lines and links pre
     }
   }
   assert.equal(seen.size, relationships.length)
-  for (const bad of ['scope=__proto__','scope=all','scope=linked&view=reviews','scope=tested&scope=handled']) {
+  for (const bad of ['scope=__proto__','scope=typo','scope=linked&view=reviews&status=history','scope=tested&scope=handled']) {
     assert.equal(parseDirectory('#/downstream?'+bad), undefined)
   }
 })

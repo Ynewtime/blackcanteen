@@ -61,8 +61,8 @@ export function normalized(value: string) {
 
 export function matches(query: string, ...fields: (string | undefined)[]) {
   if (!query.trim()) return true
-  const terms = query.trim().split(/\s+/).map(normalized)
-  if (terms.length === 1 && !terms[0]) return false
+  const terms = query.trim().split(/\s+/).map(normalized).filter(Boolean)
+  if (!terms.length) return false
   const haystack = fields.map(field => normalized(field || ''))
   return terms.every(term => term && haystack.some(field => field.includes(term)))
 }
@@ -124,7 +124,7 @@ function geography(input: Iterable<Subject>) {
 const merchantAreas = geography(outlets.values())
 const supplierAreas = geography(suppliers)
 export function regionFromQuery(text: string): Region | undefined {
-  const q = text.trim()
+  const q = text.trim().replace(/\s*[·•/]\s*/gu,'')
   const partner = merchantAreas.get(q)
   const matches = partner ?? supplierAreas.get(q)
   if (matches?.size === 1) return { key: [...matches][0], scope: partner ? 'partner' : 'supplier' }
@@ -243,7 +243,7 @@ export function searchCatalog(query: string, category: Category | '', sort: Sort
       const events = s.events.filter(e => matches(query, ...fields, ...eventFields(e)))
       const linked = s.events.filter(e => links.some(l => l.eventDate === e.date))
       // Filtering to a particular local sample should open that event, not a later unrelated one.
-      const candidates = linked.length && (!events.length || (requireLink && direct)) ? linked : events
+      const candidates = linked.length ? linked : events
       const event = (sort === 'earliest' ? candidates.at(-1) : candidates[0]) ?? s.events[0]
       const visible = links.length > 0 || (!requireLink && events.length > 0)
       const count = byMerchant(links).length

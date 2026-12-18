@@ -9,7 +9,8 @@ import { defaultDirectory, directoryRows, directoryHash, directoryCsv, halfYearS
 import { chronology, connected, graphPages, groupEdges, productLabel, sampleEdges, timelineData, tradeEdges } from '../src/tracing.ts'
 import { parseView, viewHash } from '../src/viewLink.ts'
 
-const all = directoryRows(defaultDirectory).filtered
+const allFilters = {...defaultDirectory,scope:'all' as const}
+const all = directoryRows(allFilters).filtered
 const trades = tradeEdges(all)
 const results = searchCatalog('','','latest')
 const inspection = sampleEdges(results, 'supplier')
@@ -57,7 +58,7 @@ test('vague or incomplete dates never become precise deliveries by using publica
 
 test('the two export scopes and all five relationship statuses agree', () => {
   const rows = directoryCsv(all).slice(1)
-  const audit = reviewsCsv(reviews).slice(1)
+  const audit = reviewsCsv(reviews,'all').slice(1)
   const counts = Object.values(statuses).map(state => rows.filter(r => r[5] === state).length)
   assert.deepEqual(counts, [0,3,67,24,1])
   assert.deepEqual(counts, counts.map((_,i) => audit.reduce((sum, r) => sum + Number(r[i+2]),0)))
@@ -69,12 +70,12 @@ test('the two export scopes and all five relationship statuses agree', () => {
   assert.ok(recent[0][19].includes('区间截止日'))
   assert.equal(recent[1][6], '2026.10')
   assert.equal(recent[2][6], '2026.09.26')
-  const allRecent = directoryRows({...defaultDirectory,status:'recent'}).filtered
+  const allRecent = directoryRows({...allFilters,status:'recent'}).filtered
   assert.deepEqual(all.slice(0,3), allRecent)
   assert.ok(allRecent.every(r => r.latest.when && whenLabel(r.latest) !== '日期未披露'))
-  assert.equal(directoryRows({...defaultDirectory,status:'recent',kind:'餐饮'}).filtered.length,0)
-  assert.equal(directoryRows({...defaultDirectory,status:'recent',category:'肉禽及制品'}).filtered.length,3)
-  assert.equal(directoryRows({...defaultDirectory,status:'recent',category:'果蔬及制品'}).filtered.length,0)
+  assert.equal(directoryRows({...allFilters,status:'recent',kind:'餐饮'}).filtered.length,0)
+  assert.equal(directoryRows({...allFilters,status:'recent',category:'肉禽及制品'}).filtered.length,3)
+  assert.equal(directoryRows({...allFilters,status:'recent',category:'果蔬及制品'}).filtered.length,0)
 })
 
 test('graph and columns group exact entity IDs only, across all pages and directions', () => {
@@ -96,7 +97,7 @@ test('graph and columns group exact entity IDs only, across all pages and direct
   }
   const same = groupEdges(trades,'down').find(g => g[0].target.full === '上海盒马物联网有限公司')!
   assert.deepEqual(same.map(e=>e.supplier.id).sort(),['longsheng','qiaogeng'])
-  assert.equal(groupEdges(tradeEdges(directoryRows({...defaultDirectory,q:'盒马'}).filtered),'down').length,3)
+  assert.equal(groupEdges(tradeEdges(directoryRows({...allFilters,q:'盒马'}).filtered),'down').length,3)
   assert.equal(graphPages(trades.filter(e=>e.supplier.id==='longsheng'),false).length,5)
   assert.equal(productLabel(inspection.find(e=>e.target.name==='景鸿优选超市')!), '潮州咸菜、酸豆角')
 })
@@ -140,7 +141,7 @@ test('timeline separates repeated transactions, unknown dates and disclosures wi
 
 test('links preserve the direction, selection, category, time axis and valid year without private metadata', () => {
   for (const view of ['graph','columns','timeline'] as const) {
-    const params = {...defaultDirectory,view,pivot:'down' as const,focus:trades[0].key,status:'recent' as const,
+    const params = {...allFilters,view,pivot:'down' as const,focus:trades[0].key,status:'recent' as const,
       category:trades[0].supplier.category, ...(view === 'timeline' ? {axis:'published' as const,year:'2026',direction:'oldest' as const} : {})}
     assert.deepEqual(parseDirectory(directoryHash(params)),params)
     const home = parseView('#/home?mode='+view+(view==='timeline'?'&year=2026&direction=oldest':'&focus='+encodeURIComponent(inspection[0].key)))

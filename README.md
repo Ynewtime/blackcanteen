@@ -4,6 +4,8 @@
 
 [打开网页版](https://black-canteen.glossy-vine-6352.chatgpt.site/) · [下游企业名单](https://black-canteen.glossy-vine-6352.chatgpt.site/#/downstream) · [逐家核查](https://black-canteen.glossy-vine-6352.chatgpt.site/#/downstream?view=reviews) · [深圳龙岗区](https://black-canteen.glossy-vine-6352.chatgpt.site/#/home?side=partner&partner=%E5%B9%BF%E4%B8%9C%2F%E6%B7%B1%E5%9C%B3%2F%E9%BE%99%E5%B2%97%E5%8C%BA) · [有购销记录的门店与摊位](https://black-canteen.glossy-vine-6352.chatgpt.site/#/home?side=partner&kind=stores&proof=trade)
 
+[使用流程复核与示例](docs/user-journey.md) · [数据范围和核查方法](docs/downstream.md)
+
 ## 快速上手
 
 - 搜索「龙岗区」查看被抽样商户，或在地区筛选中选择商户或供应商所在地。搜索「哈尔滨福润」可核对密云同一家商户的两份不合格样品。
@@ -11,9 +13,9 @@
 - 可按日期、记录数、关联主体数、地区或名称拼音排序。组合筛选品类、商户类型和供货依据。购销记录限于有明确购进或销售依据的不合格样品。
 - 商户结果可复制筛选链接、导出 CSV 或勾选拉黑，误操作可以撤销。从供应商档案批量操作时，候选为该供应商及其历年相关的被抽样商户。
 - 「下游名单」可搜索供应商、品牌、门店、商品或中间商，也可从上游档案点击「查看下游名单」。点下游名称看路径、历次交易、资料标题和原文位置。
-- 在「全部状态」里可以查看各状态的数量和时间界线。「筛选」可指定供应商、品类、业态、地区、抽检关联与时间依据，或更改排序。「⋯」内可逐家核查、查看判定标准、复制链接和导出 CSV。
+- 在「全部状态」里可以查看各状态的数量和时间界线。「筛选」可切换关联范围，指定下游所在地、角色、业态、供应商、品类与时间依据，或更改排序。「⋯」内可逐家核查、查看判定标准、复制链接和导出 CSV。
 - [关系图](https://black-canteen.glossy-vine-6352.chatgpt.site/#/downstream?view=graph)直观看上游、商品或经手方和下游。[分栏](https://black-canteen.glossy-vine-6352.chatgpt.site/#/downstream?view=columns)适合连续对照企业与原文。[时间线](https://black-canteen.glossy-vine-6352.chatgpt.site/#/downstream?view=timeline)按年份逐次核对购销或披露，导出对应年份的明细。抽检页也提供这三种视图，保留卡片和列表。手机上点击企业打开凭据抽屉。
-- 「逐家核查」可单看[未确认下游的供应商](https://black-canteen.glossy-vine-6352.chatgpt.site/#/downstream?view=reviews&coverage=missing)，核对缺哪一环证据。下游名单与核查页都可以复制筛选链接或按当前结果导出 CSV，导出不限于已展开或已加载的行。
+- 「逐家核查」可单看[未确认下游的供应商](https://black-canteen.glossy-vine-6352.chatgpt.site/#/downstream?scope=all&view=reviews&coverage=missing)，核对缺哪一环证据。下游名单与核查页都可以复制筛选链接或按当前结果导出 CSV，导出不限于已展开或已加载的行。
 - 「数据说明」可下载离线版。构建后也可打开 [dist/blackcanteen.html](dist/blackcanteen.html)。离线查询可用，查看外部原文需要网络。
 
 ## 收录范围
@@ -26,11 +28,17 @@
 
 ### 下游企业名单
 
-[仅看通报可追溯的批次](https://black-canteen.glossy-vine-6352.chatgpt.site/#/downstream?scope=linked&view=graph)可查 47 条关系。其中 42 条的下游是被抽样单位，5 条的下游是通报列明的经手方。其余 48 条关系没有证据对应问题批次。图中单独列出上游的收录原因和实际受检单位，财报客户用虚线表示，销售额只放在交易依据内。举例可看[山东龙盛与深圳秦海](https://black-canteen.glossy-vine-6352.chatgpt.site/#/downstream?view=graph&q=老碗会)。
+[默认名单](https://black-canteen.glossy-vine-6352.chatgpt.site/#/downstream)只展示有明确问题批次依据的 47 条关系，涉及 34 家供应商和 45 个下游名称。其中 42 条对应受检单位，5 条对应经手方。[按日期查看](https://black-canteen.glossy-vine-6352.chatgpt.site/#/downstream?view=timeline)可核对 49 条记录。受检和经手是不同角色，检验结论限于对应样品。
 
-逐家核查上述 53 家上游。41 家能确认具名下游，12 家暂未核到。112 条资料按供应商与下游全称归为 95 条关系，共 92 个不同下游名称。品牌、公司和分店按原文列示，不能换算为独立法人数量。按关系数分，餐饮 9 条、生鲜与商超 45 条、小店与摊位 12 条、其他企业 29 条。
+在「筛选」中选[未证实关联](https://black-canteen.glossy-vine-6352.chatgpt.site/#/downstream?scope=unlinked)，可单看另外 48 条关系。选[全部往来](https://black-canteen.glossy-vine-6352.chatgpt.site/#/downstream?scope=all)可查看 95 条关系及 112 条记录，含相同双方的其他订单。列表、图、分栏、时间线、核查摘要和 CSV 使用同一范围。重置回到问题批次。「逐家核查」中默认有 34 家在当前范围有记录，其余 19 家包括只有其他往来证据的 7 家和暂未核实具名下游的 12 家。
 
-截至 2026 年 12 月 17 日，[近期供货](https://black-canteen.glossy-vine-6352.chatgpt.site/#/downstream?status=recent)有 3 条，历史供货 67 条，时间待核 24 条，曾停采 1 条。近期按核查日往前六个月计算，两端均包含在内。尚未查到足以确认核查日仍在供货的公开资料。未确认不等于停供。交易不能单独证明对方收到问题批次，也不用于批量拉黑。详见[下游核查方法和示例](docs/downstream.md)。
+下游所在地按省份、城市、区县逐级选择，直辖市直接选区县。选择上级会包含其下级，换省会清除原城市和区县。只披露到省或市的记录保留在该层，未披露地区单列。企业所在地不代表各门店地址。选[未证实关联下的广东省深圳市](https://black-canteen.glossy-vine-6352.chatgpt.site/#/downstream?scope=unlinked&region=广东+·+深圳)可以看到两条公司交易。两条都没有证据指向问题批次。
+
+图中单独列出上游的收录原因和实际受检单位，财报客户用虚线表示，销售额只放在交易依据内。举例可看[山东龙盛与深圳秦海](https://black-canteen.glossy-vine-6352.chatgpt.site/#/downstream?scope=unlinked&view=graph&q=老碗会)。
+
+完整核查覆盖 53 家上游。41 家能确认具名下游，12 家暂未核到。112 条资料按供应商与下游全称归为 95 条关系，共 92 个不同下游名称。品牌、公司和分店按原文列示，不能换算为独立法人数量。按关系数分，餐饮 9 条、生鲜与商超 45 条、小店与摊位 12 条、其他企业 29 条。
+
+默认名单有 38 条历史供货、8 条时间待核、1 条曾停采。切换到「全部往来」后，截至 2026 年 12 月 17 日，[近期供货](https://black-canteen.glossy-vine-6352.chatgpt.site/#/downstream?scope=all&status=recent)有 3 条，历史供货 67 条，时间待核 24 条，曾停采 1 条。近期按核查日往前六个月计算，两端均包含在内。尚未查到足以确认核查日仍在供货的公开资料。未确认不等于停供。交易不能单独证明对方收到问题批次，也不用于批量拉黑。详见[下游核查方法和示例](docs/downstream.md)。
 
 ## 存储与迁移
 

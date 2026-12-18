@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { AxeBuilder } from '@axe-core/playwright'
-import { relationships, countBuyers, activeCount, covered } from '../src/downstream.ts'
+import { relationships, countBuyers, activeCount, covered, scopedRows } from '../src/downstream.ts'
 import { suppliers } from '../src/data/index.ts'
 
 const main = (page: Page) => page.locator('.flow-page')
@@ -25,12 +25,16 @@ test('main navigation, status filters and actual scope of the downloadable list'
   await page.goto('/')
   await button(page, '下游名单').click()
   await expect(page).toHaveURL(/#\/downstream$/)
-  await expect(results(page)).toHaveText(relationships.length + ' 条供货关系 · ' + countBuyers(relationships) + ' 个下游名称')
+  await expect(results(page)).toHaveText('47 条关系 · 45 个下游主体')
+  await settings(page)
+  await page.locator('.range-choices button').filter({hasText:'全部往来'}).click()
+  await applySettings(page)
+  await expect(results(page)).toHaveText(relationships.length + ' 条关系 · ' + countBuyers(relationships) + ' 个下游主体')
   await expect(main(page)).not.toContainText('拉黑')
   await expect(main(page)).not.toContainText('抽检合格')
   await settings(page)
-  await expect(page.locator('.filter-fields option').filter({ hasText: '全部供应商' })).toHaveCount(1)
-  await expect(page.locator('select[aria-label="选择供应商"] option')).toHaveCount(suppliers.length + 1)
+  await expect(page.locator('.directory-fields option').filter({ hasText: '全部供应商' })).toHaveCount(1)
+  await expect(page.locator('select[aria-label="选择供应商"] option')).toHaveCount(covered + 1)
   await button(page,'关闭').click()
   await expect(rows(page)).toHaveCount(18)
   const raw = await csv(page)
@@ -81,8 +85,9 @@ test('search from home, verify a dated source and return from a supplier profile
   await page.keyboard.press('Escape')
   await expect(page).toHaveURL(firstPage)
   await expect(page.locator('.flow-customer button')).toHaveAttribute('aria-expanded','true')
-  await button(page, '该供应商全部下游').click()
-  await expect(rows(page)).toHaveCount(3)
+  await button(page, '查看该供应商的 2 条关系').click()
+  await expect(rows(page)).toHaveCount(2)
+  await expect(page.locator('.scope-caption')).toHaveText('未证实关联')
   await page.goBack()
   await expect(page.getByRole('searchbox')).toHaveValue('海底捞')
   await expect(rows(page)).toHaveCount(1)
@@ -103,7 +108,8 @@ test('direct and indirect purchases, independent filters, deep links and records
   const choose = async (name: string, value: string) => page.getByRole('combobox',{name}).selectOption(value)
   await settings(page)
   await choose('选择供应商','fengshi')
-  await choose('下游地区','河南 · 郑州')
+  await choose('下游省份或直辖市','河南')
+  await choose('下游城市','河南 · 郑州')
   await choose('下游业态','餐饮')
   await choose('下游排序','latest')
   await choose('时间依据','trade')
@@ -124,8 +130,9 @@ test('direct and indirect purchases, independent filters, deep links and records
   await expect(page.locator('.flow-route')).toContainText('新郑市小邓蔬菜店')
   await expect(page.locator('.flow-proof')).toContainText('2025.09.04')
   await button(page, '重置').click()
-  await expect(results(page)).toContainText(relationships.length + ' 条供货关系')
+  await expect(results(page)).toContainText(scopedRows().length + ' 条关系')
   await settings(page)
+  await page.locator('.range-choices button').filter({hasText:'全部往来'}).click()
   await choose('选择供应商','jl-daiying')
   await applySettings(page)
   await expect(rows(page)).toHaveCount(1)
@@ -147,7 +154,7 @@ test('direct and indirect purchases, independent filters, deep links and records
 })
 
 test('checking every supplier, including unconfirmed customers and filtered audit export', async ({ page }) => {
-  await page.goto('/#/downstream')
+  await page.goto('/#/downstream?scope=all')
   await page.getByRole('searchbox').fill('福州齐明')
   await expect(page.getByText('这家供应商的下游尚未确认')).toBeVisible()
   await expect(page.locator('.flow-check')).toContainText('巴浪鱼干')
@@ -168,7 +175,7 @@ test('checking every supplier, including unconfirmed customers and filtered audi
   await page.getByRole('searchbox').fill('赣州巧耕')
   await expect(checks).toHaveCount(1)
   await checks.locator('.trace-link').click()
-  await expect(page).toHaveURL(/#\/downstream\?supplier=qiaogeng$/)
+  await expect(page).toHaveURL(/#\/downstream\?scope=all&supplier=qiaogeng$/)
   await expect(rows(page)).toHaveCount(3)
   await page.goto('/#/downstream?view=reviews&status=history')
   await expect(page.getByText('名单链接的条件已失效')).toBeVisible()
@@ -186,6 +193,7 @@ test('share an exact filter link from a private session and handle blocked clipb
   await button(page, '拉黑哈尔滨福润食品').click()
   await button(page, '下游名单').click()
   await settings(page)
+  await page.locator('.range-choices button').filter({hasText:'未证实关联'}).click()
   await page.getByRole('combobox',{name:'时间依据'}).selectOption('report')
   await applySettings(page)
   await page.getByRole('searchbox').fill('盒马')
@@ -211,7 +219,7 @@ test('share an exact filter link from a private session and handle blocked clipb
 
 test('the standalone file retains relationship search, citation paths and the audit', async ({ page, context }) => {
   await context.setOffline(true)
-  await page.goto(pathToFileURL(resolve('dist/blackcanteen.html')).href + '#/downstream?supplier=qiaogeng')
+  await page.goto(pathToFileURL(resolve('dist/blackcanteen.html')).href + '#/downstream?scope=all&supplier=qiaogeng')
   await expect(rows(page)).toHaveCount(3)
   await more(page)
   await expect(button(page,'复制链接')).toHaveCount(0)
@@ -240,7 +248,7 @@ test('no navigation or directory overflow across narrow phones, tablets and wide
   const widths = info.project.name === 'phone'
     ? [320, 350, 355, 356, 360, 375, 390, 430, 480, 520, 521, 539, 589, 590, 591, 610, 611, 645, 646]
     : [660, 680, 760, 761, 780, 800, 801, 820, 910, 990, 991, 1024, 1090, 1190, 1191, 1280, 1440]
-  for (const target of ['', '?supplier=longsheng', '?view=reviews']) {
+  for (const target of ['', '?scope=unlinked&supplier=longsheng', '?view=reviews']) {
     await page.goto('/#/downstream' + target)
     await main(page).waitFor()
     if (target !== '?view=reviews') await page.locator('.flow-customer button').first().click()

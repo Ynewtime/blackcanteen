@@ -1,10 +1,10 @@
 import { SampleNotice } from './SampleNotice.tsx'
-import { sampleContext } from './sampleContext.ts'
+import { roleLabel } from './sampleContext.ts'
 import { useEffect, useRef, useState } from 'react'
 import { ChevronDown, ChartNoAxesGantt, Columns3, ArrowRightLeft, Route, LayoutGrid, List, Network, Store, Warehouse } from 'lucide-react'
 import { Disclosure } from './Disclosure.tsx'
 import { type Mode } from './catalog.ts'
-import { relationships } from './downstream.ts'
+import { scopedRows, type DirectoryScope } from './downstream.ts'
 import { placeName } from './regions.ts'
 import { groupEdges, type Pivot, type TraceEdge, type TraceMode } from './tracing.ts'
 import { EdgeBadge, TraceEvidence } from './TraceEvidence.tsx'
@@ -40,6 +40,7 @@ export function TraceSwitch({ value, onChange, trade = false }: {
 }
 
 type Props = {
+  scope?:DirectoryScope
   mode: Exclude<TraceMode, 'timeline'>
   rows: TraceEdge[]
   pivot: Pivot
@@ -56,13 +57,13 @@ function EntityName({edge, upstream}: {edge: TraceEdge; upstream: boolean}) {
   </div>
 }
 
-function EvidenceColumn({ edge, reverse, pivot, outside }:{edge:TraceEdge; reverse:boolean; pivot:()=>void; outside:number}) {
+function EvidenceColumn({ edge, reverse, pivot, outside, scope }:{scope?:DirectoryScope; edge:TraceEdge; reverse:boolean; pivot:()=>void; outside:number}) {
   return <div className="trace-proof-pane" key={edge.key} role="region" aria-label="所选关系的原文与路径" tabIndex={0}>
-    <TraceEvidence edge={edge} reverse={reverse} pivot={pivot} outside={outside}/>
+    <TraceEvidence edge={edge} reverse={reverse} pivot={pivot} outside={outside} scope={scope}/>
   </div>
 }
 
-export function TraceViews({mode,rows,focus,pivot,onSelect}: Props) {
+export function TraceViews({mode,rows,focus,pivot,onSelect,scope}: Props) {
   const [show, setShow] = useState(false)
   const rails = useRef<HTMLDivElement>(null)
   const reverse = pivot === 'down'
@@ -93,7 +94,7 @@ export function TraceViews({mode,rows,focus,pivot,onSelect}: Props) {
   if (!rows.length) return null
   // A pivot keeps the filters. When they conceal another documented
   // counterparty offer an explicit, reversible jump to the full directory.
-  const full = trade ? relationships.filter(r => reverse ? r.supplier.id === active.supplier.id :
+  const full = trade ? scopedRows(scope).filter(r => reverse ? r.supplier.id === active.supplier.id :
     r.latest.full === active.target.full).length : 0
   const inScope = rows.filter(e => reverse ? e.supplier.id === active.supplier.id : e.target.key === active.target.key).length
   const outside = full > inScope ? full : 0
@@ -141,7 +142,7 @@ export function TraceViews({mode,rows,focus,pivot,onSelect}: Props) {
             <div className="trace-rail-list" role="region" aria-label={secondary + '列表'} tabIndex={0}>
               {current.map(edge => <button key={edge.key} aria-pressed={edge.key === active.key} onClick={() => select(edge)}>
                 <EntityName edge={edge} upstream={reverse}/>
-                <span className="rail-path">{edge.via ? '经 ' + edge.via + ' · ' : ''}{edge.product}{edge.trade && ' · ' + sampleContext(edge.trade).shortLabel}</span>
+                <span className="rail-path">{edge.via ? '经 ' + edge.via + ' · ' : ''}{edge.product}{edge.trade && ' · ' + roleLabel(edge.trade,reverse)}</span>
                 <span className="rail-date"><EdgeBadge edge={edge}/>{edge.when}{edge.count > 1 && ' 等 ' + edge.count + ' 条'}</span>
               </button>)}
             </div>
@@ -149,9 +150,9 @@ export function TraceViews({mode,rows,focus,pivot,onSelect}: Props) {
         </> : <TraceGraph rows={current} active={active} reverse={reverse} pick={select} select={choose} selector={selector}/>}
       </div>
     </div>
-    <EvidenceColumn edge={active} reverse={reverse} pivot={turn} outside={outside}/>
+    <EvidenceColumn edge={active} reverse={reverse} pivot={turn} outside={outside} scope={scope}/>
     {show && <Modal title={active.record?.sale ? '客户关系与凭据' : title + '路径与凭据'} close={() => setShow(false)} drawer>
-      <TraceEvidence edge={active} reverse={reverse} close={() => setShow(false)} pivot={turn} outside={outside}/>
+      <TraceEvidence edge={active} reverse={reverse} close={() => setShow(false)} pivot={turn} outside={outside} scope={scope}/>
     </Modal>}
   </section>
 }

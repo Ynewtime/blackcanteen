@@ -11,7 +11,7 @@ import { activeCount, byUpstream, countBuyers, covered, defaultDirectory, direct
 import { csvText } from '../src/merchantCsv.ts'
 import { entities, outlets } from '../src/catalog.ts'
 
-const select = (filter: Partial<DirectoryFilter>) => directoryRows({ ...defaultDirectory, ...filter }).filtered
+const select = (filter: Partial<DirectoryFilter>) => directoryRows({ ...defaultDirectory, scope:'all', ...filter }).filtered
 
 test('the dated supplier audit covers the same 53 suppliers, including negative findings', () => {
   assert.equal(reviews.length, 53)
@@ -116,9 +116,9 @@ test('search, area, type, status, sorting and links preserve scope', () => {
   assert.ok(select({region:'unknown'}).every(r => !r.latest.place))
   assert.equal(select({q:'海底捞',region:'上海'}).length,0)
   assert.equal(select({sort:'published'})[0].latest.refs[0].date, '2026-12-11')
-  assert.equal(directoryReviews('', 'missing').length, 12)
-  assert.equal(directoryReviews('', 'known').length, 41)
-  assert.equal(directoryReviews('巧耕', 'missing').length, 0)
+  assert.equal(directoryReviews('', 'missing','all').length, 12)
+  assert.equal(directoryReviews('', 'known','all').length, 41)
+  assert.equal(directoryReviews('巧耕', 'missing','all').length, 0)
   assert.equal(parseDirectory(directoryHash({view:'reviews', coverage:'known'}))?.coverage,'known')
   assert.equal(parseDirectory(directoryHash({q:'面包?姜'}))?.q,'面包?姜')
   for (const bad of ['timing=all','view=reviews&timing=trade','coverage=known','view=reviews&status=current','view=reviews&coverage=abc','q=x&q=y','status=all','supplier=nope','sort=__proto__','kind=x','state=current','region=???','view=no']) {
@@ -136,7 +136,7 @@ test('each CSV row is one distinct relationship or one supplier and carries its 
   assert.match(one,/历史供货/)
   assert.match(one,/www.xunwu.gov.cn/)
   assert.doesNotMatch(one,/拉黑|个人标记|探鱼|抽检合格/)
-  const reviewRows = reviewsCsv(reviews)
+  const reviewRows = reviewsCsv(reviews,'all')
   assert.equal(reviewRows.find(r => r[0] === '福州齐明食品有限公司')!.at(-1), '未确认下游')
   const order = directoryCsv(select({q: '瑞江 橙子'}))[1]
   assert.equal(order[csv[0].indexOf('商品或记录范围')], '橙子')
@@ -147,7 +147,7 @@ test('each CSV row is one distinct relationship or one supplier and carries its 
     const buyers = reviewRows.find(row => row[0] === supplier.fullName)!.at(-1)!
     assert.ok(buyers.includes(latest.full) && buyers.includes(whenLabel(latest)))
   }
-  assert.equal(csvText(reviewsCsv(reviews)).trim().split('\r\n').length,54)
+  assert.equal(csvText(reviewsCsv(reviews,'all')).trim().split('\r\n').length,54)
   assert.equal(csvText([['=HYPERLINK("x")']]), '\uFEFF"\'=HYPERLINK(""x"")"\r\n')
 })
 

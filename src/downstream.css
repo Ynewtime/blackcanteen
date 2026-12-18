@@ -7,7 +7,17 @@
 .directory-link small { font-weight: 400; font-size: .8125rem; margin-left: 8px }
 .directory-link > svg:last-child { margin-left: auto; transform: rotate(-90deg) }
 .flow-match { width: fit-content; margin: 0 0 16px; font-size: .875rem; padding: 9px 12px; background: white }
-.flow-match span { color: var(--accent-text) }
+.flow-match span { color: var(--accent-text); white-space: nowrap }
+.flow-match { max-width: 100%; text-align: left; line-height: 1.55; flex-wrap: wrap }
+.directory-link { text-align: left; line-height: 1.6 }
+.directory-link > svg { flex-shrink: 0 }
+.connection-period { display: flex; flex-wrap: wrap; gap: 4px; padding: 3px; width: fit-content; background: #f2f3ef; border-radius: 9px; margin: 12px 0 }
+.connection-period button { color: #565f58; font-size: .875rem; padding: 7px 11px; border-radius: 6px }
+.connection-period button[aria-pressed=true] { background: white; color: #173d33; box-shadow: 0 1px 3px #14251a20; font-weight: 600 }
+@media (max-width: 500px) {
+  .directory-link small { display: block; margin-left: 0 }
+  .flow-match { gap: 6px; padding: 9px; font-size: .8125rem }
+}
 .flow-page { padding-top: 42px; --quiet: #65675e; --table-pad: 24px; overflow-wrap: anywhere }
 .flow-page small, .flow-check { color: var(--quiet) }
 .flow-page .subtle { color: #52544d; gap: 6px }

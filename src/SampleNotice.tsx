@@ -31,10 +31,10 @@ export function SampleNotice({row}: {row:Relation}) {
   </section>
 }
 
-export function Connection({row}: {row:Relation}) {
+export function Connection({row,reverse}: {row:Relation; reverse?:boolean}) {
   const { role, titleText, text } = sampleContext(row)
   return <section className={'connection-note ' + role} aria-label="与不合格样品的关系">
-    <strong>{titleText}</strong>
+    <strong>{reverse ? titleText.replace('该单位','下游单位') : titleText}</strong>
     <p>{text}</p>
   </section>
 }

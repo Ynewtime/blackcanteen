@@ -31,7 +31,8 @@ function readRoute(): Route {
       ? index.get(id)?.events.some(e => !date || e.date === date)
       : outlets.has(id) && !date
     if (!valid) return { page, depth: 0, unavailable: true }
-    return { page, focus: { side, id, date }, depth: history.state?.traceDepth ?? 0 }
+    return { page, focus: { side, id, date }, depth: history.state?.traceDepth ?? 0,
+      directory: page === 'downstream' ? history.state?.directory : undefined }
   }
   return { page, depth: 0 }
 }
@@ -65,7 +66,9 @@ function useNavigation() {
   }, [])
   const go = useCallback((page: Page, fields?: Partial<DirectoryFilter>) => {
     const url = page === 'downstream' ? directoryHash(fields) : '#/' + page
-    if (url !== location.hash) history.pushState({}, '', url)
+    const returnToList = fields?.view === 'reviews' && /^#\/downstream(?:\?|$)/.test(location.hash)
+    if (url !== location.hash) history.pushState(returnToList ? {returnToList:true} : {}, '', url)
+    else if (page === 'home') history.replaceState({}, '', url)
     setOverlay(undefined)
     setRoute({ page, depth: 0, directory: page === 'downstream' ? url : undefined })
     if (page === 'home') {
@@ -76,7 +79,7 @@ function useNavigation() {
   }, [])
   const filterDirectory = useCallback((fields: Partial<DirectoryFilter>) => {
     const directory = directoryHash(fields)
-    history.replaceState({}, '', directory)
+    history.replaceState(history.state, '', directory)
     setRoute({ page: 'downstream', depth: 0, directory })
   }, [])
   const open = useCallback((focus: Focus) => {
@@ -86,8 +89,9 @@ function useNavigation() {
     // Changing the selected incident is an in-place edit of the current profile.
     const editing = route.focus?.side === side && route.focus.id === id
     const depth = editing ? route.depth : route.depth + 1
-    if (editing) history.replaceState({ traceDepth: depth }, '', hash)
-    else history.pushState({ traceDepth: depth }, '', hash)
+    const state = { ...history.state, traceDepth: depth, directory: route.directory }
+    if (editing) history.replaceState(state, '', hash)
+    else history.pushState(state, '', hash)
     setOverlay(undefined)
     setRoute({ page: route.page, directory: route.directory, focus, depth })
   }, [route])

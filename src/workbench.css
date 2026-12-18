@@ -50,15 +50,6 @@
 .query-chips .reset-all { min-height: 32px; padding-inline: 4px }
 .query-chips .filter-chip { border-color: #dfe0d9; background: white }
 .workspace-body .flow-check.focused { margin-block: 19px }
-.filter-fields { display: grid; gap: 21px }
-.filter-fields fieldset { display: grid; gap: 12px; min-width: 0; padding: 0; border: 0; margin: 0 }
-.filter-fields fieldset:not(:last-of-type) { border-bottom: 1px solid #ebece7; padding-bottom: 21px }
-.filter-fields legend { font-size: 1rem; line-height: 1.4; font-weight: 650; margin-bottom: 14px }
-.field-line { display: grid; grid-template-columns: 102px minmax(0,1fr); gap: 12px; align-items: center; color: #525a52; font-size: .9375rem }
-.field-line .select-control { height: 42px; min-width: 0; justify-content: flex-start; font-size: .9375rem }
-.field-line .select-control span { text-overflow: ellipsis; overflow: hidden }
-.field-line .select-control svg:last-of-type { margin-left: auto }
-.filter-fields .helper { margin-top: 0 }
 @media(max-width: 1050px) {
   .lookup-inner { padding-block: 28px }
   .lookup-heading h1 { font-size: 1.8125rem }
@@ -100,7 +91,6 @@
   .workbench .audit-switch { gap: 16px }
   .workbench .audit-switch button { gap: 4px; font-size: .875rem }
   .workbench .audit-switch button span { font-size: .8125rem }
-  .field-line { grid-template-columns: 82px minmax(0,1fr); gap: 8px }
 }
 @media(max-width: 379px) {
   .lookup-heading .as-of { display: none }
@@ -178,6 +168,12 @@
 .trace-browser .map-board { margin: 0; min-height: clamp(440px,50vh,610px); row-gap: 18px; align-content: center }
 .trace-browser .map-root { padding: 23px 15px; background: #1d392f; border-radius: 15px }
 .map-root small { display: flex; gap: 4px; align-items: center }
+.map-stage .map-root small.root-chooser {
+  padding: 4px 8px; border-radius: 7px; color: #f3fbf7;
+  background: #ffffff15; border: 1px solid #ffffff34; font-size: .8125rem;
+  white-space: nowrap; width: fit-content; max-width: 100%; justify-content: center;
+}
+.map-root:has(select):hover .root-chooser { background: #ffffff28 }
 .map-root select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0 }
 .map-root:has(select):hover { background: #25483b }
 .map-root:focus-within { outline: 3px solid #df6936; outline-offset: 4px }

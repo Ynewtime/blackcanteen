@@ -2,7 +2,7 @@ import { TraceViews, TraceSwitch } from './TraceViews.tsx'
 import { TraceTimeline } from './TraceTimeline.tsx'
 import { sampleEdges, timelineData, type TimelineFilters } from './tracing.ts'
 import { defaultRegion, placeName, regionLabel, type Region } from './regions.ts'
-import { useMemo, useRef, useState } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowDownWideNarrow, Ban, Download, FileText, Link2, Plus, RotateCcw,
   ChevronDown, MapPin, SlidersHorizontal, Waypoints, X,
@@ -32,7 +32,9 @@ const tabs = [{ id: 'supplier', label: '供应商清单' }, { id: 'partner', lab
 
 function SupplierCard({ item, links, event }: { item: Supplier; links: Link[]; event: Incident }) {
   const { open, selected } = useApp()
-  const displayLinks = byMerchant(links).map(group => group[0])
+  const related = links.filter(link=>link.eventDate === event.date)
+  const displayLinks = byMerchant(related).map(group => group[0])
+  const findings = [...new Set(related.map(link=>link.finding ?? event.title))]
   const limit = displayLinks.slice(0, 2).reduce((sum,l) => sum + l.target.name.length, 0) > 12 ? 1 : 2
   const remainder = displayLinks.length - limit
   const show = () => open({ side: 'supplier', id: item.id, date: event.date })
@@ -45,7 +47,7 @@ function SupplierCard({ item, links, event }: { item: Supplier; links: Link[]; e
       </div>
       <BlockButton item={item} />
     </div>
-    <div className="issue"><Status>抽检不合格</Status><span>{event.title}</span></div>
+    <div className="issue"><Status>抽检不合格</Status><span>{findings.join('、') || event.title}</span></div>
     <div className="link-row">
       <span className="connection"><Link2 size={16} />被抽样方</span>
       {displayLinks.slice(0, limit).map(({ target, period }) =>
@@ -124,13 +126,12 @@ function PersonalMatches({ query }: { query: string }) {
 }
 
 export function Home() {
-  const { setOverlay, notify, go } = useApp()
-  const [initial] = useState(() => parseView(location.hash))
+  const { setOverlay, notify, go, focus } = useApp()
+  const [initial] = useState(() => parseView(history.state?.homeView || location.hash))
   const [query, setQuery] = useState(initial.query)
   const [filters, setFilters] = useState(initial.filters)
   const [manualCopy, setManualCopy] = useState('')
   const { category, kind, proof } = filters
-  const linkCount = useMemo(() => query.trim() ? directoryRows({ ...defaultDirectory, q: query }).all.length : 0, [query])
   const inferred = !filters.region.key && regionFromQuery(query)
   const region = inferred || filters.region
   const nonLocationText = inferred ? '' : query
@@ -142,7 +143,25 @@ export function Home() {
   const visual = mode !== 'list' && mode !== 'cards'
   const [popup, show] = useState<'region' | 'filters'>()
   const results = useRef<HTMLElement>(null)
-  const userTab = useRef(location.hash.startsWith('#/home?'))
+  const userTab = useRef<boolean>(history.state?.manualTab ?? location.hash.startsWith('#/home?'))
+  // Keep the user's place on Back without exposing typed searches in the URL.
+  useLayoutEffect(() => {
+    if (focus) return
+    const homeView = viewHash({ filters, side, sort, mode, query, focus:cursor, year:dates.year, direction:dates.direction })
+    if (history.state?.homeView !== homeView || history.state?.manualTab !== userTab.current) {
+      history.replaceState({...history.state,homeView,manualTab:userTab.current},'')
+    }
+  },[focus,filters,side,sort,mode,query,cursor,dates])
+  const directoryMatch = useMemo(() => {
+    if (!query.trim() || filters.region.key || kind || proof) return
+    const filter = { ...defaultDirectory, q:query, category }
+    // A search may match a different order from a customer with a tested lot.
+    // Show the count, and open that wider scope only if explicitly requested.
+    for (const scope of ['linked','unlinked','all'] as const) {
+      const count = directoryRows({...filter,scope}).all.length
+      if (count) return {scope,count}
+    }
+  },[query,category,filters.region.key,kind,proof])
   const { found, partners } = useMemo(() =>
     searchCatalog(query, category, sort, filters), [query, category, sort, filters])
   const beforeRegion = useMemo(() => popup === 'region' ?
@@ -266,8 +285,12 @@ export function Home() {
           <Link2 size={15} />复制筛选链接
         </button>}
       </div>}
-      {linkCount > 0 && <button className="flow-match" onClick={() => go('downstream', { q: query, view: mode === 'cards' ? 'list' : mode })}>
-        <Waypoints size={16} />另有 {linkCount} 条供货关系<span>查看下游名单</span>
+      {directoryMatch && <button className="flow-match" onClick={() => go('downstream',
+        { q:query, category, scope:directoryMatch.scope, view:mode === 'cards' ? 'list' : mode })}>
+        <Waypoints size={16} />
+        {directoryMatch.scope==='linked' ? directoryMatch.count+' 条关系对应问题批次' :
+          directoryMatch.count+' 条往来未证实关联问题批次'}
+        <span>{directoryMatch.scope==='linked' ? '查看下游名单' : '筛选查看'}</span>
       </button>}
       <PersonalMatches query={query} />
       {side === 'partner' && total > 0 && <div className="merchant-intro">
@@ -294,9 +317,10 @@ export function Home() {
         hint="可换用商户全称、食品名或抽样编号。资料为人工选录，未收录不代表安全。"
         actions={<>
           <button className="secondary" onClick={reset}>查看全部</button>
-          <button className="primary" onClick={() => setOverlay({ type: 'add', value: query.trim() })}>
+          {query.trim() && !category && !region.key && !kind && !proof && !directoryMatch &&
+          <button className="secondary" onClick={() => setOverlay({ type: 'add', value: query.trim() })}>
             <Plus size={17} />手动拉黑
-          </button>
+          </button>}
         </>} />}
       {visual && !filtered && location.protocol !== 'file:' && total > 0 && <div className="scope-strip">
         <span>检验结论仅适用于所列样品。</span>

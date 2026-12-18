@@ -85,7 +85,7 @@ export function TraceTimeline({ data, value, change, select }: Props) {
       {!visible.length && <div className="chron-empty">{label(year)}没有匹配的记录。<button className="subtle" onClick={() => change({year:''})}>查看全部年份</button></div>}
       {visible.map(({id,items}) => <section key={id} className="chron-block">
         <h3>{id === 'unknown' ? '供货日期未披露' : label(id)}<span>{items.length} 条记录</span></h3>
-        <ol>{items.map(({edge,index}) => <Event key={edge.key + '/' + index} edge={edge} published={published}
+        <ol>{items.map(({edge,index}) => <Event key={[edge.key,edge.disclosed,edge.when,edge.product,index].join('/')} edge={edge} published={published}
           select={() => select(edge)}/>)}</ol>
       </section>)}
     </div>

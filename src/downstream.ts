@@ -1,4 +1,5 @@
-import { sampleRole, sampleSummary, scopes, type Scope } from './sampleContext.ts'
+import { inLocation, locationKeys, locationTerms } from './directoryRegions.ts'
+import { sampleRole, sampleSummary, type Scope } from './sampleContext.ts'
 import type { TimelineFilters, TraceMode } from './tracing.ts'
 import { categories, dotDate, index, matches, namesOf } from './catalog.ts'
 import { byName } from './regions.ts'
@@ -20,7 +21,7 @@ export const kinds = {
   '餐饮': '餐饮品牌与门店', '商超': '生鲜与商超', '小店': '小店与摊位', '其他': '其他企业',
 } as const
 export const orderings = {
-  priority: '近期供货优先', retail: '餐饮零售优先', latest: '最近确认', published: '最近披露', customer: '下游名称', supplier: '供应商名称',
+  latest: '最近记录', published: '最近披露', priority: '近期供货优先', retail: '餐饮零售优先', customer: '下游名称', supplier: '供应商名称',
 } as const
 
 export type Relation = {
@@ -118,6 +119,25 @@ export function groupSupplies(data: Supply[]) {
 }
 
 export const relationships = groupSupplies(supplies)
+export type DirectoryScope = Scope | 'all'
+export const scopeLabels = {
+  linked: '问题批次关联', tested: '受检单位', handled: '经手方', unlinked: '未证实关联', all: '全部往来',
+} as const
+export const defaultScope: DirectoryScope = 'linked'
+
+// A scope is an explicit projection of the evidence. Never restore other orders
+// of the same customer while grouping, rendering an audit or exporting a CSV.
+const scoped: Record<DirectoryScope,Relation[]> = {
+  linked: groupSupplies(supplies.filter(s=>s.sample)),
+  tested: groupSupplies(supplies.filter(s=>s.sample?.role==='tested')),
+  handled: groupSupplies(supplies.filter(s=>s.sample?.role==='handled')),
+  unlinked: relationships.filter(row=>sampleRole(row)==='unlinked'),
+  all: relationships,
+}
+export function scopedRows(scope: DirectoryScope = defaultScope) { return scoped[scope] }
+export function supplierRows(id:string, scope:DirectoryScope=defaultScope) {
+  return scopedRows(scope).filter(r=>r.supplier.id===id)
+}
 export const reviewIndex = new Map(reviews.map(c => [c.id, c]))
 export const byUpstream = new Map(reviews.map(c => [c.id, relationships.filter(r => r.supplier.id === c.id)]))
 export const activeCount = relationships.filter(r => statusAt(r.latest, reviewedOn) === 'current').length
@@ -125,27 +145,24 @@ export const covered = reviews.filter(c => byUpstream.get(c.id)?.length).length
 
 // A disclosure giving only a brand does not establish a city. A disclosed
 // company location does not locate all its stores.
-export const locations = [...new Set(relationships.flatMap(({ latest }) => {
-  const [province, city] = latest.place.split(' · ')
-  return city ? [province, province + ' · ' + city] : province ? [province] : []
-}))].sort(byName)
+export const locations = [...new Set(relationships.flatMap(r=>locationKeys(r.latest.place)))].sort(byName)
 
 export const timeKinds = { trade: '购销时间', report: '销售报告期', statement: '供货披露', window: '发货区间', unknown: '供货日未披露' } as const
 export const coverages = { known: '已查到下游', missing: '未确认下游' } as const
 
 export type DirectoryFilter = TimelineFilters & {
-  scope: Scope | ''
+  scope: DirectoryScope
   category: Category | ''
   pivot: 'up' | 'down'
   focus: string
   coverage: keyof typeof coverages | ''
   timing: TimeKind | ''
-  q: string; supplier: string; kind: CustomerKind | ''; region: string; status: SupplyStatus | ''
+  q: string; supplier: string; incident: string; kind: CustomerKind | ''; region: string; status: SupplyStatus | ''
   sort: keyof typeof orderings; view: 'list' | 'reviews' | TraceMode
 }
 export const defaultDirectory: DirectoryFilter = {
   axis: 'trade', direction: 'newest', year: '',
-  scope: '', category: '', pivot: 'up', focus: '', q: '', supplier: '', kind: '', region: '', status: '', sort: 'priority', view: 'list', coverage: '', timing: '',
+  scope: defaultScope, category: '', pivot: 'up', focus: '', q: '', supplier: '', incident:'', kind: '', region: '', status: '', sort: 'latest', view: 'list', coverage: '', timing: '',
 }
 
 export function directoryHash(fields: Partial<DirectoryFilter> = {}) {
@@ -161,9 +178,11 @@ export function parseDirectory(hash: string): DirectoryFilter | undefined {
   const p = new URLSearchParams(sep === -1 ? '' : hash.slice(sep + 1))
   if (new Set(p.keys()).size !== p.size) return undefined
   const next = { ...defaultDirectory, ...Object.fromEntries(p) }
+  if (!next.scope) next.scope = defaultScope
   if (Object.keys(next).some(k => !Object.hasOwn(defaultDirectory, k))
     || (next.supplier && !reviewIndex.has(next.supplier))
-    || (next.scope && !Object.hasOwn(scopes, next.scope))
+    || (next.incident && !index.get(next.supplier)?.events.some(e=>e.date===next.incident))
+    || !Object.hasOwn(scopeLabels, next.scope)
     || (next.status && !Object.hasOwn(statuses, next.status))
     || (next.kind && !Object.hasOwn(kinds, next.kind))
     || (next.region && !locations.includes(next.region) && next.region !== 'unknown')
@@ -176,7 +195,7 @@ export function parseDirectory(hash: string): DirectoryFilter | undefined {
     || (next.focus && !relationships.some(row => row.key === next.focus))
     || (next.timing && !Object.hasOwn(timeKinds, next.timing))
     || (next.coverage && !Object.hasOwn(coverages, next.coverage))
-    || (next.view === 'reviews' ? !!(next.focus || next.scope || next.category || next.pivot !== 'up' || next.timing || next.status || next.kind || next.region || next.supplier || next.sort !== defaultDirectory.sort) : !!next.coverage)
+    || (next.view === 'reviews' ? !!(next.focus || next.category || next.pivot !== 'up' || next.timing || next.status || next.kind || next.region || next.supplier || next.sort !== defaultDirectory.sort) : !!next.coverage)
     || next.q.length > 100) return undefined
   return next
 }
@@ -192,12 +211,20 @@ const sorts: Record<DirectoryFilter['sort'], (a: Relation, b: Relation) => numbe
   supplier: (a, b) => byName(a.supplier.name, b.supplier.name) || dateTie(a, b),
 }
 
+// Do not use a supplier's other incidents as search keywords for a buyer.
+function inspectionTerms(s:Supply) {
+  if (!s.sample) return []
+  const supplier = index.get(s.id)!
+  const link = supplier.links.find(l=>l.eventDate===s.sample?.date && l.target.id===s.sample?.target)
+  if (!link) return []
+  const title = link.finding ?? supplier.events.find(e=>e.date===link.eventDate)?.title
+  return [title, link.mark, link.sampleId, link.locator, link.eventDate, scopeLabels[s.sample.role]]
+}
+
 export function directoryRows(f: DirectoryFilter) {
   // Match an actual observation before date ordering. A later, unrelated
   // purchase must not replace the inspected transaction in a batch-only view.
-  const rows = f.scope === 'unlinked' ? relationships.filter(row => sampleRole(row) === 'unlinked')
-    : f.scope ? groupSupplies(supplies.filter(s => s.sample && (f.scope === 'linked' || s.sample.role === f.scope)))
-    : relationships
+  const rows = scopedRows(f.scope)
   // Match all search terms on a single record. A search for strawberries
   // must not inherit a shop's failed inspection of oranges from another day.
   const all = rows.flatMap(row => {
@@ -205,11 +232,12 @@ export function directoryRows(f: DirectoryFilter) {
     if (f.category && supplier.category !== f.category) return []
     if (f.supplier && supplier.id !== f.supplier) return []
     if (f.kind && latest.kind !== f.kind) return []
-    if (f.region === 'unknown' ? !!latest.place : (f.region && latest.place !== f.region && !latest.place.startsWith(f.region + ' · '))) return []
-    if (!f.q.trim() && !f.timing) return [row]
-    const found = records.filter(s => (!f.timing || s.timing === f.timing) && matches(f.q,
-      ...namesOf(supplier), supplier.category, s.name, s.full, s.place, kinds[s.kind],
-      s.product, s.via, s.basis, s.sale && '财报客户 公司销售额'))
+    if (!inLocation(latest.place, f.region)) return []
+    if (!f.q.trim() && !f.timing && !f.incident) return [row]
+    const found = records.filter(s => (!f.incident || s.sample?.date===f.incident) &&
+      (!f.timing || s.timing === f.timing) && matches(f.q,
+      ...namesOf(supplier), supplier.category, s.name, s.full, ...locationTerms(s.place), kinds[s.kind],
+      s.product, s.via, s.basis, s.sale && '财报客户 公司销售额', s.sale?.brand, ...inspectionTerms(s)))
     if (!found.length) return []
     return [found.length === records.length ? row : {...row, records:found, latest:found[0]}]
   }).sort(sorts[f.sort])
@@ -217,8 +245,26 @@ export function directoryRows(f: DirectoryFilter) {
   return { all, filtered }
 }
 
-export function directoryReviews(q: string, coverage: DirectoryFilter['coverage'] = ''): Review[] {
-  return reviews.filter(c => (!coverage || (coverage === 'known') === !!byUpstream.get(c.id)?.length)
+// A research memo can name customers outside the selected scope. Project its
+// summary, source list, counts, search and export together before rendering it.
+export function scopedReview(review: Review, scope: DirectoryScope): Review {
+  if (scope === 'all' || !byUpstream.get(review.id)?.length) return review
+  const rows = supplierRows(review.id,scope)
+  const records = rows.flatMap(r=>r.records)
+  const count = (role:Scope) => rows.filter(r=>sampleRole(r)===role).length
+  const roles = (['tested','handled'] as const).filter(role=>count(role))
+    .map(role=>count(role) + ' 条涉及' + scopeLabels[role]).join('、')
+  const summary = !rows.length ?
+    (scope==='linked' ? '可确认企业间有过往来，未证实涉及不合格样品。' : '在当前筛选范围内没有符合的供货关系。') :
+    scope==='unlinked' ? '有 ' + rows.length + ' 条往来未能与不合格样品对应。仅用于核对交易记录。'
+    : roles + '。检验结论仅适用于所列样品。'
+  const urls = records.length ? [...new Set(records.flatMap(r=>r.refs.map(ref=>ref.url)))]
+    : index.get(review.id)!.events[0].sources.map(s=>s.url)
+  return {id:review.id, summary, urls}
+}
+
+export function directoryReviews(q: string, coverage: DirectoryFilter['coverage'] = '', scope:DirectoryScope = defaultScope): Review[] {
+  return reviews.map(c=>scopedReview(c,scope)).filter(c => (!coverage || (coverage === 'known') === !!supplierRows(c.id,scope).length)
     && matches(q, ...namesOf(index.get(c.id)!), c.summary))
 }
 
@@ -229,7 +275,7 @@ export function countBuyers(rows: Relation[]) {
 export const method = '人工核查至 ' + reviewedOn + '。近期供货指 ' + recentFrom + ' 至 ' + reviewedOn + ' 有明确供货记录，不代表持续供货。单凭交易不能认定收到问题批次。抽检与经手情况仅限注明的样品。未见续供证据，也不能推定已停供。'
 
 export function directoryCsv(rows: Relation[]) {
-  const header = ['供应商', '下游名称', '下游全称或品牌', '业态', '下游地区', '关系状态', '最近可确认时间', '时间含义',
+  const header = ['供应商', '下游名称', '下游全称或品牌', '业态', '下游地区', '关系状态', '筛选范围内最近记录时间', '时间含义',
     '中间商', '商品或记录范围', '其他时间信息', '供货说明', '主要来源', '主要来源日期', '原文定位', '原文链接', '补充来源', '资料条数', '同一关系的其他记录', '状态依据',
     '与不合格样品的关系', '关联说明', '上游收录原因（限该样品）', '实际受检单位', '抽检样品所列时间', '抽检披露日', '抽检原文定位', '抽检原文', '核查说明']
   return [header, ...rows.map(row => {
@@ -243,13 +289,14 @@ export function directoryCsv(rows: Relation[]) {
   })]
 }
 
-export function reviewsCsv(items: Review[]) {
-  return [['供应商', '已确认关系数', '其中当前供货', '其中近期供货', '其中历史供货', '其中时间待核', '其中曾停采', '核查日期', '核查说明', '公开来源', '具名下游及最近可确认时间'],
-    ...items.map(c => {
-      const rows = byUpstream.get(c.id)!
+export function reviewsCsv(items: Review[], scope: DirectoryScope = defaultScope) {
+  return [['供应商', scopeLabels[scope]+'关系数', '其中当前供货', '其中近期供货', '其中历史供货', '其中时间待核', '其中曾停采', '核查日期', '核查说明', '公开来源', '范围内下游及最近记录时间'],
+    ...items.map(item => {
+      const c = scopedReview(item,scope)
+      const rows = supplierRows(c.id,scope)
       const list = rows.slice().sort(dateTie).map(({ latest: s }) =>
         [s.full === s.name ? s.full : s.name + '（' + s.full + '）', whenLabel(s), s.basis, statuses[statusAt(s, reviewedOn)]].join(' · '))
       return [index.get(c.id)!.fullName, String(rows.length), ...Object.keys(statuses).map(key => String(rows.filter(r => statusAt(r.latest) === key).length)),
-        reviewedOn, c.summary, c.urls.join(' '), list.join(' / ') || '未确认下游']
+        reviewedOn, c.summary, c.urls.join(' '), list.join(' / ') || (scope==='all' ? '未确认下游' : '本范围无记录')]
     })]
 }

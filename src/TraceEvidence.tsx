@@ -4,7 +4,7 @@ import { BookOpen, ChevronDown, ExternalLink, FileSearch, MapPin, Network, Store
 import { dotDate } from './catalog.ts'
 import { RecordDetails } from './Detail.tsx'
 import { placeName } from './regions.ts'
-import { statusLabel, timingNote, whenLabel } from './downstream.ts'
+import { type DirectoryScope, supplierRows, statusLabel, timingNote, whenLabel } from './downstream.ts'
 import type { Supply } from './data/downstream/schema.ts'
 import { edgeStatus, type TraceEdge } from './tracing.ts'
 import { useApp } from './state.ts'
@@ -41,9 +41,10 @@ type Props = {
   reverse?: boolean
   pivot?: () => void
   outside?: number
+  scope?: DirectoryScope
 }
 
-export function TraceEvidence({ edge, reverse, close, pivot, outside }: Props) {
+export function TraceEvidence({ edge, reverse, close, pivot, outside, scope }: Props) {
   const { open, go } = useApp()
   const { trade, supplier, target, record } = edge
   const when = trade ? edge.when : dotDate(edge.disclosed)
@@ -51,6 +52,8 @@ export function TraceEvidence({ edge, reverse, close, pivot, outside }: Props) {
   const preview = trade && !!pivot
   const sale = record?.sale
   const heading = reverse ? supplier.fullName : target.full
+  const batch = !trade && supplierRows(supplier.id).find(r=>r.records.some(item=>
+    item.sample?.role==='tested' && edge.samples.some(link=>link.eventDate===item.sample?.date && link.target.id===item.sample?.target)))
   const timeLabel = trade ? edge.basis : '通报披露'
   function inspect() {
     close?.()
@@ -71,7 +74,7 @@ export function TraceEvidence({ edge, reverse, close, pivot, outside }: Props) {
     </header>
     {trade && <>
       {(!preview || close) && <SampleNotice row={trade}/>}
-      <Connection row={trade}/>
+      <Connection row={trade} reverse={reverse}/>
     </>}
     <ol className={'trace-steps' + (sale ? ' reported' : '')}>
       <li><span>{sale ? '披露方' : trade ? '上游' : '关联上游'}</span><strong>{supplier.fullName}</strong></li>
@@ -115,7 +118,7 @@ export function TraceEvidence({ edge, reverse, close, pivot, outside }: Props) {
     </button>}
     {!!outside && <button className="subtle trace-widen" onClick={() => {
       close?.()
-      go('downstream', { view:'graph', pivot: reverse ? 'up' : 'down', focus:edge.key })
+      go('downstream', { view:'graph', scope, pivot: reverse ? 'up' : 'down', focus:edge.key })
     }}><Network size={15} />{reverse ? '查看该上游全部 ' + outside + ' 个下游' : '查看该下游全部 ' + outside + ' 家供应商'}</button>}
     {trade ? !preview && trade.records.map((item,i) => <Observation item={item} key={i} />)
       : edge.samples.map((link,i) => <RecordDetails link={link} supplier={supplier} key={i} />)}
@@ -125,9 +128,10 @@ export function TraceEvidence({ edge, reverse, close, pivot, outside }: Props) {
         <button className="subtle" onClick={() => {
           close?.(); open({ side: 'partner', id: edge.shop.id })
         }}><Store size={16}/>查看商户档案</button>
-        <button className="subtle" onClick={() => {
-          close?.(); go('downstream', { view: 'graph', supplier: supplier.id })
-        }}><Network size={16}/>查这家上游的供货记录</button>
+        {batch && <button className="subtle" onClick={() => {
+          close?.(); go('downstream', { view:'graph', supplier:supplier.id, focus:batch.key,
+            incident:supplier.events.length>1 ? edge.samples[0].eventDate : '' })
+        }}><Network size={16}/>查看这批商品的供货路径</button>}
         <BlockButton item={reverse ? supplier : edge.shop} />
       </>}
     </div>

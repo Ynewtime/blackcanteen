@@ -46,6 +46,7 @@ for (const s of sourceSuppliers) {
       return intermediate.target.fullName || intermediate.target.name
     }).join(' → ')
     const place = [...new Set([p.place?.province, p.place?.city, p.place?.district])].filter(Boolean).join(' · ')
+      .replace(/^河南 · 郑州 · 经开区$/, '河南 · 郑州 · 经济技术开发区')
     const date = l.through || l.period.slice(0, 10).replaceAll('.', '-')
     // Original source object for the inspected unit, or an explicitly named step
     // on this same notice's route. Never associate by customer or date alone.

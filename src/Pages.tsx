@@ -1,4 +1,4 @@
-import { useRef, useState, type ChangeEvent } from 'react'
+import { useLayoutEffect, useRef, useState, type ChangeEvent } from 'react'
 import {
   Ban, BookOpen, Download, FileText, ListFilter, Pencil, Plus, RotateCcw, Upload,
 } from 'lucide-react'
@@ -10,11 +10,14 @@ import { useApp } from './state.ts'
 import { DateText, Empty, FoodArt, OutletArt, SearchBox, SelectControl, Status } from './ui.tsx'
 
 export function Archive() {
-  const { open, setOverlay } = useApp()
-  const [query, setQuery] = useState('')
-  const [status, setStatus] = useState('')
-  const [year, setYear] = useState('')
-  const [order, setOrder] = useState('latest')
+  const { open, setOverlay, focus } = useApp()
+  const [query, setQuery] = useState<string>(()=>history.state?.archive?.query ?? '')
+  const [status, setStatus] = useState<string>(()=>history.state?.archive?.status ?? '')
+  const [year, setYear] = useState<string>(()=>history.state?.archive?.year ?? '')
+  const [order, setOrder] = useState<string>(()=>history.state?.archive?.order ?? 'latest')
+  useLayoutEffect(()=>{
+    if (!focus) history.replaceState({...history.state,archive:{query,status,year,order}},'')
+  },[focus,query,status,year,order])
   const years = [{ value: '', label: '全部年份' }, ...[...new Set(reports.map(r => r.event.date.slice(0, 4)))].map(value => ({ value, label: value + ' 年' }))]
   const results = findReports(query, status, year)
   if (order === 'earliest') results.reverse()

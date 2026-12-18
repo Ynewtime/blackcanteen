@@ -35,13 +35,20 @@ export function sampleContext(row: Relation) {
   const tested = sample.target.fullName || sample.target.name
   const otherShops = examples.some(l => l.target.id !== sample.target.id)
   const unit = otherShops ? [...new Set(examples.map(l => l.target.name))].join('、') : tested
-  const shortLabel = role === 'tested' ? matched.length < records.length ? matched.length + ' 笔对应抽检' : '该单位受检'
-    : role === 'handled' ? '该批经手方' : latest.sale ? '仅公司交易' : '未证实同批'
+  const shortLabel = role === 'tested' ? matched.length < records.length ? matched.length + ' 笔对应抽检' : '受检单位'
+    : role === 'handled' ? '经手方' : latest.sale ? '仅公司交易' : '未证实同批'
   const titleText = role === 'tested' ? records.length > 1 ? '有 ' + matched.length + ' 笔对应不合格样品' : '该单位的受检样品不合格'
     : role === 'handled' ? '通报列明该单位是经手方'
     : latest.sale ? '仅能确认公司间的交易' : '未证实涉及上游的不合格批次'
   const text = describe(latest, role, examples, matched, records.length)
   return { sample, incident, title, unit, shortLabel, titleText, text, role, matched, examples }
+}
+
+export function roleLabel(row:Relation, reverse=false) {
+  const {shortLabel,role} = sampleContext(row)
+  if (reverse && role==='tested') return '下游受检'
+  if (reverse && role==='handled') return '下游经手'
+  return shortLabel
 }
 
 function describe(item: Supply, role: Role, samples: Link[], matched: Supply[], count: number) {

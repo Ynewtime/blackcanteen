@@ -12,7 +12,7 @@ for (const scope of ['home','downstream']) {
     const broken:Record<string,number[]> = {}
     const paths = scope==='home' ?
       ['mode=graph&focus=fengshi%2Fnalati','mode=columns&side=partner','mode=timeline&side=partner'] :
-      ['view=graph&supplier=fengshi','view=graph&region=广东+·+深圳','view=graph&pivot=down&q=上海盒马物联网','view=columns&pivot=down','view=timeline']
+      ['view=graph&supplier=fengshi','scope=unlinked&view=graph&region=广东+·+深圳','scope=all&view=graph&pivot=down&q=上海盒马物联网','view=columns&pivot=down','view=timeline']
     for (const path of paths){
       await page.goto('/#/'+scope+'?'+path)
       await page.locator('.trace-stage,.chronology').waitFor()
@@ -91,7 +91,7 @@ test('rotating and resizing keeps node selection, opens the right evidence UI an
   test.setTimeout(50000)
   const small=info.project.name==='phone'
   const widths=small?[320,375,414,667,720]:[721,768,820,990,1024,1050,1051,1160,1366]
-  await page.goto('/#/downstream?view=graph&supplier=furun')
+  await page.goto('/#/downstream?scope=unlinked&view=graph&supplier=furun')
   for(const width of widths) {
     await page.setViewportSize({width,height:width>600?540:750})
     const node = page.locator('.map-leaf:visible').filter({hasText:'临沂宝利'})

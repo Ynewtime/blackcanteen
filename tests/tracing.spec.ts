@@ -23,7 +23,7 @@ const selectYear = async (page:Page,year:string) => {
 }
 
 test('recent supply is a separate, evidenced filter across four views and the download',async({page}) => {
-  await page.goto('/#/downstream')
+  await page.goto('/#/downstream?scope=all')
   await page.getByRole('button',{name:/^供货状态/}).click()
   await expect(page.locator('.state-picker button[data-status] > span')).toHaveText(['95','0','3','67','24','1'])
   await page.locator('[data-status=recent]').click()
@@ -40,7 +40,8 @@ test('recent supply is a separate, evidenced filter across four views and the do
   const box = page.locator('.flow-filter-toggle')
   if (await box.isVisible()) await box.click()
   await combo(page,'上游食品品类').selectOption('肉禽及制品')
-  await combo(page,'下游地区').selectOption('山东 · 临沂')
+  await combo(page,'下游省份或直辖市').selectOption('山东')
+  await combo(page,'下游城市').selectOption('山东 · 临沂')
   await page.locator('.modal-foot .apply').click()
   await expect(nodes(page)).toHaveCount(2)
   if (await page.getByRole('button',{name:/^切换视图/}).isVisible()) await page.getByRole('button',{name:/^切换视图/}).click()
@@ -56,7 +57,7 @@ test('recent supply is a separate, evidenced filter across four views and the do
   await expect(page.locator('.flow-row')).toHaveCount(2)
   await page.locator('.flow-filter-toggle').click()
   await expect(combo(page,'上游食品品类')).toHaveValue('肉禽及制品')
-  await expect(combo(page,'下游地区')).toHaveValue('山东 · 临沂')
+  await expect(combo(page,'下游城市')).toHaveValue('山东 · 临沂')
   await button(page,'关闭').click()
   await page.getByRole('button',{name:/^供货状态/}).click()
   await expect(page.locator('[data-status=recent]')).toHaveAttribute('aria-pressed','true')
@@ -100,7 +101,7 @@ test('graph nodes reuse named intermediaries and preserve the actual selection i
 })
 
 test('large branches and the inverse view expose each distinct source, including two sellers of the same named customer',async({page}) => {
-  await page.goto('/#/downstream?view=graph&supplier=longsheng')
+  await page.goto('/#/downstream?scope=all&view=graph&supplier=longsheng')
   const seen = new Set<string>()
   for (let p=1;p<=5;p++) {
     await expect(page.locator('.map-pager')).toContainText(p+' / 5')
@@ -112,7 +113,7 @@ test('large branches and the inverse view expose each distinct source, including
   expect(seen.size).toBe(20)
   await button(page,'上一组').click()
   await expect(page.locator('.map-pager')).toContainText('4 / 5')
-  await button(page,'重置').click()
+  await page.locator('.filter-chip').filter({hasText:'山东龙盛食品'}).click()
   await page.getByRole('searchbox').fill('上海盒马物联网')
   await button(page,'从下游查').click()
   await expect(nodes(page)).toHaveCount(2)
@@ -134,7 +135,7 @@ test('large branches and the inverse view expose each distinct source, including
 })
 
 test('timeline uses individual transactions, remembers axis and year, exports just those rows and keeps undated items separate',async({page}) => {
-  await page.goto('/#/downstream?view=timeline')
+  await page.goto('/#/downstream?scope=all&view=timeline')
   await expect(page.locator('.chron-entry')).toHaveCount(112)
   await expect(page.locator('.chron-date').first()).toContainText('2026.08.18 至 12.01')
   await selectYear(page,'2026')
@@ -157,7 +158,12 @@ test('timeline uses individual transactions, remembers axis and year, exports ju
   await expect(page.locator('.chron-entry')).toHaveCount(18)
   await expect(page.locator('.chron-date').first()).toContainText('日期未披露')
   await button(page,'重置').click()
+  await expect(page.locator('.chron-entry')).toHaveCount(49)
   await page.getByRole('searchbox').fill('瑞江水果')
+  await expect(page.locator('.chron-entry')).toHaveCount(1)
+  await page.locator('.flow-filter-toggle').click()
+  await page.locator('.range-choices button').last().click()
+  await page.locator('.modal-foot .apply').click()
   await expect(page.locator('.chron-entry')).toHaveCount(5)
   await expect(page.locator('.flow-actions')).toContainText('1 条供货关系 · 5 条记录')
   await page.locator('.chron-open').last().click()
@@ -207,7 +213,7 @@ test('inspection visuals use failed samples only, preserve public focus, and nav
 
 test('standalone relationship views, sources and timeline work offline',async({page,context}) => {
   await context.setOffline(true)
-  await page.goto(pathToFileURL(resolve('dist/blackcanteen.html')).href + '#/downstream?view=graph&status=recent')
+  await page.goto(pathToFileURL(resolve('dist/blackcanteen.html')).href + '#/downstream?scope=all&view=graph&status=recent')
   await expect(nodes(page)).toHaveCount(3)
   await button(page,'更多操作').click()
   await expect(button(page,'复制链接')).toHaveCount(0)
@@ -235,7 +241,7 @@ test('keyboard and accessible contrast on new evidence views and the drawer',asy
   await audit('supply graph')
   for (const menu of ['供货状态','更多操作','筛选'] as const) {
     await page.getByRole('button',{name:new RegExp('^'+menu)}).first().click()
-    await expect(page.locator('.disclosure-body:visible, .filter-fields:visible')).toHaveCount(1)
+    await expect(page.locator('.disclosure-body:visible, .range-section:visible')).toHaveCount(1)
     await audit(menu)
     await page.keyboard.press('Escape')
   }
@@ -269,7 +275,7 @@ test('keyboard and accessible contrast on new evidence views and the drawer',asy
 })
 
 test('a reverse lookup can intentionally lift a supplier filter and go back without losing context',async({page})=>{
-  await page.goto('/#/downstream?supplier=longsheng&view=graph')
+  await page.goto('/#/downstream?scope=all&supplier=longsheng&view=graph')
   await nodes(page).filter({hasText:'上海盒马'}).click()
   const filtered=page.url()
   await button(page,'查看该下游全部 2 家供应商').click()
@@ -284,7 +290,7 @@ test('a reverse lookup can intentionally lift a supplier filter and go back with
 })
 
 test('current and recent can be explored separately, even after switching to a narrow layout',async({page})=>{
-  await page.goto('/#/downstream?view=columns&status=current')
+  await page.goto('/#/downstream?scope=all&view=columns&status=current')
   await expect(page.getByText('尚无可确认的当前供货')).toBeVisible()
   await button(page,'查看近期供货（3）').click()
   await expect(page.locator('.rail-two button')).toHaveCount(3)
@@ -300,16 +306,16 @@ test('current and recent can be explored separately, even after switching to a n
   await page.locator('.flow-filter-toggle').click()
   await combo(page,'下游业态').selectOption('餐饮')
   await page.locator('.modal-foot .apply').click()
-  await expect(page.getByText('没有符合条件的记录')).toBeVisible()
+  await expect(page.getByText('当前筛选范围内没有记录')).toBeVisible()
   await button(page,'更多操作').click()
   await expect(button(page,'导出 CSV')).toBeDisabled()
   await page.keyboard.press('Escape')
   await button(page,'重置').click()
-  await expect(page.locator('.rail-one button')).toHaveCount(41)
+  await expect(page.locator('.rail-one button')).toHaveCount(34)
 })
 
 test('financial report links on the shared Shenzhen graph explain the difference between the tested sample and the two customers', async({page})=>{
-  const query = new URLSearchParams({focus:'longsheng/深圳秦海餐饮管理有限公司',region:'广东 · 深圳',view:'graph'})
+  const query = new URLSearchParams({scope:'unlinked',focus:'longsheng/深圳秦海餐饮管理有限公司',region:'广东 · 深圳',view:'graph'})
   await page.goto('/#/downstream?'+query)
   const note = page.locator('.trace-browser > .inspection-note')
   await expect(note).toContainText('上游收录原因')
@@ -341,16 +347,16 @@ test('financial report links on the shared Shenzhen graph explain the difference
   await expect(evidence(page).locator('.trace-origin')).toHaveAttribute('href',/#page=71$/)
   if (await page.getByRole('dialog').isVisible()) await button(page,'关闭').click()
   await page.locator('.flow-filter-toggle').click()
-  await combo(page,'抽检关联').selectOption('linked')
+  await page.locator('.range-choices button').first().click()
   await page.locator('.modal-foot .apply').click()
   await expect(page.getByText('未查到能对应不合格样品的记录')).toBeVisible()
-  await button(page,'查看其他往来（2）').click()
+  await button(page,'筛选全部往来（2 条）').click()
   await expect(nodes(page)).toHaveCount(2)
   await expect(page.locator('.flow-page')).not.toContainText('抽检合格')
 })
 
 test('batch scope excludes other sales to the same shop from the graph, time line and CSV', async({page})=>{
-  await page.goto('/#/downstream?view=graph&q=瑞江水果')
+  await page.goto('/#/downstream?scope=all&view=graph&q=瑞江水果')
   await expect(visible(page,'.map-group')).toContainText('橙子')
   await expect(visible(page,'.map-group')).not.toContainText('草莓')
   await nodes(page).first().click()
@@ -358,9 +364,10 @@ test('batch scope excludes other sales to the same shop from the graph, time lin
   await expect(evidence(page).locator('.connection-note')).toContainText('有 1 笔对应不合格样品')
   if (await page.getByRole('dialog').isVisible()) await button(page,'关闭').click()
   await page.locator('.flow-filter-toggle').click()
-  await combo(page,'抽检关联').selectOption('linked')
+  await page.locator('.range-choices button').first().click()
   await page.locator('.modal-foot .apply').click()
-  await expect(page).toHaveURL(/scope=linked/)
+  await expect(page).not.toHaveURL(/scope=all/)
+  await expect(page.locator('.scope-caption')).toHaveText('问题批次关联')
   await page.reload()
   await expect(nodes(page)).toHaveCount(1)
   await expect(nodes(page).first()).toContainText('2026.01.05')
