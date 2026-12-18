@@ -31,8 +31,9 @@ COLUMNS = dict(
     matches="比对既有记录",
     reopened="重核行",
     holds="单列行",
+    inline="有正文表的公告",
     manual="待查附件",
-    text_only="无附件公告",
+    text_only="无可识别附件或正文表",
     first_seen="新见原文",
     changes="变化原文或附件",
     errors="异常数",
@@ -122,8 +123,11 @@ def projection(report, options, previous=None):
             group["manual"] += int(bool(ref.get("manual")))
             group["holds"] += ref.get("counts", {}).get("hold", 0)
             group["passes"] += ref.get("counts", {}).get("pass", 0)
+            if ref.get("ext") == "html":
+                group["inline"] += 1
             if ref.get("sha256"):
-                track(ref["url"], ref["sha256"], group)
+                key = ref["url"] + {"html": "#inline", "wps": "#wps"}.get(ref.get("ext"), "")
+                track(key, ref["sha256"], group)
     for row in report["candidates"]:
         group = counts[owners[row["url"]]]
         if row.get("reviewed_as"):
@@ -193,6 +197,7 @@ def projection(report, options, previous=None):
             "matches",
             "unmatched",
             "reopened",
+            "inline",
             "manual",
             "text_only",
         )
@@ -241,7 +246,8 @@ def markdown(public):
         f"- 读到 **{c['notices']}** 篇公告，其中核查处置 {c['disposal']} 篇，更正或撤回线索 {c['corrections']} 篇。",
         f"- 尚未与正式库匹配 **{c['unmatched']}** 行，另有 {c['matches']} 行有库内线索。"
         f"已复核同版 {c['earlier']} 行。{c['reopened']} 行需重新复核。",
-        f"- 单列异议等 {c['holds']} 行，需人工查页的附件 {c['manual']} 个，无可识别附件的公告 {c['text_only']} 篇。",
+        f"- 单列异议等 {c['holds']} 行，有正文表的公告 {c['inline']} 篇。"
+        f"需人工查页的附件或正文表 {c['manual']} 个，无可识别附件或正文表的公告 {c['text_only']} 篇。",
         f"- 与基准索引相比，新见原文 {c['first_seen']} 篇，变化的原文或附件 {c['changes']} 项。"
         if public["compared"]
         else "- 本轮建立索引，没有可比较的上次结果。",
@@ -256,16 +262,17 @@ def markdown(public):
     for item in public.get("supplements", []):
         label = f"[{item['name']}市市场监管局]({item['url']})"
         details = (
-            f"目录显示更新于 {item['updated']}，累计 {item['total']:,} 行。"
-            if "updated" in item else ""
+            f"目录显示更新于 {item['updated']}，累计 {item['total']:,} 行。" if "updated" in item else ""
         )
-        lines.extend([
-            "### 补充数据集",
-            "",
-            f"{label}的食品监督抽查不合格信息。{details}{item['status']}。"
-            "仅核对目录元数据，未计入上述公告、栏目或候选行。未提供受检单位名称，不能凭地址确认商户。",
-            "",
-        ])
+        lines.extend(
+            [
+                "### 补充数据集",
+                "",
+                f"{label}的食品监督抽查不合格信息。{details}{item['status']}。"
+                "仅核对目录元数据，未计入上述公告、栏目或候选行。未提供受检单位名称，不能凭地址确认商户。",
+                "",
+            ]
+        )
     lines += [
         "### 各栏目",
         "",

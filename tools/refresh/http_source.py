@@ -10,7 +10,7 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from urllib.parse import parse_qsl, quote, urlencode, urljoin, urlsplit, urlunsplit
+from urllib.parse import parse_qsl, quote, unquote, urlencode, urljoin, urlsplit, urlunsplit
 
 
 class Unavailable(ValueError):
@@ -64,6 +64,24 @@ WENZHOU = "https://data.wenzhou.gov.cn/jdop_front/detail/data.do?iid=12944"
 PUBLIC_LISTS.add(WENZHOU)
 
 
+def zhengzhou_sheet(article, raw):
+    """Bound to the exact public bulletin, endpoint, filename and opaque parameter format."""
+    if not re.fullmatch(r"https://amr\.zhengzhou\.gov\.cn/tzgg/\d+\.jhtml", article):
+        return False
+    if not re.fullmatch(
+        r"https://amr\.zhengzhou\.gov\.cn/attachment/[A-Za-z0-9%()._-]{1,300}\.wps\?"
+        r"[a-zA-Z0-9+/_-]{94}==",
+        raw,
+    ):
+        return False
+    return bool(
+        re.fullmatch(
+            r"/attachment/食品安全监督抽检不合格产品信息[（(]第[0-9]{1,3}期[）)]\.wps",
+            unquote(urlsplit(raw).path),
+        )
+    )
+
+
 def official(url: str) -> str:
     """Validate before following links, redirects or saving external citations."""
     if len(url) > 4096 or re.search(r"[\x00-\x1f\\]", url):
@@ -78,6 +96,8 @@ def official(url: str) -> str:
         or not re.fullmatch(r"(?:[a-z0-9-]+\.)+gov\.cn", host)
     ):
         raise Unavailable("仅接受无凭据的 HTTPS 政府网站")
+    if re.fullmatch(r"https://www\.weixian\.gov\.cn/xxgk/list/list\.jsp\?classId=269&pn=[2-8]", url):
+        return url
     if url in PUBLIC_LISTS:
         return url
     if (
@@ -161,13 +181,18 @@ class Reader:
         self.hosts = {urlsplit(f["url"]).hostname for f in (feeds or {}).values()}
         root.mkdir(parents=True, exist_ok=True)
 
-    def read(self, url: str, *, sheet=False, hops=0) -> Document:
+    def read(self, url: str, *, sheet=False, hops=0, wps=None) -> Document:
         url = official(url)
+        if wps and (not sheet or hops or not zhengzhou_sheet(url, wps)):
+            raise Unavailable("不是本站公开抽检表")
+        # The publisher signs the download link. Only the stable article URL
+        # and document digest belong in reports, request arguments or cache metadata.
+        cache_key = url + ("#wps" if wps else "")
         if hops > 4:
             raise Unavailable("重定向过多")
-        if url in self.memo:
-            return self.memo[url]
-        key = digest(url.encode())
+        if cache_key in self.memo:
+            return self.memo[cache_key]
+        key = digest(cache_key.encode())
         meta = self.root / (key + ".json")
         saved = json.loads(meta.read_text(encoding="utf-8")) if meta.exists() else {}
         prior = saved.get("digest", "")
@@ -226,7 +251,13 @@ class Reader:
                     args[args.index("--resolve") + 1] = f"{host}:443:" + addresses(
                         host, host in self.hosts
                     )
-                run = subprocess.run([*args, "--url", url], capture_output=True, timeout=36 if self.retry else 28, check=False)
+                run = subprocess.run(
+                    [*args, *(["--config", "-"] if wps else ["--url", url])],
+                    input=(f'url = "{wps}"\n'.encode() if wps else None),
+                    capture_output=True,
+                    timeout=36 if self.retry else 28,
+                    check=False,
+                )
                 parts = run.stdout.decode("utf-8", "replace").split("\n")
                 code, redirect, etag, modified = (parts + [""] * 4)[:4]
                 if run.returncode == 63 or (
@@ -238,9 +269,11 @@ class Reader:
             if run.returncode:
                 raise Unavailable(f"下载失败（curl {run.returncode}）")
             if code in {"301", "302", "303", "307", "308"} and redirect:
+                if wps:
+                    raise Unavailable("WPS 下载重定向，需人工核对")
                 doc = self.read(urljoin(url, redirect), sheet=sheet, hops=hops + 1)
                 self._store(meta, {"url": doc.url, "digest": doc.sha256, "redirect": doc.url})
-                self.memo[url] = doc
+                self.memo[cache_key] = doc
                 return doc
             if code == "304" and cached:
                 raw = cached.read_bytes()
@@ -255,7 +288,7 @@ class Reader:
                 self._store(meta, {"url": url, "digest": sha, "ETag": etag, "Last-Modified": modified})
             else:
                 raise Unavailable(f"响应异常（HTTP {code}）")
-            self.memo[url] = doc
+            self.memo[cache_key] = doc
             return doc
 
     @staticmethod

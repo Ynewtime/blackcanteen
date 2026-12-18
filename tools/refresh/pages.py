@@ -7,7 +7,7 @@ from urllib.parse import unquote, urljoin, urlsplit
 
 from bs4 import BeautifulSoup
 
-from http_source import CHANNELS, Unavailable, channel_url, digest, official
+from http_source import CHANNELS, Unavailable, channel_url, digest, official, zhengzhou_sheet
 
 
 def text(value):
@@ -144,6 +144,9 @@ def embedded_list(dom, content):
 
 DONGJIANG = re.compile(r"https://www\.dongjiang\.gov\.cn/channels/25(?:_[2-8])?\.html")
 SICHUAN = re.compile(r"https://scjgj\.sc\.gov\.cn/scsjgj/c104536/list(?:_[2-8])?\.shtml")
+WEIXIAN = re.compile(
+    r"https://www\.weixian\.gov\.cn/(?:channel/list/269\.html|xxgk/list/list\.jsp\?classId=269&pn=[2-8])"
+)
 FOOD = re.compile(r"食品|食用农产品|餐饮|粮食|食用油|肉制品|乳制品|保健食品")
 
 
@@ -156,10 +159,14 @@ def article_path(directory, url):
         or ".." in parsed.path.split("/")
     ):
         return False
+    if WEIXIAN.fullmatch(directory):
+        return bool(re.fullmatch(r"/single/269/\d+\.html", parsed.path)) and not parsed.query
     if DONGJIANG.fullmatch(directory):
         return bool(re.fullmatch(r"/contents/25/\d+\.html", parsed.path)) and not parsed.query
     if SICHUAN.fullmatch(directory):
-        return bool(re.fullmatch(r"/scsjgj/c104536/20\d\d/\d{1,2}/\d{1,2}/[a-f0-9]{32}\.shtml", parsed.path))
+        return bool(
+            re.fullmatch(r"/scsjgj/c104536/20\d\d/\d{1,2}/\d{1,2}/[a-f0-9]{32}\.shtml", parsed.path)
+        )
     if directory == "https://www.huangzhong.gov.cn/html/public/spypaq.html":
         return bool(re.fullmatch(r"/html/spypaq/\d+\.html", parsed.path))
     if directory == "https://www.qj.gov.cn/html/fdzdgknr/zdlyxxgk/spcj/":
@@ -187,7 +194,7 @@ def discover(page):
     """Only follow individual notice links under the configured column."""
     dom = soup_of(page.body)
     found, issues = {}, []
-    mixed = DONGJIANG.fullmatch(page.url) or SICHUAN.fullmatch(page.url)
+    mixed = any(pattern.fullmatch(page.url) for pattern in (DONGJIANG, SICHUAN, WEIXIAN))
     dated_rows = set()
     # Static e-government archives can embed an HTML list inside XML CDATA.
     # Extract the anchors only. Do not execute publisher scripts.
@@ -229,7 +236,7 @@ def discover(page):
     return sorted(found.values(), key=lambda j: j["listed"] or "9999", reverse=True), sorted(set(issues))
 
 
-def article(page, listing):
+def article(page, listing, *, downloads=None):
     dom = soup_of(page.body)
     meta = {
         str(m.get("name", "")).lower(): str(m.get("content") or "").strip()
@@ -242,6 +249,20 @@ def article(page, listing):
     # Some publishers place a literal, static collection of links in a script,
     # or use a known two-argument handler. Never evaluate JavaScript or expressions.
     for script in list(dom.select("script")):
+        if page.url.startswith("https://scjg.ln.gov.cn/scjdglj/fw/wyk/tbtg/spcj/"):
+            # Only literal sheet records under this article's own identifier.
+            # No JavaScript evaluation, generic download URLs or arbitrary attributes.
+            base = urlsplit(page.url).path.rsplit("/", 1)[0]
+            for src, label in re.findall(
+                r"(?m)^\s*attachHuilanMediaArray\.push\(\{'src':'([^']{1,180})','title':'"
+                r"([^'<>\\]{1,90})','desc':'','type':'ATTACHMENT','id':'[a-f0-9]{32}',"
+                r"'isTitleImage':false\}\);\s*$",
+                script.string or "",
+            ):
+                if "不合格" in label and re.fullmatch(re.escape(base) + r"/\d{19}\.xlsx?", src):
+                    link = dom.new_tag("a", href=src)
+                    link.string = label
+                    dom.append(link)
         for fragment in re.findall(r"\bvar\s+hasFJ\s*=\s*'([^']{1,24000})'", script.string or ""):
             block = BeautifulSoup(fragment, "html.parser")
             for link in list(block.select("a[href]")):
@@ -303,6 +324,19 @@ def article(page, listing):
         label = text(a.get_text()) or text(a.get("title")) or text(a.get("download"))
         filename = unquote(href.split("?")[0].split("/")[-1])
         hint = label or filename
+        if filename.endswith(".wps") and "不合格产品信息" in label:
+            target = urljoin(page.url, href)
+            if zhengzhou_sheet(page.url, target):
+                if page.url in links:
+                    links[page.url]["ext"] = "unlabelled"
+                    flags.append("多个 WPS 附件，需逐一确认")
+                else:
+                    links[page.url] = dict(url=page.url, caption=label[:220], ext="wps")
+                    if downloads is not None:
+                        downloads[page.url] = target
+            else:
+                flags.append("有无法自动读取的附件链接")
+            continue
         ext = EXTENSION.search(filename) or EXTENSION.search(label)
         if not ext and not (
             "不合格" in label and re.search("file|down|upload|attach", href, re.IGNORECASE)

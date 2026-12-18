@@ -10,14 +10,14 @@
 
 | 用途 | 入口 |
 | --- | --- |
-| 本次复核 | [原 184 条，收录 18 份](docs/reviews/2026-12-18.md) · [扩展 223 条，收录 33 份](docs/reviews/2026-12-18-national.md) · [另查 98 条，收录 17 份](docs/reviews/2026-12-18-followup.md) |
+| 本次复核 | [原 184 条，收录 18 份](docs/reviews/2026-12-18.md) · [扩展 223 条，收录 33 份](docs/reviews/2026-12-18-national.md) · [另查 98 条，收录 17 份](docs/reviews/2026-12-18-followup.md) · [特殊格式 170 条，均暂缓](docs/reviews/2026-12-18-pages.md) |
 | 找到已发布版本 | [第十二版源码、离线网页、数据表和逐项复核表](https://github.com/Ynewtime/blackcanteen/releases/tag/site-v12) |
 | 理解相同项目的不同检出值 | [项目等级、上限倍数与两份木瓜的对照](docs/health.md#同一项目为什么显示相同等级) |
 | 全国监管通报 | [Actions 运行与报告](https://github.com/Ynewtime/blackcanteen/actions/workflows/national.yml) · [全国采集与复查](docs/refresh.md#全国采集) |
 | 采集和核对新数据 | [刷新手册](docs/refresh.md) · [监管栏目清单](tools/refresh/feeds.json) · [历史表格回放](tools/refresh/replay.py) |
 | 验证、构建与导出 | [本机开发](#本机开发) · [验证](#验证) · [维护公开记录](#维护公开记录) |
 
-本次分三批复核 505 行，收录 68 份样品。仅 1 份有同批进货依据，其余 67 份按标称生产或进口关联展示。检验项目的关注等级与实测超限幅度分开展示。可[对照同名食品的实测值](docs/previews/health-comparison.jpg)。本地采集只生成待核资料。运行后打开新报告目录下的 `00-本地复核.html` 即可逐条查看。推送到本仓库不会改动公开网站。原始公告缓存、未核线索、本机黑名单、登录凭据和站点发布配置不随代码分发。
+本次分四批复核 675 行，收录 68 份样品。仅 1 份有同批进货依据，其余 67 份按标称生产或进口关联展示。检验项目的关注等级与实测超限幅度分开展示。可[对照同名食品的实测值](docs/previews/health-comparison.jpg)。本地采集只生成待核资料。运行后打开新报告目录下的 `00-本地复核.html` 即可逐条查看。推送到本仓库不会改动公开网站。原始公告缓存、未核线索、本机黑名单、登录凭据和站点发布配置不随代码分发。
 
 ![离线版溯源地图和样品关联](docs/previews/map.jpg)
 

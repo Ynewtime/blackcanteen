@@ -128,8 +128,16 @@ class Directories(unittest.TestCase):
         reader = Mock(offline=True)
         reader.read.side_effect = [first, second]
         result = scan(
-            reader, Catalog(EMPTY), {"tj-dj": FEEDS["tj-dj"]}, [], "2026-12-04", "2026-12-18", 0,
-            dict(pages={}, files={}, rows={}), 2, partial=True,
+            reader,
+            Catalog(EMPTY),
+            {"tj-dj": FEEDS["tj-dj"]},
+            [],
+            "2026-12-04",
+            "2026-12-18",
+            0,
+            dict(pages={}, files={}, rows={}),
+            2,
+            partial=True,
         )
         self.assertEqual(reader.read.call_args.args[0], second.url)
         self.assertEqual(result["feeds"][0]["pages_read"], 2)
@@ -140,7 +148,7 @@ class Directories(unittest.TestCase):
         url = FEEDS["sc"]["url"]
         links = "".join(
             f'<li><a href="/scsjgj/c104536/2026/12/2/{i:032x}.shtml">{title}</a>'
-            '<span>2026-12-02</span></li>'
+            "<span>2026-12-02</span></li>"
             for i, title in enumerate((TITLE, "省级监督抽查不合格产品通告", "关于抽检计划的通告"))
         )
         self.assertEqual([x["title"] for x in discover(doc(links, url))[0]], [TITLE])
@@ -182,6 +190,7 @@ class Reviews(unittest.TestCase):
             ("2026-12-18.json", 184, 18),
             ("2026-12-18-national.json", 223, 33),
             ("2026-12-18-followup.json", 98, 17),
+            ("2026-12-18-pages.json", 170, 0),
         ]:
             data = json.loads((Path(__file__).parent / "reviews" / file).read_text(encoding="utf-8"))
             records = data["decisions"]
@@ -385,9 +394,10 @@ class SourcePrecision(unittest.TestCase):
             ("www.xa.gov.cn", 'id="article"'),
             ("scjgj.qinghai.gov.cn", 'class="xl_con1"'),
         ]:
+
             def fingerprint(views=10, body=BODY, link=BUTTON, date="2026-12-10"):
                 head = HEAD.replace("2026-12-10", date)
-                html = f'{head}<h1>{TITLE}</h1>阅读次数{views}<div {attr}>{body}</div>{link}'
+                html = f"{head}<h1>{TITLE}</h1>阅读次数{views}<div {attr}>{body}</div>{link}"
                 return article(doc(html, "https://" + host + "/sample.html"), {})["content_sha256"]
 
             same = fingerprint()
@@ -412,13 +422,16 @@ class SecondarySources(unittest.TestCase):
         from supplements import public_supplements, wen_metadata
 
         pairs = [
-            ("资源代码", "S330301TAB0220230109000018"), ("数据分级", "完全开放"),
-            ("数源单位", "温州市市场监管局"), ("数据量", "100"), ("更新日期", "2026-12-12")
+            ("资源代码", "S330301TAB0220230109000018"),
+            ("数据分级", "完全开放"),
+            ("数源单位", "温州市市场监管局"),
+            ("数据量", "100"),
+            ("更新日期", "2026-12-12"),
         ]
         fields = ["抽样单号", "被抽样单位地址", "标称生产名称", "检验项名称"]
         html = "<table><caption>食品监督抽查不合格信息</caption>"
         html += "".join(f"<tr><td>{k}：</td><td>{v}</td></tr>" for k, v in pairs)
-        html += "".join(f"<tr><td>{k}</td>{'<td></td>'*4}</tr>" for k in fields) + "</table>"
+        html += "".join(f"<tr><td>{k}</td>{'<td></td>' * 4}</tr>" for k in fields) + "</table>"
         valid = wen_metadata(doc(html, WENZHOU))
         self.assertEqual(valid, {"total": 100, "updated": "2026-12-12"})
         for before, after in [("022023", "022024"), ("100", "100行"), ("抽样单号", "被抽样单位名称")]:
@@ -445,15 +458,20 @@ class SecondarySources(unittest.TestCase):
             return dict(
                 feeds=[dict(code=i, pages_read=int(i == 5)) for i in range(6)],
                 errors=[dict(message=s, feed=i, stage="目录") for i, s in enumerate(reasons)],
-                notices=[{"feed": 5}], candidates=[],
+                notices=[{"feed": 5}],
+                candidates=[],
             )
 
         group = {i: {} for i in range(6)}
         blocked = failed()
-        worker = Mock(return_value={
-            "feeds": [blocked["feeds"][0]], "errors": [blocked["errors"][0]],
-            "notices": [], "candidates": [],
-        })
+        worker = Mock(
+            return_value={
+                "feeds": [blocked["feeds"][0]],
+                "errors": [blocked["errors"][0]],
+                "notices": [],
+                "candidates": [],
+            }
+        )
         retry_directories(blocked, worker, group)
         worker.assert_called_once_with({0: {}}, retry=True)
         self.assertEqual(len(blocked["errors"]), 6)
@@ -461,8 +479,12 @@ class SecondarySources(unittest.TestCase):
 
         def recover(subset, retry):
             self.assertTrue(retry)
-            return dict(feeds=[dict(code=i, pages_read=1) for i in subset], errors=[],
-                        notices=[dict(feed=i) for i in subset], candidates=[])
+            return dict(
+                feeds=[dict(code=i, pages_read=1) for i in subset],
+                errors=[],
+                notices=[dict(feed=i) for i in subset],
+                candidates=[],
+            )
 
         retry_directories(report, recover, group)
         self.assertEqual([e["feed"] for e in report["errors"]], [2, 3, 4, 5])
@@ -472,15 +494,22 @@ class SecondarySources(unittest.TestCase):
     def test_parallel_results_only_if_each_column_matches_and_no_extra_terms(self):
         from tables import finding_parts
 
-        names, readings, bounds = "干燥失重；总糖分", "8.47g/100g；88.6g/100g", "≤3.50g/100g；≥92.5g/100g"
+        names, readings, bounds = (
+            "干燥失重；总糖分",
+            "8.47g/100g；88.6g/100g",
+            "≤3.50g/100g；≥92.5g/100g",
+        )
         items, warning = finding_parts(names, readings, bounds)
-        self.assertEqual(items, [
-            ["干燥失重", "8.47g/100g", "≤3.50g/100g", ""], ["总糖分", "88.6g/100g", "≥92.5g/100g", ""]
-        ])
+        self.assertEqual(
+            items,
+            [["干燥失重", "8.47g/100g", "≤3.50g/100g", ""], ["总糖分", "88.6g/100g", "≥92.5g/100g", ""]],
+        )
         self.assertIn("核对", warning)
         for values in [
-            (names, "8g/100g", bounds), (names, "初检：1g/100g；复检：2g/100g", bounds),
-            ("总糖分；总糖分", readings, bounds), (names, readings, bounds.replace("100g", "kg")),
+            (names, "8g/100g", bounds),
+            (names, "初检：1g/100g；复检：2g/100g", bounds),
+            ("总糖分；总糖分", readings, bounds),
+            (names, readings, bounds.replace("100g", "kg")),
             (names, readings, bounds, "另有标示"),
         ]:
             self.assertFalse(finding_parts(*values)[0])

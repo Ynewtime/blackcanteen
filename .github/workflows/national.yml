@@ -10,8 +10,8 @@ on:
         description: 采集环境（用于比较网站可达性）
         type: choice
         required: true
-        default: ubuntu-24.04
-        options: [ubuntu-24.04, macos-15]
+        default: macos-15
+        options: [macos-15, ubuntu-24.04]
       days:
         description: 近几天（含北京时间今天）
         type: choice
@@ -42,7 +42,7 @@ concurrency:
 jobs:
   inspect:
     if: github.ref == 'refs/heads/main'
-    runs-on: ${{ inputs.platform == 'macos-15' && 'macos-15' || 'ubuntu-24.04' }}
+    runs-on: ${{ inputs.platform == 'ubuntu-24.04' && 'ubuntu-24.04' || 'macos-15' }}
     timeout-minutes: 40
     env:
       UV_PYTHON: '3.12'
@@ -96,6 +96,8 @@ jobs:
         run: |
           cat var/national/public/summary.md >> "$GITHUB_STEP_SUMMARY"
           node -e 'const c = require("./var/national/public/coverage.json").counts
+            if (c.supplement_errors) console.log("::warning::补充数据集需要复查，请查看运行摘要。")
+            if (c.unmatched || c.reopened || c.corrections) console.log("::notice::未匹配 " + c.unmatched + " 行，重核 " + c.reopened + " 行，更正或撤回线索 " + c.corrections + " 篇。")
             if (c.errors || c.skipped || c.stale) console.log("::warning::访问或解析异常 " + c.errors + " 项，达到上限未取 " + c.skipped + " 篇，可能过旧 " + c.stale + " 栏。详见运行摘要。")'
 
       - name: 只保存汇总表和比对摘要

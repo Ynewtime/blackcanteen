@@ -106,7 +106,10 @@ class Sources(unittest.TestCase):
             self.assertEqual(official(feed["url"]), feed["url"])
             if "page" in feed:
                 self.assertIn("{n}", feed["page"])
-                self.assertRegex(feed["page"], r"^[a-z0-9]+_\{n\}\.s?html?$")
+                if feed["url"] == "https://www.weixian.gov.cn/channel/list/269.html":
+                    self.assertEqual(feed["page"], "/xxgk/list/list.jsp?classId=269&pn={n}")
+                else:
+                    self.assertRegex(feed["page"], r"^[a-z0-9]+_\{n\}\.s?html?$")
 
     def test_url_scope(self):
         self.assertEqual(official(NOTICE + "?sid=omit&id=2&utm_source=a#here"), NOTICE + "?id=2")

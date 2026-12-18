@@ -185,13 +185,13 @@ def write_run(root, report):
     message = [
         "本轮只生成待核资料，正式库和公开网页未改动。",
         "数据基准 " + report["reviewed_on"] + "。" + report["scope"],
-        f"已读 {len(notices)} 篇原文、{len(files)} 个附件入口。{summary['previously_listed']} 篇已在库内被引用。",
+        f"已读 {len(notices)} 篇原文、{len(files)} 个附件或正文表入口。{summary['previously_listed']} 篇已在库内被引用。",
         f"跳过 {counts['pass']} 行合格结果，单列 {counts['hold']} 行待核。按附件和行号去重后有 {len(candidates)} 行候选。",
         f"{summary['reviewed_rows']} 行原件相同且已经复核。其余有 {summary['matches']} 行存在库内匹配线索，"
         f"{summary['needs_review']} 行尚未匹配。未匹配不代表新增，不能直接入库。",
         f"有 {summary['assay_diffs']} 行的检验表述和可能匹配的旧记录不同。可能是简称、格式或缺值，请核对原件。",
         f"识别 {summary['page_hints']} 处核查线索。供货、处置和标签身份必须核对原文。扫描件、跨页和复检须逐项复核。",
-        f"有 {summary['errors']} 项异常、{summary['manual_files']} 个附件需人工查页。查看 04、05、06、07 表，空结果不能推断没有新通报。",
+        f"有 {summary['errors']} 项异常、{summary['manual_files']} 个附件或正文表需人工查页。查看 04、05、06、07 表，空结果不能推断没有新通报。",
     ]
     if summary["changed_notices"] or summary["changed_files"]:
         message.insert(

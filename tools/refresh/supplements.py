@@ -58,9 +58,7 @@ def public_supplements(report, fingerprints, previous):
     data = entries["wz"] or {}
     date = parse_date(data.get("updated"))
     count = data.get("total")
-    if (
-        date and date <= report["scanned_at"][:10] and type(count) is int and 0 <= count < 10**9
-    ):
+    if date and date <= report["scanned_at"][:10] and type(count) is int and 0 <= count < 10**9:
         key, value = digest(WENZHOU.encode()), digest(f"{date}|{count}".encode())
         fingerprints[key] = value
         prior = (previous or {}).get(key)

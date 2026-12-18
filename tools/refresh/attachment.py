@@ -50,6 +50,10 @@ def parse(path, caption):
     batches = (
         pdf_rows(path) if pdf else ((0, rows, name) for name, rows in sheet_rows(path.read_bytes()))
     )
+    if caption.lower().endswith(".wps") and not pdf:
+        from word_tables import word_rows
+
+        batches = [(0, word_rows(path), "WPS 正文表 1")]
     for number, rows, name in batches:
         if not rows:
             if number:
@@ -65,6 +69,9 @@ def parse(path, caption):
             for entry in found:
                 entry["page"] = number
                 entry["flags"].append("PDF 需比对页码、序号及换行")
+        if name == "WPS 正文表 1":
+            for entry in found:
+                entry["flags"].append("WPS 需对照原件核实格式、数值与上下标")
         candidates.extend(found)
     if not any(stats[k] for k in ("pass", "hold", "candidate")) and not manual:
         manual.append("没有可核对的数据行")

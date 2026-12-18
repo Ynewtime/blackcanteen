@@ -10,6 +10,7 @@ from urllib.parse import urljoin
 
 from decisions import apply_decisions
 from http_source import Reader, Unavailable, digest, official, qinghai_list
+from inline_tables import inline_tables
 from pages import CORRECT, article, channel_page, discover
 from reconcile import Catalog, changed, hash_values, reconcile
 from reports import store, write_run
@@ -20,7 +21,10 @@ CACHE = ROOT / "var" / "refresh"
 FEEDS = json.loads((HERE / "feeds.json").read_text(encoding="utf-8"))
 BEIJING = timezone(timedelta(hours=8))
 PARSER = hash_values(
-    *(digest((HERE / f).read_bytes()) for f in ("attachment.py", "pages.py", "tables.py", "uv.lock"))
+    *(
+        digest((HERE / f).read_bytes())
+        for f in ("attachment.py", "pages.py", "tables.py", "word_tables.py", "uv.lock")
+    )
 )
 
 
@@ -50,17 +54,22 @@ def parse_cached(reader, doc, caption, *, source=None):
     return data
 
 
-def get_item(reader, state, notice, ref, images=False):
+def get_item(reader, state, notice, ref, images=False, downloads=None):
     if ref["ext"] == "unlabelled":
         ref["manual"] = ["空白附件链接，可能是旧稿，核对可见原件"]
         return []
     if ref["ext"] == "image" and not images:
         ref["manual"] = ["正文图片，按公告内原图顺序查看"]
         return []
-    if ref["ext"] not in {"xls", "xlsx", "pdf", "image", ""}:
+    if ref["ext"] not in {"xls", "xlsx", "wps", "pdf", "image", ""}:
         ref["manual"] = ["格式需人工核对"]
         return []
-    doc = reader.read(ref["url"], sheet=True)
+    if ref["ext"] == "wps":
+        if not downloads or ref["url"] not in downloads:
+            raise Unavailable("需要直接核对公告下载入口")
+        doc = reader.read(ref["url"], sheet=True, wps=downloads[ref["url"]])
+    else:
+        doc = reader.read(ref["url"], sheet=True)
     ref.update(sha256=doc.sha256, mode=doc.mode)
     ref["revision"] = changed(state.get(ref["url"]), doc.sha256)
     if doc.body.startswith((b"\xff\xd8\xff", b"\x89PNG\r\n\x1a\n", b"GIF8")):
@@ -71,6 +80,10 @@ def get_item(reader, state, notice, ref, images=False):
         raise Unavailable("原图内容与格式不符")
     parsed = parse_cached(reader, doc, ref["caption"])
     state[ref["url"]] = doc.sha256
+    return attach_rows(notice, ref, parsed)
+
+
+def attach_rows(notice, ref, parsed):
     rows = parsed.pop("candidates")
     ref.update(parsed)
     for row in rows:
@@ -78,7 +91,7 @@ def get_item(reader, state, notice, ref, images=False):
             url=notice["url"],
             published=notice["published"],
             attachment=ref["url"],
-            file_sha256=doc.sha256,
+            file_sha256=ref["sha256"],
         )
         row["flags"].extend(notice["flags"])
         if ref["revision"] == "内容变化":
@@ -173,7 +186,8 @@ def scan(
             print(f"公告 {pos}/{len(requests)} {listing['feed']}", file=sys.stderr, flush=True)
         try:
             page = reader.read(url)
-            notice = article(page, listing)
+            download_urls = {}
+            notice = article(page, listing, downloads=download_urls)
         except (OSError, ValueError, subprocess.SubprocessError) as exc:
             fail("公告", url, exc, listing["feed"])
             continue
@@ -199,12 +213,31 @@ def scan(
             notice["flags"].append("原文或附件清单有变化，复核既有条目")
         if notice["published"] and notice["published"] > last:
             notice["flags"].append("晚于截止日期")
+        if not notice["attachments"] and notice["kind"] == "抽检公告":
+            try:
+                data = inline_tables(page.body)
+            except (ValueError, RecursionError) as exc:
+                fail("正文表", url, exc, listing["feed"])
+                data = None
+            if data:
+                table = dict(
+                    url=url,
+                    caption="公告正文表格",
+                    ext="html",
+                    mode=page.mode,
+                    revision=changed(state["files"].get(url), data["sha256"]),
+                )
+                notice["attachments"].append(table)
+                candidates.extend(attach_rows(notice, table, data))
+                state["files"][url] = data["sha256"]
         if not notice["attachments"]:
             notice["flags"].append("正文须人工逐批核实")
         notices.append(notice)
         state["pages"][url] = notice["content_sha256"]
         downloads = 0
         for ref in notice["attachments"]:
+            if ref["ext"] == "html":
+                continue
             if images and ref["ext"] == "image":
                 if not image_budget or (
                     image_quota is not None and not image_quota.acquire(blocking=False)
@@ -212,13 +245,13 @@ def scan(
                     ref["manual"] = ["超过本轮图片上限，查看原文"]
                     continue
                 image_budget -= 1
-            if ref["ext"] in {"xls", "xlsx", "pdf", ""}:
+            if ref["ext"] in {"xls", "xlsx", "wps", "pdf", ""}:
                 downloads += 1
-            if downloads > 24 and ref["ext"] in {"xls", "xlsx", "pdf", ""}:
+            if downloads > 24 and ref["ext"] in {"xls", "xlsx", "wps", "pdf", ""}:
                 ref["manual"] = ["超过本页自动取件上限"]
                 continue
             try:
-                candidates.extend(get_item(reader, state["files"], notice, ref, images))
+                candidates.extend(get_item(reader, state["files"], notice, ref, images, download_urls))
             except (OSError, ValueError, subprocess.SubprocessError) as exc:
                 ref["error"] = fail("附件", ref["url"], exc, listing["feed"])
     if not partial:

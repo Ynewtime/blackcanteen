@@ -743,6 +743,21 @@
     "url": "https://www.fjyc.gov.cn/zwgk/scjdgl/spypaq/",
     "page": "index_{n}.htm"
   },
+  "he-wx": {
+    "province": "河北",
+    "level": "市县",
+    "name": "邢台威县",
+    "url": "https://www.weixian.gov.cn/channel/list/269.html",
+    "page": "/xxgk/list/list.jsp?classId=269&pn={n}",
+    "second": 2
+  },
+  "cq-ck": {
+    "province": "重庆",
+    "level": "市县",
+    "name": "重庆城口",
+    "url": "https://www.cqck.gov.cn/bm/scjgj/zwgk_70831/jczwgk/spypjgly/jdjc/jcjgjhcz/",
+    "page": "index_{n}.html"
+  },
   "tj-dj": {
     "province": "天津",
     "level": "市县",

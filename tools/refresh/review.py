@@ -82,7 +82,7 @@ def sections(report, scans):
                 ("相对上次", n["revision"]),
                 ("留意", n["flags"]),
                 ("已引用本页", old),
-                ("附件入口", str(len(n["attachments"]))),
+                ("附件或正文表", str(len(n["attachments"]))),
                 ("处置线索", str(len(n["hints"]))),
             ],
             [source],

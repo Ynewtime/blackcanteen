@@ -23,19 +23,29 @@ NATIONAL = ROOT / "var" / "national"
 
 # Revisit unreachable directories after the first pass. Hosts with persistent
 # failures receive one probe only, even when several districts share a domain.
-TRANSIENT = frozenset({
-    "域名解析", "curl 6", "curl 7", "curl 28", "curl 35", "curl 52", "curl 56",
-    "HTTP 500", "HTTP 502", "HTTP 503", "HTTP 504",
-})
+TRANSIENT = frozenset(
+    {
+        "域名解析",
+        "curl 6",
+        "curl 7",
+        "curl 28",
+        "curl 35",
+        "curl 52",
+        "curl 56",
+        "HTTP 500",
+        "HTTP 502",
+        "HTTP 503",
+        "HTTP 504",
+    }
+)
 
 
 def retry_directories(report, worker, feeds):
     missing = {f["code"] for f in report["feeds"] if not f["pages_read"]}
     retryable = {
-        e["feed"] for e in report["errors"]
-        if e["stage"] == "目录" and (
-            failure_class(e) in TRANSIENT or e["message"] == "TimeoutExpired"
-        )
+        e["feed"]
+        for e in report["errors"]
+        if e["stage"] == "目录" and (failure_class(e) in TRANSIENT or e["message"] == "TimeoutExpired")
     }
     ordered = [code for code in feeds if code in missing & retryable]
     if not ordered:
@@ -225,7 +235,12 @@ def main(argv=None):
         print("索引中没有访问或解析异常的栏目，不发起请求。")
         return 0
     report = collect(
-        load_catalog(), feeds, **options, workers=args.workers, offline=args.offline, images=args.images,
+        load_catalog(),
+        feeds,
+        **options,
+        workers=args.workers,
+        offline=args.offline,
+        images=args.images,
         retry_timeouts=not args.no_retry,
     )
     write_run(NATIONAL, report)
@@ -238,7 +253,9 @@ def main(argv=None):
     ):
         return 2
     if args.strict and (
-        report["errors"] or c["manual"] or c["supplement_errors"]
+        report["errors"]
+        or c["manual"]
+        or c["supplement_errors"]
         or any(f["issues"] for f in report["feeds"])
     ):
         return 3
