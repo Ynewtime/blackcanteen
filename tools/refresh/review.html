@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-__SCRIPT_HASH__'; base-uri 'none'; form-action 'none'">
+<title>本地复核 · 黑食堂</title>
+<style>
+* {box-sizing:border-box}
+:root {color:#202922;background:#f5f6f2;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft Yahei",sans-serif;font-size:16px;line-height:1.65}
+body,h1,h2,p,dl,dd {margin:0}
+a,button,summary {cursor:pointer}
+button,input,select {font:inherit;color:inherit;border:1px solid #d6dcd4;border-radius:8px;background:white;min-height:42px;padding:7px 13px}
+button:hover,summary:hover {background:#f4f7f3}
+a {color:#195a48;text-underline-offset:3px}
+:focus-visible {outline:3px solid #c54c1b;outline-offset:2px}
+section,main,.top {width:min(1080px,100% - 48px);margin:auto}
+header {background:#fff;border-bottom:1px solid #dfe4dc}
+.top {display:flex;align-items:center;gap:13px;min-height:66px}
+.brand {font-weight:780;font-size:1.2rem;display:flex;align-items:center;gap:6px}
+.brand svg {width:27px;height:27px}
+.top>span {font-size:.85rem;color:#55635c}
+.top>details {position:relative;margin-left:auto;font-size:.85rem}
+.top summary {font-weight:600;padding:10px;color:#1b5142}
+#exports {position:absolute;right:0;z-index:1;width:min(300px,88vw);padding:10px;background:white;border:1px solid #d9e1da;border-radius:12px;box-shadow:0 10px 24px #12221319}
+#exports a {display:block;padding:6px;text-decoration:none;overflow-wrap:anywhere}
+#exports a:hover {background:#f3f5f1}
+section {padding:33px 0 24px}
+h1 {font-size:clamp(1.65rem,3vw,2rem);font-weight:710;letter-spacing:.01em;line-height:1.3;display:flex;align-items:center;gap:12px}
+h1 small {font-size:.77rem;background:#ecefe8;padding:5px 9px;color:#455746;font-weight:550;border-radius:6px;letter-spacing:0}
+#stats {margin:12px 0 5px;font-size:1rem;color:#38483d}
+#stats b {font-variant-numeric:tabular-nums}
+#stamp,#scope,#note,#size {font-size:.855rem;color:#5b675f}
+nav {display:flex;align-items:center;gap:10px 24px;flex-wrap:wrap;border-bottom:1px solid #d4dbd5}
+nav button {position:relative;display:flex;align-items:center;gap:6px;background:transparent;color:#56645c;border:0;border-radius:0;padding:10px 0;min-height:49px;font-size:.96rem;font-weight:580}
+nav button span {font-weight:500;font-size:.82rem;background:#e7ebe5;padding:0 6px;border-radius:6px}
+nav button[aria-pressed=true] {color:#18251d;font-weight:710}
+nav button[aria-pressed=true]:after {content:"";position:absolute;background:#dc4211;border-radius:4px;width:100%;height:3px;bottom:-1px}
+nav button[aria-pressed=true] span {color:#9c360e;background:#fbe4d8}
+.tools {display:flex;align-items:center;gap:9px;margin:20px 0 9px;flex-wrap:wrap}
+#q {flex:1;min-width:195px;padding-inline:14px}
+#filter {max-width:100%;font-size:.92rem}
+#size {margin-left:auto;font-variant-numeric:tabular-nums}
+#rows {margin:19px 0;background:white;border:1px solid #dce2db;border-radius:14px;overflow:clip}
+#rows details+details {border-top:1px solid #e2e6df}
+#rows summary {list-style:none;display:grid;gap:6px 14px;grid-template-columns:7em minmax(0,1fr) minmax(110px,auto) 16px;padding:17px 20px;align-items:center;font-size:.94rem}
+#rows summary::-webkit-details-marker {display:none}
+#rows summary::after {content:"";width:8px;height:8px;border:solid #587064;border-width:0 1.5px 1.5px 0;transform:rotate(45deg) translateY(-2px);justify-self:center}
+#rows details[open]>summary::after {transform:rotate(225deg) translate(-1px,-1px)}
+#rows summary span {display:block;justify-self:start;color:#415b4a;background:#edf2ed;font-size:.825rem;padding:4px 8px;border-radius:6px;font-weight:560}
+#rows summary .attention {color:#9a3914;background:#fff0e7}
+#rows summary b {overflow-wrap:anywhere;font-weight:600}
+#rows summary small {color:#5a675f;font-size:.835rem;max-width:290px;overflow-wrap:anywhere}
+#rows details[open] {background:#fcfdfa;box-shadow:inset 3px 0 #245948}
+dl {display:grid;grid-template-columns:7em minmax(0,1fr);gap:8px 14px;margin:0 20px;font-size:.915rem;overflow-wrap:anywhere;line-height:1.6}
+dt {color:#59665e}
+dd {white-space:pre-line}
+.links {display:flex;flex-wrap:wrap;gap:4px 15px;margin:13px 20px 0;padding:0 0 15px calc(6.4em + 14px)}
+.links a {font-size:.86rem;font-weight:570;min-height:32px;display:flex;align-items:center}
+.links a::after {content:"↗";font-size:.77rem;margin-left:4px}
+.empty {padding:42px 16px;text-align:center;color:#5a655e}
+.end {display:flex;align-items:center;justify-content:center;gap:12px;margin:0 auto 16px}
+.end button {font-size:.85rem}
+.end[hidden],#filter[hidden] {display:none}
+button[disabled] {cursor:default;opacity:.5}
+footer {font-size:.82rem;padding:3px 0 30px;color:#556159}
+@media(max-width:800px){
+  section,main,.top {width:calc(100% - 30px)}
+  nav {display:grid;grid-template-columns:repeat(3,1fr);gap:0 9px}
+  nav button {justify-content:center;font-size:.88rem;gap:4px;min-height:42px}
+  section {padding:23px 0 14px}
+  #rows summary {grid-template-columns:auto minmax(0,1fr) 15px;padding:14px;gap:5px 8px}
+  #rows summary small {grid-column:1/3;max-width:none}
+  #rows summary::after {grid-column:3;grid-row:1}
+  dl {margin:0 14px;grid-template-columns:5.5em minmax(0,1fr);font-size:.87rem;gap:8px 10px}
+  .links {padding:0 0 11px;margin:8px 14px 0}
+  .links a {min-height:38px}
+  #q {flex-basis:100%}
+  .tools {gap:8px;margin:16px 0 10px}
+  .top {min-height:56px;gap:7px}
+  .top summary {padding-inline:0}
+  #rows {margin:14px 0}
+}
+@media(max-width:410px){
+  nav button {font-size:.795rem}
+  nav button span {font-size:.735rem;padding:0 4px}
+  nav {gap:0 4px}
+  .top .brand {font-size:1.08rem}
+  .top>span {font-size:.75rem}
+  #rows summary b {font-size:.89rem}
+  #rows summary span {font-size:.75rem}
+  .top summary {font-size:.8rem}
+}
+</style>
+</head>
+<body>
+<header><div class="top">
+  <div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M12 16 24 3M17 16l12-8" stroke="#dc4211" stroke-width="2.7" stroke-linecap="round"/><path d="M2 15h27c-1 13-25 13-27 0M9 28h13v-2H9z" fill="currentColor"/></svg>黑食堂</div>
+  <span>仅供本地核对</span>
+  <details><summary>下载表格</summary><div id="exports"></div></details>
+</div></header>
+<section>
+  <h1>数据复核<small>待人工确认</small></h1>
+  <p id="stats"></p><p id="scope"></p><p id="stamp"></p>
+</section>
+<main>
+  <nav aria-label="复核分类"></nav>
+  <div class="tools">
+    <input type="search" autocomplete="off" id="q" aria-label="在当前分类中搜索" placeholder="搜单位、商品、项目或编号">
+    <select id="filter" aria-label="缩小范围"></select>
+    <span id="size" role="status" aria-live="polite"></span>
+  </div>
+  <p id="note"></p>
+  <div id="rows"></div>
+  <div class="end" hidden><button id="prev">上一页</button><span id="pages"></span><button id="next">下一页</button></div>
+  <footer>本页随采集报告保存在本机。未核线索不能作为商户或品牌的安全结论。打开监管原文或附件需要联网。</footer>
+  <noscript>查看同目录的读我.txt 和 CSV 表格，或在浏览器中开启脚本以浏览此页面。</noscript>
+</main>
+<script type="application/json" id="data">__CONTENT__</script>
+<script>
+'use strict'
+const data=JSON.parse(document.getElementById('data').textContent)
+const byId=id=>document.getElementById(id)
+const make=(name,content)=>{const node=document.createElement(name);if(content!=null)node.textContent=content;return node}
+const s=data.summary
+const groups=data.groups
+const q=byId('q'), filter=byId('filter'), nav=document.querySelector('nav')
+byId('stats').textContent=[s.feeds?s.feeds+' 个栏目':'指定原文',s.notices+' 篇公告',s.unique_rows+' 行候选',s.matches+' 行有旧库匹配线索'].join('  ·  ')
+byId('stamp').textContent=(data.offline?'缓存回放':'联网采集')+' '+data.at.slice(0,16).replace('T',' ')+'（北京时间）'
+byId('scope').textContent=data.scope
+for(const filename of data.csv){
+  const a=make('a',filename)
+  a.href=encodeURIComponent(filename)
+  a.download=filename
+  byId('exports').append(a)
+}
+let active=0, page=0
+const pageSize=20
+const options=[]
+function switchTo(i){
+  active=i; page=0; q.value=''; filter.replaceChildren(new Option('全部范围',''))
+  const group=groups[i]
+  for(const [name,count] of Object.entries(group.choices)){
+    filter.add(new Option(name+' · '+count,name))
+  }
+  filter.hidden=filter.options.length<2
+  options.forEach((btn,j)=>btn.setAttribute('aria-pressed',String(i===j)))
+  byId('note').textContent=group.description
+  draw()
+}
+function card(row,opened){
+  const el=make('details')
+  const summary=make('summary'), tag=make('span',row.tag)
+  if(active===0||active===5||['项目待对照','检验字段','身份冲突','原行变化','异议等字样','更正待查'].includes(row.tag))tag.className='attention'
+  summary.append(tag,make('b',row.title),make('small',row.subtitle))
+  el.append(summary)
+  const list=make('dl')
+  for(const [k,v] of row.fields)list.append(make('dt',k),make('dd',v))
+  if(row.fields.length)el.append(list)
+  const links=make('div')
+  links.className='links'
+  for(const [label,url] of row.links){
+    const a=make('a',label)
+    a.href=url; a.rel='noopener noreferrer'; a.target='_blank'
+    links.append(a)
+  }
+  el.append(links)
+  el.open=opened
+  return el
+}
+function draw(){
+  const terms=q.value.toLowerCase().trim().split(/\s+/).filter(Boolean)
+  const rows=groups[active].rows.filter(row=>{
+    if(filter.value&&row.kind!==filter.value)return false
+    const all=[row.tag,row.title,row.subtitle,...row.fields.map(r=>r[1])].join(' ').toLowerCase()
+    return terms.every(t=>all.includes(t))
+  })
+  const total=rows.length, pages=Math.ceil(total/pageSize), start=page*pageSize
+  const visible=rows.slice(start,start+pageSize)
+  byId('size').textContent=total?'第 '+(start+1)+'–'+(start+visible.length)+' 条，共 '+total+' 条':'共 0 条'
+  const body=byId('rows')
+  body.replaceChildren()
+  if(!total){
+    const message=make('p',groups[active].rows.length?'当前搜索或筛选没有匹配项。':'本轮没有这类条目。请结合栏目范围核对。')
+    message.className='empty';body.append(message)
+  }
+  visible.forEach((row,i)=>body.append(card(row,i===0&&(active===0||total===1))))
+  document.querySelector('.end').hidden=pages<2
+  byId('prev').disabled=page===0
+  byId('next').disabled=page+1>=pages
+  byId('pages').textContent=(page+1)+' / '+pages
+}
+groups.forEach((group,i)=>{
+  const control=make('button',group.label)
+  control.append(make('span',group.rows.length))
+  control.onclick=()=>switchTo(i)
+  nav.append(control)
+  options.push(control)
+})
+q.oninput=filter.onchange=()=>{page=0;draw()}
+function step(direction){page+=direction;draw();nav.scrollIntoView();options[active].focus({preventScroll:true})}
+byId('prev').onclick=()=>step(-1)
+byId('next').onclick=()=>step(1)
+switchTo(Math.max(0,groups.findIndex(group=>group.rows.length>0)))
+</script>
+</body>
+</html>

@@ -9,6 +9,7 @@ from datetime import UTC, datetime
 
 from refresh import CACHE, HERE, ROOT
 from reports import table
+from review import render
 
 
 def index_row(root, ref):
@@ -142,6 +143,7 @@ def main():
     if len(rows) > count:
         print("需要缓存正文图片时请在刷新命令中增加 --images。")
     print(output)
+    print(render(path.parent, report, rows))
     return status
 
 

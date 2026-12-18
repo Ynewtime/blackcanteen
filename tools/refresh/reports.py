@@ -8,6 +8,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from tempfile import NamedTemporaryFile, mkdtemp
 
+from review import render
+
 
 def literal(value):
     if isinstance(value, list):
@@ -87,6 +89,7 @@ def write_run(root, report):
             match="与库内样品比对",
             existing="可能匹配的样品编号",
             assay_check="与可能匹配的旧记录比对",
+            old_assays="旧库可能对应的项目和检验字段",
             assay_differences="检验字段文字差异（含缺值和格式差异）",
             flags="核对事项",
             role="上游字段",
@@ -188,7 +191,9 @@ def write_run(root, report):
             2,
             f"先核对变更的 {summary['changed_notices']} 篇公告和 {summary['changed_files']} 个附件，不能据此删除旧记录。",
         )
+    message.append("打开 00-本地复核.html 可按类别搜索并核对原件。")
     (folder / "读我.txt").write_text("\n".join(message) + "\n", encoding="utf-8")
+    render(folder, report)
     print("\n".join(message))
     print(folder)
     return folder

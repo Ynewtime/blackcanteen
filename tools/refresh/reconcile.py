@@ -127,6 +127,7 @@ class Catalog:
         item["existing"] = sorted(possible)
         item["match"] = "抽样编号" if prior else "疑似同批" if possible else "未匹配"
         item["assay_check"] = ""
+        item["old_assays"] = []
         item["assay_differences"] = []
         if len(possible) > 1:
             item["flags"].append("多个旧样品可能相同")
@@ -135,6 +136,12 @@ class Catalog:
             if "抽样编号匹配但商品、单位或批次不同" not in item["flags"]:
                 status, diffs = compare_assays(item["assays"], old.get("items", []))
                 item.update(assay_check=status, assay_differences=diffs)
+                for previous in old.get("items", []):
+                    a = previous["assay"]
+                    fields = [a[0]] + [
+                        label + " " + v for label, v in zip(("结果", "标准", "明示"), a[1:4]) if v
+                    ]
+                    item["old_assays"].append(" · ".join(fields))
                 if diffs:
                     item["flags"].append("检验信息与可能的旧样品有别，先查是否更正")
             other = item["supplier"] or item["maker"]

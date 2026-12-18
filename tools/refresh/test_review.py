@@ -161,3 +161,82 @@ class ReviewDiff(unittest.TestCase):
         ambiguous.classify(match)
         self.assertFalse(match["assay_check"])
         self.assertEqual(match["existing"], ["x", "y"])
+
+
+class LocalReview(unittest.TestCase):
+    def test_inert_text_strict_links_and_hashed_script(self):
+        from base64 import b64encode
+        from hashlib import sha256
+
+        from review import link, render
+
+        text = "</script><b>测试 & 样品</b>"
+        report = dict(
+            summary={},
+            scanned_at="2026-12-18T17:00:00+08:00",
+            offline=True,
+            scope="回放",
+            feeds=[],
+            notices=[],
+            candidates=[],
+            errors=[dict(stage="附件", message=text, url="https://example.org/")],
+        )
+        with TemporaryDirectory() as root:
+            page = render(Path(root), report).read_text()
+        self.assertNotIn(text, page)
+        self.assertNotIn("example.org", page)
+        self.assertIn("default-src 'none'", page)
+        self.assertNotIn("innerHTML", page)
+        self.assertNotIn("localStorage", page)
+        script = page.split("<script>")[1].split("</script>")[0]
+        sha = b64encode(sha256(script.encode()).digest()).decode()
+        self.assertIn("script-src 'sha256-" + sha + "'", page)
+        saved = json.loads(page.split('id="data">')[1].split("</script>")[0])
+        self.assertEqual(saved["groups"][0]["rows"][0]["title"], text)
+        self.assertEqual(len(saved["groups"]), 6)
+        self.assertIsNone(link("不应使用", "file:///local"))
+        self.assertIsNone(link("不应使用", "javascript:noop()"))
+        self.assertEqual(link("查看", ATTACHMENT, 13)[1], ATTACHMENT + "#page=13")
+
+    def test_conflicts_and_page_clues_are_not_new_findings(self):
+        from review import sections
+
+        ref = dict(
+            url=ATTACHMENT,
+            caption="表格",
+            manual=["扫描件"],
+            revision="内容相同",
+            held=[dict(reason="异议待核", sheet="表一", row=2)],
+        )
+        n = dict(
+            url=NOTICE,
+            title="更正通告",
+            published="2026-12-13",
+            feed="指定原文",
+            existing=[],
+            flags=["更正或撤回类公告"],
+            revision="内容相同",
+            kind="抽检公告",
+            hints=[],
+            attachments=[ref],
+            date_basis="原文日期",
+        )
+        sample = candidate(
+            existing=["old"],
+            assay_check="项目名称或数量有别，需核对",
+            assay_differences=["项目名称或数量有别"],
+            old_assays=["旧名"],
+            match="抽样编号",
+            role="标称生产",
+            revision="内容相同",
+            id="demo",
+        )
+        group = sections(
+            dict(feeds=[], errors=[], candidates=[sample], notices=[n]),
+            [dict(url=ATTACHMENT, count=6, hits=[4, 5], other=[4], sparse=[])],
+        )
+        self.assertEqual([len(g[2]) for g in group], [3, 1, 1, 0, 1, 0])
+        self.assertEqual(group[0][2][0]["tag"], "更正待查")
+        self.assertEqual(group[0][2][-1]["tag"], "项目待对照")
+        self.assertIn(("旧库项目", "旧名"), group[1][2][0]["fields"])
+        self.assertEqual(group[4][2][0]["links"][-1][1], ATTACHMENT + "#page=5")
