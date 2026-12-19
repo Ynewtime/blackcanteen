@@ -354,7 +354,7 @@ class Reader:
                     timeout=36 if self.retry or attempt else 28,
                     check=False,
                 )
-                parts = run.stdout.decode("utf-8", "replace").split("\n")
+                parts = run.stdout.decode("utf-8", "replace").replace("\r\n", "\n").split("\n")
                 code, redirect, etag, modified = (parts + [""] * 4)[:4]
                 if run.returncode == 63 or (
                     not run.returncode and code not in {"500", "502", "503", "504"}
