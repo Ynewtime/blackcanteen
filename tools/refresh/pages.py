@@ -165,6 +165,7 @@ WEIXIAN = re.compile(
 FOOD = re.compile(r"食品|食用农产品|餐饮|粮食|食用油|肉制品|乳制品|保健食品")
 QIANJIANG = r"sscjgj/zfxxgk/fdzdgknr/gysyjs_34501/spypaq/jdjc/"
 XILIN = "https://www.xilinhaote.gov.cn/xilinhaote/zwgk/zfxxgkzl/fdzdgknr/tzgg/"
+SHENZHEN_QUALITY = "https://amr.sz.gov.cn/xxgk/qt/ztlm/zdlygk/sygk/spzl_zd/"
 MIXED_SITES = {
     "www.dg.gov.cn",
     "www.cnts.gov.cn",
@@ -273,6 +274,10 @@ def discover(page):
     # exact article paths and multiple distinct dated rows before paging past it.
     if not found and len(dated_rows) < 3:
         raise Unavailable("目录未识别到公告，请核对页面结构")
+    if page.url.startswith(SHENZHEN_QUALITY):
+        # The general food bulletins are mirrored with different URLs. Those
+        # are already read from cyjytg. Only the separate produce series is new.
+        found = {url: row for url, row in found.items() if "食用农产品质量安全监督抽检" in row["title"]}
     return sorted(found.values(), key=lambda j: j["listed"] or "9999", reverse=True), sorted(set(issues))
 
 

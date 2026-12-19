@@ -14,12 +14,13 @@ from openpyxl import Workbook
 
 from assistance import CODES, MAX_BYTES, accept, combine, offer
 from http_source import Reader, Unavailable, digest, resolve_directory, timeout_stage
+from inline_tables import YUEYANG_HEADER, YUEYANG_TITLE, inline_tables
 from national import repair_partial, retry_codes, retry_directories
 from pages import article_path, discover
 from public_report import coverage_delta, coverage_notes, projection
 from reconcile import Catalog
 from refresh import FEEDS, scan
-from tables import PROJECT_HEADER, extract, project_identities, sheet_rows
+from tables import PRODUCE_HEADER, PROJECT_HEADER, extract, project_identities, sheet_rows
 from test_refresh import EMPTY, TITLE, doc
 
 WINDOW = dict(first="2026-12-05", last="2026-12-19", pages=2, limit=24)
@@ -101,7 +102,8 @@ class Handoff(unittest.TestCase):
             self.assertFalse(accept(offer(partial, WINDOW), WINDOW))
         for change in (
             dict(offline=True),
-            dict(errors=[dict(feed="gd-ssl", message="curl 28", stage="公告")]),
+            dict(errors=[dict(feed="gd-ssl", message="HTTP 403", stage="公告")]),
+            dict(errors=[dict(feed="gd-ssl", message="curl 60", stage="公告")]),
         ):
             self.assertFalse(accept(offer(self.report | change, WINDOW), WINDOW))
         for code in CODES:
@@ -169,6 +171,31 @@ class Handoff(unittest.TestCase):
         self.assertEqual(combine(arm, "", WINDOW), accept(arm, WINDOW))
         self.assertEqual(combine("invalid", backup, WINDOW), accept(backup, WINDOW))
         self.assertEqual(combine("invalid", "", WINDOW), {})
+
+    def test_partial_is_kept_only_if_primary_cannot_read_directory(self):
+        clean = offer(self.report, WINDOW)
+        damaged = empty()
+        damaged["feeds"] = deepcopy(self.report["feeds"])
+        damaged["errors"] = [dict(feed="gd-ssl", stage="公告", message="下载失败（curl 28，传输超时）")]
+        partial = offer(damaged, WINDOW)
+        for left, right in [(clean, partial), (partial, clean)]:
+            self.assertEqual(combine(left, right, WINDOW), accept(clean, WINDOW))
+        failed = empty()
+        failed["feeds"] = [damaged["feeds"][0] | dict(pages_read=0, selected=0, found=0)]
+        failed["errors"] = [dict(feed="gd-ssl", stage="目录", message="域名解析失败")]
+        fallback = accept(partial, WINDOW)
+        p = projection(failed, WINDOW, assisted=fallback)
+        self.assertEqual(p["counts"]["assisted_partial"], 1)
+        self.assertEqual(p["counts"]["errors"], 1)
+        self.assertEqual(p["counts"]["read"], 1)
+        self.assertEqual(p["counts"]["notices"], 0)
+        self.assertEqual(p["feeds"][0]["status"], "部分异常")
+        q = projection(self.report, WINDOW, assisted=fallback)
+        self.assertEqual(q["counts"]["notices"], 1)
+        self.assertEqual(q["counts"]["assisted"], 0)
+        self.assertEqual(q["counts"]["errors"], 0)
+        self.assertEqual(accept(partial.replace("curl 28", "HTTP 403"), WINDOW), {})
+        self.assertEqual(accept(partial.replace('"errors":1', '"errors":0'), WINDOW), {})
 
     def test_identical_scope_is_distinct_from_new_channels(self):
         def feed(c, p):
@@ -331,6 +358,16 @@ class Connectivity(unittest.TestCase):
 
 
 class NewDirectories(unittest.TestCase):
+    def test_shenzhen_produce_does_not_repeat_general_inspections(self):
+        value = (
+            '<li><a href="content/post_1.html">某市食用农产品质量安全监督抽检结果</a>2026-12-07</li>'
+            f'<li><a href="content/post_2.html">{TITLE}</a>2026-12-06</li>'
+        )
+        for page in ("", "index_2.html"):
+            rows, _ = discover(doc(value, FEEDS["sz-agri"]["url"] + page))
+            self.assertEqual([row["listed"] for row in rows], ["2026-12-07"])
+        self.assertEqual(len(discover(doc(value, FEEDS["sz"]["url"]))[0]), 2)
+
     def test_dongguan_topic_and_date_are_bound_to_the_current_item(self):
         value = (
             '<div class="sjtp"><a href="content/post_1.html"></a>'
@@ -374,6 +411,77 @@ class NewDirectories(unittest.TestCase):
 
 
 class OfficialTables(unittest.TestCase):
+    def test_strict_produce_test_names_and_no_invented_measurements(self):
+        def sample(verdict):
+            return ["1", "AB000010", "样品商户", "", "芹菜", "", "", "", "", "2026-12-02", verdict, ""]
+
+        rows = [list(PRODUCE_HEADER), sample("合格"), sample("不合格【甲项目；乙项目】")]
+        for bad in (
+            "未发现不合格【甲项目】",
+            "不合格【未检出】",
+            "不合格【甲项目】复检合格",
+            "不合格【】",
+            "不合格【甲；甲】",
+            "不合格【待核】",
+            "不合格【项目；】",
+        ):
+            rows.append(sample(bad))
+        candidates, counts = extract("附表", rows, "")
+        self.assertEqual(counts.get("pass"), 1)
+        self.assertEqual(len(candidates), 1)
+        candidate = candidates[0]
+        self.assertEqual(candidate["assays"], [["甲项目", "", "", ""], ["乙项目", "", "", ""]])
+        self.assertEqual((candidate["row"], candidate["kind"]), (3, "批次"))
+        rows[0][3] = "其他地址"
+        self.assertFalse(extract("附表", rows, "")[0])
+
+    def test_captioned_table_keeps_physical_rows_and_standard_before_measurement(self):
+        def tr(data):
+            return "<tr>" + "".join("<td>" + s + "</td>" for s in data) + "</tr>"
+
+        info = "监督抽检2批次。经检验，合格样品1批次，不合格样品1批次"
+        lead = "".join(
+            f'<tr><td colspan="13">{v}</td></tr>' for v in (YUEYANG_TITLE, info, YUEYANG_TITLE)
+        )
+        data = [
+            "1",
+            "A12345678",
+            "B12345678",
+            "测试商户",
+            "",
+            "",
+            "",
+            "萝卜",
+            "2026-12-03",
+            "2026-11-30",
+            "甲项目",
+        ]
+        html = (
+            "<table>"
+            + lead
+            + tr(YUEYANG_HEADER)
+            + tr(data + ["合格", ""])
+            + tr(["2", "A12345679"] + data[2:] + ["不合格", "甲项目║≤1mg/kg║1.2mg/kg"])
+            + "</table>"
+        )
+        out = inline_tables(html.encode())
+        self.assertEqual(out["counts"], {"candidate": 1, "pass": 1})
+        row = out["candidates"][0]
+        self.assertEqual((row["row"], row["day"], row["kind"]), (6, "2026-12-03", "抽样"))
+        self.assertEqual(row["assays"], [["甲项目", "1.2mg/kg", "≤1mg/kg", ""]])
+        for before, after in (
+            ("≤1mg/kg║1.2mg/kg", "1.2mg/kg║≤1mg/kg"),
+            ("≤1mg/kg║1.2mg/kg", "≤1mg/kg║1.2g/kg"),
+            ('colspan="13"', 'colspan="10"'),
+            ("合格样品1批次", "合格样品3批次"),
+            (">不合格<", ">合格<"),
+            (">2<", ">1<"),
+            (">甲项目║", ' rowspan="2">甲项目║'),
+        ):
+            broken = inline_tables(html.replace(before, after, 1).encode())
+            self.assertFalse(broken["candidates"])
+            self.assertTrue(broken["manual"])
+
     def test_zengcheng_verdict_does_not_turn_passes_into_holds(self):
         rows = [
             ["被抽样单位", "产品名称", "不合格项目", "综合判定"],

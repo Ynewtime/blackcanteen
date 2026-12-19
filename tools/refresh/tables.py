@@ -92,6 +92,30 @@ def field(value):
     )
 
 
+PRODUCE_HEADER = tuple(
+    "序号 抽样单号 受检单位名称 受检单位详细地址 样品名称 标称文字商标 型号规格等级 标称生产单位名称 "
+    "标称生产单位地址 批号/生产日期/购进日期 检验结果 备注".split()
+)
+
+
+def produce_findings(result):
+    """Shenzhen's produce sheet explicitly lists failed tests but no readings."""
+    parts = re.fullmatch(r"不合格【([^【】]{2,300})】", result)
+    if not parts:
+        return []
+    names = parts[1].split("；")
+    if not 1 <= len(names) == len(set(names)) <= 10:
+        return []
+    if any(
+        not re.fullmatch(r"[\u4e00-\u9fffA-Za-z0-9()（）-]{2,64}", name)
+        or not re.search(r"[\u4e00-\u9fff]", name)
+        or re.search(r"合格|复检|待核|未检出|未发现|没有|无项目|不详|未知|未提供|不确定|撤回|待查", name)
+        for name in names
+    ):
+        return []
+    return names
+
+
 PROJECT_HEADER = (
     "序号",
     "标称生产企业名称",
@@ -367,6 +391,11 @@ def isolate(row, columns, headers, has_failure_sheet):
         return "hold", None
     failure = r"(?:经检验|抽检|检验|判定为|结论为)?不合格"
     explicit = bool(re.fullmatch(failure, judgment))
+    produce = produce_findings(result) if tuple(headers) == PRODUCE_HEADER else []
+    if produce:
+        finding = "；".join(produce)
+        result = ""
+        explicit = True
     if "不合格" in result:
         if not re.match("^" + failure + r"(?:$|[：:/／（(，,；;])", result):
             return "hold", None
@@ -450,7 +479,10 @@ def isolate(row, columns, headers, has_failure_sheet):
     parts, reason = finding_parts(
         finding, raw_result, values.get("standard", ""), values.get("claim", "")
     )
-    if reason:
+    if produce:
+        parts = [[name, "", "", ""] for name in produce]
+        flags.append("原表仅列不合格项目，未填入实测值和标准值")
+    elif reason:
         flags.append(reason)
     if values.get("claim"):
         flags.append("标准与明示需分别核对")

@@ -54,6 +54,27 @@ ISSUES = {
 }
 
 
+TRANSIENT = frozenset(
+    {
+        "域名解析",
+        "同站超时暂缓",
+        "curl 6",
+        "curl 7",
+        "curl 28",
+        "curl 35",
+        "curl 52",
+        "curl 56",
+        "HTTP 500",
+        "HTTP 502",
+        "HTTP 503",
+        "HTTP 504",
+    }
+)
+
+
+TIMEOUT_PHASES = ("TCP 连接超时", "TLS 握手超时", "等待响应超时", "传输超时")
+
+
 def read_index(path):
     """An artifact is input, never code or a source of URLs to crawl."""
     if path.stat().st_size > 8_000_000:
@@ -116,7 +137,7 @@ def aggregate(report):
         counts[code]["errors"] += 1
         errors[code].add(failure_class(error))
 
-        for stage in ("TCP 连接超时", "TLS 握手超时", "等待响应超时", "传输超时"):
+        for stage in TIMEOUT_PHASES:
             if error["message"] == f"下载失败（curl 28，{stage}）":
                 errors[code].add(stage)
 
@@ -172,8 +193,16 @@ def projection(report, options, previous=None, *, assisted=None):
     """Do the baseline comparison once, after joining disjoint sets of publishers."""
     rows = aggregate(report)
     assisted = assisted or {}
-    if rows.keys() & assisted.keys():
+    overlap = rows.keys() & assisted.keys()
+    if any(not assisted[code]["metrics"].get("errors") for code in overlap):
         raise ValueError("重复的辅助栏目")
+    # A partial handoff never suppresses the ordinary request. Retain it only
+    # when macOS got no directory at all. Keep its own errors and notice count.
+    assisted = {
+        code: row
+        for code, row in assisted.items()
+        if code not in rows or not rows[code]["metrics"]["pages_read"]
+    }
     rows.update(assisted)
     output, totals, fingerprints = [], Counter(), {}
     for code in sorted(rows, key=lambda c: (FEEDS[c]["province"], c)):
@@ -248,6 +277,7 @@ def projection(report, options, previous=None, *, assisted=None):
         supplement_errors=sum("updated" not in row for row in supplements),
         targets=len(output),
         assisted=len(assisted),
+        assisted_partial=sum(bool(r["errors"]) for r in output if r["assisted"]),
         assisted_notices=sum(r["notices"] for r in output if r["assisted"]),
         read=sum(bool(r["pages_read"]) for r in output),
         regions=len(regions),
@@ -368,6 +398,10 @@ def markdown(public):
         lines[5:5] = [
             f"- 其中 {c['assisted']} 个栏目由 Ubuntu 读取，共 {c['assisted_notices']} 篇公告，已包含在合计中。涉及{names}。",
         ]
+        if c.get("assisted_partial"):
+            lines[6:6] = [
+                f"- Ubuntu 有 {c['assisted_partial']} 个栏目只读到部分内容，逐栏标为部分异常，未读到的公告不计入合计。"
+            ]
     for item in public.get("supplements", []):
         label = f"[{item['name']}市市场监管局]({item['url']})"
         details = (

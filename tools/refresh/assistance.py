@@ -1,10 +1,10 @@
-"""A bounded, URL-free handoff between the two hosted runners for the same run."""
+"""A bounded, URL-free handoff between hosted runners for the same run."""
 
 import json
 from urllib.parse import urlsplit
 
 from http_source import SECONDARY_DNS
-from public_report import HEX, ISSUES, aggregate, checked_day
+from public_report import HEX, ISSUES, TIMEOUT_PHASES, TRANSIENT, aggregate, checked_day
 from refresh import FEEDS
 
 # Independent publishers, with observed successes on Ubuntu when macOS timed out.
@@ -20,7 +20,7 @@ CODES = tuple(k for k, f in FEEDS.items() if urlsplit(f["url"]).hostname in HOST
 MAX_BYTES = 60_000
 COUNTERS = frozenset(
     "notices disposal text_only corrections manual holds passes inline earlier matches unmatched "
-    "reopened found selected skipped pages_read retried recovered repaired".split()
+    "reopened found selected skipped pages_read retried recovered repaired errors".split()
 )
 
 
@@ -44,9 +44,16 @@ def valid(row, window):
         and checked_day(row["latest"]) == row["latest"]
         and isinstance(row["flags"], list)
         and bool(m["skipped"]) == ("条数受限" in row["flags"])
-        and all(label in ISSUES.values() for label in row["flags"])
+        and all(isinstance(f, str) for f in row["flags"])
         and isinstance(row["entries"], list)
     ):
+        return False
+    # Partial reads only survive as a last resort. Never transfer arbitrary
+    # error text, denials, certificate failures or parse errors.
+    failures = set(row["flags"]) - set(ISSUES.values())
+    if failures.intersection(TIMEOUT_PHASES) and "curl 28" not in failures:
+        return False
+    if failures - TRANSIENT - set(TIMEOUT_PHASES) or bool(failures) != bool(m.get("errors")):
         return False
     articles = set()
     for entry in row["entries"]:
@@ -61,7 +68,7 @@ def valid(row, window):
 
 
 def offer(report, options):
-    """Only fresh, successful reads, bounded by the same configured scope as the main job."""
+    """Only fresh reads in the same configured scope as the main job."""
 
     def encode(rows):
         return json.dumps(dict(window=options, rows=rows), separators=(",", ":"))
@@ -70,7 +77,10 @@ def offer(report, options):
     if not report["offline"]:
         # Fit whole feeds in a single bounded job output. A large publisher must
         # never crowd out all the smaller ones or cause a truncated handoff.
-        for code, data in sorted(aggregate(report).items(), key=lambda pair: len(pair[1]["entries"])):
+        for code, data in sorted(
+            aggregate(report).items(),
+            key=lambda pair: (bool(pair[1]["metrics"].get("errors")), len(pair[1]["entries"])),
+        ):
             if code in CODES and valid(data, options) and len(encode(rows | {code: data})) <= MAX_BYTES:
                 rows[code] = data
     return encode(rows)
@@ -95,5 +105,14 @@ def accept(value, options):
 
 
 def combine(primary, backup, options):
-    """An unavailable backup cannot invalidate the first runner's successful feeds."""
-    return accept(backup, options) | accept(primary, options)
+    """Choose one attempt per directory. Never add retries together."""
+
+    def quality(row):
+        m = row["metrics"]
+        return (not m.get("errors"), m.get("notices", 0), m["pages_read"], -m.get("errors", 0))
+
+    result = accept(primary, options)
+    for code, row in accept(backup, options).items():
+        if code not in result or quality(row) > quality(result[code]):
+            result[code] = row
+    return result

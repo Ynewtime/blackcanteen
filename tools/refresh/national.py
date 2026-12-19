@@ -15,7 +15,7 @@ from actions_index import ReportError, actions_index, check_feeds
 from assistance import CODES, accept, combine, offer
 from decisions import apply_decisions
 from http_source import Reader
-from public_report import failure_class, gap_summary, publish, read_index
+from public_report import TRANSIENT, failure_class, gap_summary, publish, read_index
 from reconcile import reconcile
 from refresh import BEIJING, FEEDS, ROOT, load_catalog, scan
 from reports import store, write_run
@@ -26,24 +26,6 @@ NATIONAL = ROOT / "var" / "national"
 
 # Revisit unreachable directories after the first pass. Hosts with persistent
 # failures receive one probe only, even when several districts share a domain.
-TRANSIENT = frozenset(
-    {
-        "域名解析",
-        "同站超时暂缓",
-        "curl 6",
-        "curl 7",
-        "curl 28",
-        "curl 35",
-        "curl 52",
-        "curl 56",
-        "HTTP 500",
-        "HTTP 502",
-        "HTTP 503",
-        "HTTP 504",
-    }
-)
-
-
 def retry_directories(report, worker, feeds):
     missing = {f["code"] for f in report["feeds"] if not f["pages_read"]}
     retryable = {
@@ -326,7 +308,9 @@ def main(argv=None):
         )
         if not assisted:
             print("未取得同一窗口的可用辅助汇总，主任务照常采集全部栏目。")
-        feeds = {k: f for k, f in feeds.items() if k not in assisted}
+        feeds = {
+            k: f for k, f in feeds.items() if k not in assisted or assisted[k]["metrics"].get("errors")
+        }
     report = collect(
         load_catalog(),
         feeds,
@@ -342,7 +326,9 @@ def main(argv=None):
         with Path(os.environ["GITHUB_OUTPUT"]).open("a", encoding="utf-8") as file:
             print("coverage=" + value, file=file)
             print("retry=" + (",".join(retry_codes(report)) or "none"), file=file)
-        print(f"辅助任务交接 {len(accept(value, options))}/{len(feeds)} 个栏目。")
+        handed = accept(value, options)
+        partial = sum(bool(row["metrics"].get("errors")) for row in handed.values())
+        print(f"辅助任务交接 {len(handed)}/{len(feeds)} 个栏目，其中 {partial} 个仍需补查。")
         for row in report["feeds"]:
             code = row["code"]
             failures = sorted({failure_class(e) for e in report["errors"] if e["feed"] == code})
@@ -366,7 +352,7 @@ def main(argv=None):
         print(comparison.splitlines()[2], "详见", output / "combined.md")
     c = public["counts"]
     print(f"目录可读 {c['read']}/{c['targets']}，省级行政区 {c['regions_read']}/{c['regions']}。")
-    if c["read"] == len(assisted) or (
+    if c["read"] == c["assisted"] or (
         not report["notices"] and any(f["selected"] for f in report["feeds"]) and report["errors"]
     ):
         return 2

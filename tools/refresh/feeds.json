@@ -1029,5 +1029,27 @@
     "url": "https://www.shantou.gov.cn/cnst/zdly/spypaqxxgk/",
     "page": "index_{n}.html",
     "second": 2
+  },
+  "js-nj": {
+    "province": "江苏",
+    "level": "市县",
+    "name": "江苏南京",
+    "url": "https://amr.nanjing.gov.cn/ztzl/spaqjg/spcj/",
+    "page": "index_{n}.html"
+  },
+  "hn-yyl": {
+    "province": "湖南",
+    "level": "市县",
+    "name": "岳阳楼区",
+    "url": "https://www.yylq.gov.cn/21487/21498/66455/",
+    "page": "index_{n}.htm"
+  },
+  "sz-agri": {
+    "province": "广东",
+    "level": "市县",
+    "name": "深圳食用农产品",
+    "url": "https://amr.sz.gov.cn/xxgk/qt/ztlm/zdlygk/sygk/spzl_zd/",
+    "page": "index_{n}.html",
+    "second": 2
   }
 }
