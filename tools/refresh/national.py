@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import os
 import sys
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -11,9 +12,10 @@ from threading import BoundedSemaphore
 from urllib.parse import urlsplit
 
 from actions_index import ReportError, actions_index, check_feeds
+from assistance import CODES, accept, combine, offer
 from decisions import apply_decisions
 from http_source import Reader
-from public_report import failure_class, gap_summary, publish, read_previous
+from public_report import failure_class, gap_summary, publish, read_index
 from reconcile import reconcile
 from refresh import BEIJING, FEEDS, ROOT, load_catalog, scan
 from reports import store, write_run
@@ -27,6 +29,7 @@ NATIONAL = ROOT / "var" / "national"
 TRANSIENT = frozenset(
     {
         "域名解析",
+        "同站超时暂缓",
         "curl 6",
         "curl 7",
         "curl 28",
@@ -69,6 +72,39 @@ def retry_directories(report, worker, feeds):
             break
 
 
+def repair_partial(report, reader, visit):
+    """Try a few transient holes once, with the successful responses still memoized."""
+    errors = report["errors"]
+    if (
+        not 1 <= len(errors) <= 3
+        or not all(f["pages_read"] for f in report["feeds"])
+        or not all(failure_class(e) in TRANSIENT for e in errors)
+    ):
+        return report
+    reader.retry = True
+    replacement = visit()
+    # Newly visible articles can change a limited selection. Don't discard
+    # previously successful articles, or accept an equally incomplete pass.
+    if replacement["errors"] or {n["url"] for n in report["notices"]} - {
+        n["url"] for n in replacement["notices"]
+    }:
+        return report
+    repaired = {e["feed"] for e in errors}
+    for feed in replacement["feeds"]:
+        if feed["code"] in repaired:
+            feed["repaired"] = True
+    return replacement
+
+
+def retry_codes(report):
+    """Only transient holes go to the second Linux job, never an HTTP denial."""
+    errors = defaultdict(set)
+    for error in report["errors"]:
+        reason = failure_class(error) if error["message"] != "TimeoutExpired" else "curl 28"
+        errors[error["feed"]].add(reason)
+    return [code for code in CODES if errors[code] and errors[code] <= TRANSIENT]
+
+
 def collect(
     catalog,
     feeds,
@@ -81,6 +117,7 @@ def collect(
     offline=False,
     images=False,
     retry_timeouts=True,
+    secondary_dns=False,
     root=NATIONAL,
 ):
     root.mkdir(parents=True, exist_ok=True)
@@ -98,22 +135,29 @@ def collect(
 
     def worker(group, *, retry=False):
         # Do not share response bodies or mutable state between domain workers.
-        reader = Reader(root / "cache", offline, feeds=FEEDS, retry=retry)
-        local = dict(pages=state["pages"].copy(), files=state["files"].copy())
-        return scan(
-            reader,
-            catalog,
-            group,
-            [],
-            first,
-            last,
-            limit,
-            local,
-            pages,
-            images,
-            partial=True,
-            image_quota=image_quota,
-        )
+        reader = Reader(root / "cache", offline, feeds=FEEDS, retry=retry, secondary_dns=secondary_dns)
+        can_retry = retry_timeouts and not retry and not offline
+
+        def visit():
+            local = dict(pages=state["pages"].copy(), files=state["files"].copy())
+            return scan(
+                reader,
+                catalog,
+                group,
+                [],
+                first,
+                last,
+                limit,
+                local,
+                pages,
+                images,
+                partial=True,
+                image_quota=image_quota,
+                defer_outages=can_retry,
+            )
+
+        report = visit()
+        return repair_partial(report, reader, visit) if can_retry and not images else report
 
     summary = dict(
         reviewed_on=catalog.reviewed,
@@ -167,8 +211,7 @@ def parameters(args, today):
     if args.replay:
         if any(v is not None for v in (args.days, args.until, args.pages, args.limit, args.feed)):
             raise ValueError("复查范围与手动日期、栏目、上限不能同时指定")
-        read_previous(args.replay)
-        previous = json.loads(args.replay.read_text(encoding="utf-8"))
+        previous = read_index(args.replay)
         first = date.fromisoformat(previous["window"]["first"])
         last = date.fromisoformat(previous["window"]["last"])
         limit, pages = previous["window"]["limit"], previous["window"]["pages"]
@@ -219,6 +262,9 @@ def main(argv=None):
     )
     parser.add_argument("--no-retry", action="store_true", help="不补查暂时无法访问的目录")
     parser.add_argument("--offline", action="store_true", help="本地快照回放，不访问网络")
+    ci = parser.add_mutually_exclusive_group()
+    ci.add_argument("--offer", action="store_true", help="仅在辅助任务中生成栏目汇总")
+    ci.add_argument("--with-assist", action="store_true", help="接收本轮辅助任务的栏目汇总")
     parser.add_argument(
         "--strict", action="store_true", help="任一访问、解析异常或覆盖范围缺口均以非零状态退出"
     )
@@ -233,6 +279,22 @@ def main(argv=None):
         help="通过 gh 校验并读取最近一次成功的全国报告，或指定运行编号",
     )
     args = parser.parse_args(argv)
+    if (args.offer or args.with_assist) and (
+        args.feed
+        or args.replay
+        or args.gaps
+        or args.offline
+        or args.from_actions is not None
+        or args.images
+        or args.strict
+        or not os.environ.get("GITHUB_OUTPUT")
+    ):
+        parser.error("辅助采集仅适用于 Actions 全国在线核对")
+    if args.offer:
+        requested = os.environ.pop("RETRY_CODES", "")
+        args.feed = [code for code in CODES if not requested or code in requested.split(",")]
+        if not args.feed:
+            parser.error("未指定可重试的辅助栏目")
     if args.from_actions is not None:
         try:
             args.replay = actions_index(args.from_actions, NATIONAL / "github", args.offline)
@@ -250,13 +312,21 @@ def main(argv=None):
         baseline = output / "coverage.json"
     try:
         feeds, options = parameters(args, datetime.now(BEIJING).date())
-        previous = read_previous(baseline) if baseline else None
-        original = json.loads(args.replay.read_text(encoding="utf-8")) if args.gaps else None
+        original = read_index(baseline) if baseline else {}
+        previous = original.get("fingerprints")
     except (ValueError, TypeError, OSError, KeyError, AttributeError, RecursionError, OverflowError):
         parser.error("请核对日期、栏目、上限、并行数及索引格式。可用 --help 查看参数。")
     if not feeds and args.gaps:
         print("索引中没有访问或解析异常的栏目，不访问监管网站。此前补查目录保持原样。")
         return 0
+    assisted = {}
+    if args.with_assist:
+        assisted = combine(
+            os.environ.pop("COVERAGE_ASSIST", ""), os.environ.pop("COVERAGE_BACKUP", ""), options
+        )
+        if not assisted:
+            print("未取得同一窗口的可用辅助汇总，主任务照常采集全部栏目。")
+        feeds = {k: f for k, f in feeds.items() if k not in assisted}
     report = collect(
         load_catalog(),
         feeds,
@@ -265,9 +335,30 @@ def main(argv=None):
         offline=args.offline,
         images=args.images,
         retry_timeouts=not args.no_retry,
+        secondary_dns=args.offer,
     )
+    if args.offer:
+        value = offer(report, options)
+        with Path(os.environ["GITHUB_OUTPUT"]).open("a", encoding="utf-8") as file:
+            print("coverage=" + value, file=file)
+            print("retry=" + (",".join(retry_codes(report)) or "none"), file=file)
+        print(f"辅助任务交接 {len(accept(value, options))}/{len(feeds)} 个栏目。")
+        for row in report["feeds"]:
+            code = row["code"]
+            failures = sorted({failure_class(e) for e in report["errors"] if e["feed"] == code})
+            print(
+                f"{code} 目录 {row['pages_read']} 页，选中 {row['selected']} 篇。{'、'.join(failures)}"
+            )
+        return 0
     write_run(NATIONAL, report)
-    public = publish(report, options, output, previous)
+    public = publish(
+        report,
+        options,
+        output,
+        previous,
+        assisted=assisted,
+        prior_feeds=original.get("feeds") if section == "public" else None,
+    )
     print("公开汇总", output / "summary.md")
     if args.gaps:
         comparison = gap_summary(original, public)
@@ -275,8 +366,8 @@ def main(argv=None):
         print(comparison.splitlines()[2], "详见", output / "combined.md")
     c = public["counts"]
     print(f"目录可读 {c['read']}/{c['targets']}，省级行政区 {c['regions_read']}/{c['regions']}。")
-    if c["read"] == 0 or (
-        c["notices"] == 0 and any(f["selected"] for f in report["feeds"]) and report["errors"]
+    if c["read"] == len(assisted) or (
+        not report["notices"] and any(f["selected"] for f in report["feeds"]) and report["errors"]
     ):
         return 2
     if args.strict and (

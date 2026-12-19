@@ -39,14 +39,60 @@ concurrency:
   group: food-notices-${{ github.ref }}
   cancel-in-progress: false
 
+env:
+  UV_PYTHON: '3.12'
+  PYTHONUTF8: '1'
+  DAYS: ${{ inputs.days || '15' }}
+  PAGES: ${{ inputs.pages || '2' }}
+  LIMIT: ${{ inputs.limit || '24' }}
+
 jobs:
+  assist:
+    if: github.ref == 'refs/heads/main' && inputs.platform != 'ubuntu-24.04'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    continue-on-error: true
+    outputs: &assist_outputs
+      retry: ${{ steps.assist.outputs.retry }}
+      coverage: ${{ steps.assist.outputs.coverage }}
+    steps: &assist_steps
+      - name: 读取正式库和栏目清单
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: '0.14.0'
+          enable-cache: false
+
+      - name: 在 Ubuntu 读取有互补效果的栏目
+        id: assist
+        run: npm run data:national -- --offer --days "$DAYS" --pages "$PAGES" --limit "$LIMIT"
+
+  backup:
+    needs: assist
+    if: >-
+      !cancelled() && github.ref == 'refs/heads/main' && inputs.platform != 'ubuntu-24.04'
+      && needs.assist.outputs.retry != 'none'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    continue-on-error: true
+    env:
+      RETRY_CODES: ${{ needs.assist.outputs.retry }}
+    outputs: *assist_outputs
+    steps: *assist_steps
+
   inspect:
-    if: github.ref == 'refs/heads/main'
+    needs: [assist, backup]
+    if: "!cancelled() && github.ref == 'refs/heads/main'"
     runs-on: ${{ inputs.platform == 'ubuntu-24.04' && 'ubuntu-24.04' || 'macos-15' }}
     timeout-minutes: 40
-    env:
-      UV_PYTHON: '3.12'
-      PYTHONUTF8: '1'
     steps:
       - name: 读取正式库和栏目清单
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -80,12 +126,14 @@ jobs:
 
       - name: 从登记的政府栏目读取通报并比对
         env:
-          DAYS: ${{ inputs.days || '15' }}
-          PAGES: ${{ inputs.pages || '2' }}
-          LIMIT: ${{ inputs.limit || '24' }}
+          COVERAGE_BACKUP: ${{ needs.backup.outputs.coverage }}
+          COVERAGE_ASSIST: ${{ needs.assist.outputs.coverage }}
           UV_OFFLINE: '1'
         run: |
           args=()
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            args+=(--with-assist)
+          fi
           if [[ -f "$RUNNER_TEMP/prior/coverage.json" ]]; then
             args+=(--baseline "$RUNNER_TEMP/prior/coverage.json")
           fi

@@ -6,7 +6,7 @@ import subprocess
 import sys
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
-from urllib.parse import urljoin
+from urllib.parse import urljoin, urlsplit
 
 from decisions import apply_decisions
 from http_source import Reader, Unavailable, digest, official, qinghai_list
@@ -113,6 +113,7 @@ def scan(
     *,
     partial=False,
     image_quota=None,
+    defer_outages=False,
 ):
     notices, feeds, errors, candidates = [], [], [], []
 
@@ -123,6 +124,7 @@ def scan(
 
     image_budget = 100
     requests = {}
+    timeouts = {}
     for code, feed in feed_items.items():
         entry = dict(code=code, **feed, issues=[], found=0, selected=0, skipped=0, pages_read=0)
         feeds.append(entry)
@@ -141,14 +143,26 @@ def scan(
             elif idx and not channel:
                 n = idx + feed.get("second", 1) - 1
                 url = urljoin(url, feed["page"].replace("{n}", str(n)))
+            host = urlsplit(url).hostname
+            # Each failure here already includes two connection attempts. Wait
+            # for the end-of-run probe before trying the remaining districts.
+            if defer_outages and not idx and timeouts.get(host, 0) >= 2:
+                issue = Unavailable("同站连续连接超时，暂缓访问")
+                entry["issues"].append(fail("目录", url, issue, code))
+                break
             try:
                 items, warnings = (
                     channel_page(reader, url, idx + 1) if channel else discover(reader.read(url))
                 )
+                timeouts[host] = 0
                 entry["pages_read"] += 1
                 entry["issues"].extend(warnings)
             except (OSError, ValueError, subprocess.SubprocessError) as exc:
                 entry["issues"].append(fail("目录", url, exc, code))
+                if not idx and str(exc) == "下载失败（curl 28，TCP 连接超时）":
+                    timeouts[host] = timeouts.get(host, 0) + 1
+                else:
+                    timeouts[host] = 0
                 break
             if not items:
                 continue
