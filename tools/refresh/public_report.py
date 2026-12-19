@@ -18,6 +18,7 @@ COLUMNS = dict(
     level="层级",
     name="栏目",
     status="结果",
+    assisted="辅助环境读取",
     pages_read="目录页数",
     retried="补查目录",
     recovered="补查读到",
@@ -88,6 +89,8 @@ def failure_class(error):
         return match[0]
     if value == "域名解析失败":
         return "域名解析"
+    if value == "同站连续连接超时，暂缓访问":
+        return "同站超时暂缓"
     if value == "无本地快照":
         return "缺少快照"
     if error["stage"] == "目录":
@@ -97,27 +100,23 @@ def failure_class(error):
     return "正文格式或下载"
 
 
-def projection(report, options, previous=None):
-    """Group by the publishing agency, not the sampled business's address."""
-    counts, errors, fingerprints = defaultdict(Counter), defaultdict(set), {}
+def aggregate(report):
+    """The entire interface between collectors is counters, fixed labels and digests."""
+    counts, errors, entries = defaultdict(Counter), defaultdict(set), defaultdict(list)
     owners = {n["url"]: n["feed"] for n in report["notices"]}
     for error in report["errors"]:
         code = error["feed"]
         counts[code]["errors"] += 1
         errors[code].add(failure_class(error))
 
-    def track(url, checksum, group, page=False):
+        for stage in ("TCP 连接超时", "TLS 握手超时", "等待响应超时", "传输超时"):
+            if error["message"] == f"下载失败（curl 28，{stage}）":
+                errors[code].add(stage)
+
+    def track(code, url, checksum, page=False):
         if not HEX.fullmatch(checksum):
             raise ValueError("摘要异常")
-        identifier = digest(url.encode())
-        fingerprints[identifier] = checksum
-        if previous is None:
-            return
-        old = previous.get(identifier)
-        if old is None:
-            group["first_seen"] += int(page)
-        elif old != checksum:
-            group["changes"] += 1
+        entries[code].append([digest(url.encode()), checksum, page])
 
     for notice in report["notices"]:
         group = counts[notice["feed"]]
@@ -125,7 +124,7 @@ def projection(report, options, previous=None):
         group["disposal"] += int(notice["kind"] == "核查处置")
         group["text_only"] += int(not notice["attachments"])
         group["corrections"] += int(any("更正或撤回" in f for f in notice["flags"]))
-        track(notice["url"], notice["content_sha256"], group, True)
+        track(notice["feed"], notice["url"], notice["content_sha256"], True)
         for ref in notice["attachments"]:
             group["manual"] += int(bool(ref.get("manual")))
             group["holds"] += ref.get("counts", {}).get("hold", 0)
@@ -134,7 +133,7 @@ def projection(report, options, previous=None):
                 group["inline"] += 1
             if ref.get("sha256"):
                 key = ref["url"] + {"html": "#inline", "wps": "#wps"}.get(ref.get("ext"), "")
-                track(key, ref["sha256"], group)
+                track(notice["feed"], key, ref["sha256"])
     for row in report["candidates"]:
         group = counts[owners[row["url"]]]
         if row.get("reviewed_as"):
@@ -145,20 +144,46 @@ def projection(report, options, previous=None):
             group["unmatched"] += 1
         group["reopened"] += int(row["queue"] == "重新复核")
 
-    output = []
-    totals = Counter()
-    for item in sorted(report["feeds"], key=lambda f: (FEEDS[f["code"]]["province"], f["code"])):
+    rows = {}
+    for item in report["feeds"]:
         code = item["code"]
-        feed = FEEDS[code]
         metrics = counts[code]
         for key in ("found", "selected", "skipped", "pages_read"):
             metrics[key] = int(item[key])
         metrics["retried"] = int(bool(item.get("retried")))
         metrics["recovered"] = metrics["retried"] * int(bool(metrics["pages_read"]))
-        totals.update(metrics)
         flags = [label for issue, label in ISSUES.items() if issue in item["issues"]]
         flags.extend(sorted(errors[code]))
-        if not item["pages_read"]:
+        rows[code] = dict(
+            metrics=dict(metrics), flags=flags, latest=checked_day(item["latest"]), entries=entries[code]
+        )
+    return rows
+
+
+def projection(report, options, previous=None, *, assisted=None):
+    """Do the baseline comparison once, after joining disjoint sets of publishers."""
+    rows = aggregate(report)
+    assisted = assisted or {}
+    if rows.keys() & assisted.keys():
+        raise ValueError("重复的辅助栏目")
+    rows.update(assisted)
+    output, totals, fingerprints = [], Counter(), {}
+    for code in sorted(rows, key=lambda c: (FEEDS[c]["province"], c)):
+        feed, item = FEEDS[code], rows[code]
+        metrics, flags = Counter(item["metrics"]), item["flags"]
+        metrics["assisted"] = int(code in assisted)
+        for identifier, checksum, page in item["entries"]:
+            fingerprints[identifier] = checksum
+            if previous is not None:
+                old = previous.get(identifier)
+                if old is None:
+                    metrics["first_seen"] += int(page)
+                elif old != checksum:
+                    metrics["changes"] += 1
+        totals.update(metrics)
+        if "同站超时暂缓" in flags:
+            status = "同站连接未恢复"
+        elif not metrics["pages_read"]:
             status = "目录未读到"
         elif metrics["errors"]:
             status = "部分异常"
@@ -213,6 +238,8 @@ def projection(report, options, previous=None):
     counters.update(
         supplement_errors=sum("updated" not in row for row in supplements),
         targets=len(output),
+        assisted=len(assisted),
+        assisted_notices=sum(r["notices"] for r in output if r["assisted"]),
         read=sum(bool(r["pages_read"]) for r in output),
         regions=len(regions),
         regions_read=len(reached),
@@ -266,6 +293,11 @@ def markdown(public):
         "加 `--gaps` 只补查未读到或有异常的栏目。已登录 GitHub CLI 时，`npm run data:gaps` 会读取最近一次成功的主分支报告并在本机补查。",
         "",
     ]
+    if c.get("assisted"):
+        names = "、".join(r["name"] for r in public["feeds"] if r["assisted"])
+        lines[5:5] = [
+            f"- 其中 {c['assisted']} 个栏目由 Ubuntu 读取，共 {c['assisted_notices']} 篇公告，已包含在合计中。涉及{names}。",
+        ]
     for item in public.get("supplements", []):
         label = f"[{item['name']}市市场监管局]({item['url']})"
         details = (
@@ -294,9 +326,9 @@ def markdown(public):
     return "\n".join(lines) + "\n"
 
 
-def publish(report, options, folder, previous=None):
+def publish(report, options, folder, previous=None, *, assisted=None):
     folder.mkdir(parents=True, exist_ok=True)
-    public = projection(report, options, previous)
+    public = projection(report, options, previous, assisted=assisted)
     store(folder / "coverage.json", public)
     (folder / "summary.md").write_text(markdown(public), encoding="utf-8")
     # reports.table refuses overwrites by design. Here only this specific public

@@ -765,5 +765,84 @@
     "url": "https://www.dongjiang.gov.cn/channels/25.html",
     "page": "25_{n}.html",
     "second": 2
+  },
+  "hb-qj": {
+    "province": "湖北",
+    "level": "市县",
+    "name": "湖北潜江",
+    "url": "https://www.hbqj.gov.cn/sscjgj/zfxxgk/fdzdgknr/gysyjs_34501/spypaq/jdjc/",
+    "page": "index_{n}.html"
+  },
+  "gd-py": {
+    "province": "广东",
+    "level": "市县",
+    "name": "广州番禺",
+    "url": "https://www.panyu.gov.cn/ztzx/qmtjzwgkh/spyjjgly/",
+    "page": "index_{n}.html",
+    "second": 2
+  },
+  "gd-jm": {
+    "province": "广东",
+    "level": "市县",
+    "name": "广东江门",
+    "url": "https://www.jiangmen.gov.cn/bmpd/jmsscjdglj/zwgk/zdlyxxgk/spypaqxxgk/aqjggzxx/",
+    "page": "index_{n}.html",
+    "second": 2
+  },
+  "gd-th": {
+    "province": "广东",
+    "level": "市县",
+    "name": "广州天河",
+    "url": "https://www.thnet.gov.cn/gzjg/qzf/qscjgj/cjxx/",
+    "page": "index_{n}.html",
+    "second": 2
+  },
+  "gd-ssl": {
+    "province": "广东",
+    "level": "市县",
+    "name": "东莞松山湖",
+    "url": "https://ssl.dg.gov.cn/xxgk/zdlyxxgk/spypaq/",
+    "page": "index_{n}.html",
+    "second": 2
+  },
+  "gd-ch": {
+    "province": "广东",
+    "level": "市县",
+    "name": "广州从化",
+    "url": "https://www.conghua.gov.cn/zwgk/zdlyxxgk/spypaq/cjxx/",
+    "page": "index_{n}.html",
+    "second": 2
+  },
+  "tj-nh": {
+    "province": "天津",
+    "level": "市县",
+    "name": "天津宁河",
+    "url": "https://www.tjnh.gov.cn/zwgk/zfxxgkqjjg2/scjdglj23/fdzdgknr22/zdmsxx22/spypjg22/"
+  },
+  "hb-tm": {
+    "province": "湖北",
+    "level": "市县",
+    "name": "湖北天门",
+    "url": "https://www.tianmen.gov.cn/zwgk/bmhxzxxgkml/bm/sscjdglj/zfxxgk/fdzdgknr/gysyjs/spypjg/bgt/",
+    "page": "index_{n}.shtml"
+  },
+  "hb-ezs": {
+    "province": "湖北",
+    "level": "市县",
+    "name": "湖北鄂州",
+    "url": "https://www.ezhou.gov.cn/gk/zdlyxxgk/spyp/ajcl/",
+    "page": "index_{n}.html"
+  },
+  "fj-fz": {
+    "province": "福建",
+    "level": "市县",
+    "name": "福建福州",
+    "url": "https://www.fuzhou.gov.cn/zgfzzt/spypaq/aqjd/"
+  },
+  "fj-cl": {
+    "province": "福建",
+    "level": "市县",
+    "name": "福州长乐",
+    "url": "https://www.fzcl.gov.cn/xjwz/zwgk/zfxxgkzdgz/spypaq/spypjg/"
   }
 }

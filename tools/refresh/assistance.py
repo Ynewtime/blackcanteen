@@ -1,0 +1,76 @@
+"""A bounded, URL-free handoff between the two hosted runners for the same run."""
+
+import json
+
+from public_report import HEX, ISSUES, aggregate, checked_day
+
+# Independent publishers, with observed successes on Ubuntu when macOS timed out.
+# Do not split a publisher between the two jobs or send raw evidence via Actions.
+CODES = ("gd-dj", "gd-ssl", "hl-jms")
+MAX_BYTES = 60_000
+COUNTERS = frozenset(
+    "notices disposal text_only corrections manual holds passes inline earlier matches unmatched "
+    "reopened found selected skipped pages_read retried recovered".split()
+)
+
+
+def valid(row, window):
+    if not isinstance(row, dict) or row.keys() != {"metrics", "latest", "flags", "entries"}:
+        return False
+    m = row["metrics"]
+    if (
+        not isinstance(m, dict)
+        or m.keys() - COUNTERS
+        or any(type(v) is not int or not 0 <= v <= 100_000_000 for v in m.values())
+    ):
+        return False
+    if not (
+        1 <= m["pages_read"] <= window["pages"]
+        and m["retried"] == m["recovered"] <= 1
+        and m["skipped"] == 0
+        and m.get("notices", 0) <= m["selected"] <= min(m["found"], window["limit"])
+        and checked_day(row["latest"]) == row["latest"]
+        and isinstance(row["flags"], list)
+        and all(label in ISSUES.values() for label in row["flags"])
+        and isinstance(row["entries"], list)
+    ):
+        return False
+    articles = set()
+    for entry in row["entries"]:
+        if not isinstance(entry, list) or len(entry) != 3:
+            return False
+        key, checksum, article = entry
+        if not (HEX.fullmatch(key) and HEX.fullmatch(checksum) and type(article) is bool):
+            return False
+        if article:
+            articles.add(key)
+    return len(articles) == m.get("notices", 0)
+
+
+def offer(report, options):
+    """Never replace a fresh primary request with stale, partial or failed reads."""
+    rows = {}
+    if not report["offline"]:
+        for code, data in aggregate(report).items():
+            if code in CODES and valid(data, options):
+                rows[code] = data
+    value = json.dumps(dict(window=options, rows=rows), separators=(",", ":"))
+    return value if len(value) <= MAX_BYTES else ""
+
+
+def accept(value, options):
+    """Treat job outputs as data. Any anomaly falls back to ordinary collection."""
+    if not value or len(value) > MAX_BYTES:
+        return {}
+    try:
+        data = json.loads(value)
+        if data["window"] != options or data.keys() != {"window", "rows"}:
+            return {}
+        rows = data["rows"]
+        if not isinstance(rows, dict) or rows.keys() - set(CODES):
+            return {}
+        if all(valid(row, options) for row in rows.values()):
+            return rows
+    except (KeyError, TypeError, ValueError, RecursionError):
+        pass
+    return {}

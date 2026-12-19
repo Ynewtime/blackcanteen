@@ -148,6 +148,7 @@ WEIXIAN = re.compile(
     r"https://www\.weixian\.gov\.cn/(?:channel/list/269\.html|xxgk/list/list\.jsp\?classId=269&pn=[2-8])"
 )
 FOOD = re.compile(r"食品|食用农产品|餐饮|粮食|食用油|肉制品|乳制品|保健食品")
+QIANJIANG = r"sscjgj/zfxxgk/fdzdgknr/gysyjs_34501/spypaq/jdjc/"
 
 
 def article_path(directory, url):
@@ -166,6 +167,14 @@ def article_path(directory, url):
     if SICHUAN.fullmatch(directory):
         return bool(
             re.fullmatch(r"/scsjgj/c104536/20\d\d/\d{1,2}/\d{1,2}/[a-f0-9]{32}\.shtml", parsed.path)
+        )
+    # Qianjiang redirects the directory to a short path but links to the full
+    # disclosure tree. Do not accept a different department or neighbouring column.
+    if re.fullmatch(r"https://www\.hbqj\.gov\.cn/" + QIANJIANG + r"(?:index_[1-7]\.html)?", directory):
+        return not parsed.query and bool(
+            re.fullmatch(
+                r"/xxgk/xxgkml/szfbmxxgkml/" + QIANJIANG + r"20\d{4}/t20\d{6}_\d+\.html", parsed.path
+            )
         )
     if directory == "https://www.huangzhong.gov.cn/html/public/spypaq.html":
         return bool(re.fullmatch(r"/html/spypaq/\d+\.html", parsed.path))

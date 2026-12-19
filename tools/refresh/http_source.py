@@ -159,6 +159,78 @@ def addresses(host: str, configured=False):
     return ",".join("[" + ip + "]" if ":" in ip else ip for ip in values)
 
 
+# Only these registered, public directories intermittently fail system DNS on
+# the secondary runner. Never send article URLs or attachment hosts to a resolver.
+SECONDARY_DNS = frozenset({"www.dg.gov.cn", "ssl.dg.gov.cn"})
+
+
+def resolve_directory(host):
+    if host not in SECONDARY_DNS:
+        raise Unavailable("域名解析失败")
+    try:
+        raw = subprocess.run(
+            [
+                "curl",
+                "--disable",
+                "--proto",
+                "=https",
+                "--fail",
+                "--silent",
+                "--max-time",
+                "8",
+                "--max-filesize",
+                "65536",
+                "--url",
+                f"https://dns.alidns.com/resolve?name={host}&type=A",
+            ],
+            capture_output=True,
+            timeout=10,
+            check=True,
+        ).stdout
+        answer = json.loads(raw)
+        question = answer["Question"]
+        if (
+            answer["Status"] != 0
+            or answer.get("TC")
+            or question["name"].rstrip(".") != host
+            or question["type"] != 1
+            or not 1 <= len(answer["Answer"]) <= 16
+        ):
+            raise ValueError
+        result = []
+        for record in answer["Answer"]:
+            if record["type"] != 1 or record["name"].rstrip(".") != host:
+                raise ValueError
+            ip = ipaddress.IPv4Address(record["data"])
+            if not ip.is_global or ip.is_multicast:
+                raise ValueError
+            result.append(str(ip))
+        return ",".join(dict.fromkeys(result))
+    except (
+        AttributeError,
+        KeyError,
+        TypeError,
+        ValueError,
+        OSError,
+        subprocess.SubprocessError,
+        RecursionError,
+    ):
+        raise Unavailable("域名解析失败") from None
+
+
+def timeout_stage(timing):
+    """Report the last completed HTTPS phase, never stderr, headers or addresses."""
+    try:
+        tcp, tls, first = [float(x) for x in timing.split()]
+    except ValueError:
+        return ""
+    if not tcp:
+        return "TCP 连接超时"
+    if not tls:
+        return "TLS 握手超时"
+    return "等待响应超时" if not first else "传输超时"
+
+
 @dataclass(frozen=True)
 class Document:
     url: str
@@ -173,13 +245,34 @@ class Document:
 class Reader:
     """Conditional requests, single-host pacing, explicit offline replay, immutable bodies."""
 
-    def __init__(self, root: Path, offline=False, fresh=False, feeds=None, *, retry=False):
+    def __init__(
+        self, root: Path, offline=False, fresh=False, feeds=None, *, retry=False, secondary_dns=False
+    ):
         self.retry = retry
         self.root, self.offline, self.fresh = root, offline, fresh
         self.last = {}
         self.memo = {}
+        self.secondary_dns = secondary_dns
+        self.resolved = {}
         self.hosts = {urlsplit(f["url"]).hostname for f in (feeds or {}).values()}
         root.mkdir(parents=True, exist_ok=True)
+
+    def resolve(self, host):
+        if host in self.resolved:
+            return self.resolved[host]
+        try:
+            return addresses(host, host in self.hosts)
+        except Unavailable as exc:
+            if (
+                not self.secondary_dns
+                or host not in self.hosts
+                or host not in SECONDARY_DNS
+                or str(exc) != "域名解析失败"
+            ):
+                raise
+            # The pin affects DNS only. HTTPS host, SNI and certificate verification stay intact.
+            self.resolved[host] = resolve_directory(host)
+            return self.resolved[host]
 
     def read(self, url: str, *, sheet=False, hops=0, wps=None) -> Document:
         url = official(url)
@@ -210,7 +303,7 @@ class Reader:
                 raise Unavailable("本地快照校验失败")
             return Document(official(saved["url"]), body, "离线")
         host = urlsplit(url).hostname
-        resolved = addresses(host, host in self.hosts)
+        resolved = self.resolve(host)
         limit = (40 if urlsplit(url).path.lower().endswith(".pdf") else 18 if sheet else 4) * 1024**2
         with TemporaryDirectory(dir=self.root) as tmp:
             out = Path(tmp) / "response"
@@ -234,7 +327,8 @@ class Reader:
                 "--output",
                 str(out),
                 "--write-out",
-                "%{http_code}\n%{redirect_url}\n%header{etag}\n%header{last-modified}",
+                "%{http_code}\n%{redirect_url}\n%header{etag}\n%header{last-modified}"
+                "\n%{time_connect} %{time_appconnect} %{time_starttransfer}",
             ]
             if not self.fresh:
                 for name in ("ETag", "Last-Modified"):
@@ -248,14 +342,16 @@ class Reader:
                 time.sleep(max(0, self.last.get(host, 0) + (1.2 if attempt else 0.6) - time.monotonic()))
                 self.last[host] = time.monotonic()
                 if attempt:
-                    args[args.index("--resolve") + 1] = f"{host}:443:" + addresses(
-                        host, host in self.hosts
-                    )
+                    args[args.index("--resolve") + 1] = f"{host}:443:" + self.resolve(host)
+                    if self.memo:
+                        # A working publisher may still have a slow second page or large attachment.
+                        args[args.index("--max-time") + 1] = "30"
+                        args[args.index("--connect-timeout") + 1] = "14"
                 run = subprocess.run(
                     [*args, *(["--config", "-"] if wps else ["--url", url])],
                     input=(f'url = "{wps}"\n'.encode() if wps else None),
                     capture_output=True,
-                    timeout=36 if self.retry else 28,
+                    timeout=36 if self.retry or attempt else 28,
                     check=False,
                 )
                 parts = run.stdout.decode("utf-8", "replace").split("\n")
@@ -266,6 +362,9 @@ class Reader:
                     break
             if run.returncode == 63:
                 raise Unavailable("文件超过大小限制")
+            if run.returncode == 28 and len(parts) == 5:
+                if stage := timeout_stage(parts[4]):
+                    raise Unavailable(f"下载失败（curl 28，{stage}）")
             if run.returncode:
                 raise Unavailable(f"下载失败（curl {run.returncode}）")
             if code in {"301", "302", "303", "307", "308"} and redirect:

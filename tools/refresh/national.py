@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import os
 import sys
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -11,6 +12,7 @@ from threading import BoundedSemaphore
 from urllib.parse import urlsplit
 
 from actions_index import ReportError, actions_index, check_feeds
+from assistance import CODES, accept, offer
 from decisions import apply_decisions
 from http_source import Reader
 from public_report import failure_class, gap_summary, publish, read_previous
@@ -27,6 +29,7 @@ NATIONAL = ROOT / "var" / "national"
 TRANSIENT = frozenset(
     {
         "域名解析",
+        "同站超时暂缓",
         "curl 6",
         "curl 7",
         "curl 28",
@@ -81,6 +84,7 @@ def collect(
     offline=False,
     images=False,
     retry_timeouts=True,
+    secondary_dns=False,
     root=NATIONAL,
 ):
     root.mkdir(parents=True, exist_ok=True)
@@ -98,7 +102,7 @@ def collect(
 
     def worker(group, *, retry=False):
         # Do not share response bodies or mutable state between domain workers.
-        reader = Reader(root / "cache", offline, feeds=FEEDS, retry=retry)
+        reader = Reader(root / "cache", offline, feeds=FEEDS, retry=retry, secondary_dns=secondary_dns)
         local = dict(pages=state["pages"].copy(), files=state["files"].copy())
         return scan(
             reader,
@@ -113,6 +117,7 @@ def collect(
             images,
             partial=True,
             image_quota=image_quota,
+            defer_outages=retry_timeouts and not retry and not offline,
         )
 
     summary = dict(
@@ -219,6 +224,9 @@ def main(argv=None):
     )
     parser.add_argument("--no-retry", action="store_true", help="不补查暂时无法访问的目录")
     parser.add_argument("--offline", action="store_true", help="本地快照回放，不访问网络")
+    ci = parser.add_mutually_exclusive_group()
+    ci.add_argument("--offer", action="store_true", help="仅在辅助任务中生成栏目汇总")
+    ci.add_argument("--with-assist", action="store_true", help="接收本轮辅助任务的栏目汇总")
     parser.add_argument(
         "--strict", action="store_true", help="任一访问、解析异常或覆盖范围缺口均以非零状态退出"
     )
@@ -233,6 +241,19 @@ def main(argv=None):
         help="通过 gh 校验并读取最近一次成功的全国报告，或指定运行编号",
     )
     args = parser.parse_args(argv)
+    if (args.offer or args.with_assist) and (
+        args.feed
+        or args.replay
+        or args.gaps
+        or args.offline
+        or args.from_actions is not None
+        or args.images
+        or args.strict
+        or not os.environ.get("GITHUB_OUTPUT")
+    ):
+        parser.error("辅助采集仅适用于 Actions 全国在线核对")
+    if args.offer:
+        args.feed = list(CODES)
     if args.from_actions is not None:
         try:
             args.replay = actions_index(args.from_actions, NATIONAL / "github", args.offline)
@@ -257,6 +278,12 @@ def main(argv=None):
     if not feeds and args.gaps:
         print("索引中没有访问或解析异常的栏目，不访问监管网站。此前补查目录保持原样。")
         return 0
+    assisted = {}
+    if args.with_assist:
+        assisted = accept(os.environ.pop("COVERAGE_ASSIST", ""), options)
+        if not assisted:
+            print("未取得同一窗口的可用辅助汇总，主任务照常采集全部栏目。")
+        feeds = {k: f for k, f in feeds.items() if k not in assisted}
     report = collect(
         load_catalog(),
         feeds,
@@ -265,9 +292,16 @@ def main(argv=None):
         offline=args.offline,
         images=args.images,
         retry_timeouts=not args.no_retry,
+        secondary_dns=args.offer,
     )
+    if args.offer:
+        value = offer(report, options)
+        with Path(os.environ["GITHUB_OUTPUT"]).open("a", encoding="utf-8") as file:
+            print("coverage=" + value, file=file)
+        print(f"辅助任务交接 {len(accept(value, options))}/{len(feeds)} 个栏目。")
+        return 0
     write_run(NATIONAL, report)
-    public = publish(report, options, output, previous)
+    public = publish(report, options, output, previous, assisted=assisted)
     print("公开汇总", output / "summary.md")
     if args.gaps:
         comparison = gap_summary(original, public)
@@ -275,8 +309,8 @@ def main(argv=None):
         print(comparison.splitlines()[2], "详见", output / "combined.md")
     c = public["counts"]
     print(f"目录可读 {c['read']}/{c['targets']}，省级行政区 {c['regions_read']}/{c['regions']}。")
-    if c["read"] == 0 or (
-        c["notices"] == 0 and any(f["selected"] for f in report["feeds"]) and report["errors"]
+    if c["read"] == len(assisted) or (
+        not report["notices"] and any(f["selected"] for f in report["feeds"]) and report["errors"]
     ):
         return 2
     if args.strict and (
