@@ -12,7 +12,7 @@ from threading import BoundedSemaphore
 from urllib.parse import urlsplit
 
 from actions_index import ReportError, actions_index, check_feeds
-from assistance import CODES, accept, offer
+from assistance import CODES, accept, combine, offer
 from decisions import apply_decisions
 from http_source import Reader
 from public_report import failure_class, gap_summary, publish, read_previous
@@ -94,6 +94,15 @@ def repair_partial(report, reader, visit):
         if feed["code"] in repaired:
             feed["repaired"] = True
     return replacement
+
+
+def retry_codes(report):
+    """Only transient holes go to the second Linux job, never an HTTP denial."""
+    errors = defaultdict(set)
+    for error in report["errors"]:
+        reason = failure_class(error) if error["message"] != "TimeoutExpired" else "curl 28"
+        errors[error["feed"]].add(reason)
+    return [code for code in CODES if errors[code] and errors[code] <= TRANSIENT]
 
 
 def collect(
@@ -283,7 +292,10 @@ def main(argv=None):
     ):
         parser.error("辅助采集仅适用于 Actions 全国在线核对")
     if args.offer:
-        args.feed = list(CODES)
+        requested = os.environ.pop("RETRY_CODES", "")
+        args.feed = [code for code in CODES if not requested or code in requested.split(",")]
+        if not args.feed:
+            parser.error("未指定可重试的辅助栏目")
     if args.from_actions is not None:
         try:
             args.replay = actions_index(args.from_actions, NATIONAL / "github", args.offline)
@@ -310,7 +322,9 @@ def main(argv=None):
         return 0
     assisted = {}
     if args.with_assist:
-        assisted = accept(os.environ.pop("COVERAGE_ASSIST", ""), options)
+        assisted = combine(
+            os.environ.pop("COVERAGE_ASSIST", ""), os.environ.pop("COVERAGE_BACKUP", ""), options
+        )
         if not assisted:
             print("未取得同一窗口的可用辅助汇总，主任务照常采集全部栏目。")
         feeds = {k: f for k, f in feeds.items() if k not in assisted}
@@ -328,7 +342,14 @@ def main(argv=None):
         value = offer(report, options)
         with Path(os.environ["GITHUB_OUTPUT"]).open("a", encoding="utf-8") as file:
             print("coverage=" + value, file=file)
+            print("retry=" + (",".join(retry_codes(report)) or "none"), file=file)
         print(f"辅助任务交接 {len(accept(value, options))}/{len(feeds)} 个栏目。")
+        for row in report["feeds"]:
+            code = row["code"]
+            failures = sorted({failure_class(e) for e in report["errors"] if e["feed"] == code})
+            print(
+                f"{code} 目录 {row['pages_read']} 页，选中 {row['selected']} 篇。{'、'.join(failures)}"
+            )
         return 0
     write_run(NATIONAL, report)
     public = publish(report, options, output, previous, assisted=assisted)

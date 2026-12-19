@@ -9,7 +9,7 @@ from refresh import FEEDS
 
 # Independent publishers, with observed successes on Ubuntu when macOS timed out.
 # Do not split a publisher between the two jobs or send raw evidence via Actions.
-HOSTS = SECONDARY_DNS | {"www.jms.gov.cn", "www.xihaian.gov.cn"}
+HOSTS = SECONDARY_DNS | {"www.jms.gov.cn", "www.xihaian.gov.cn", "www.hbqj.gov.cn", "www.tianmen.gov.cn"}
 CODES = tuple(k for k, f in FEEDS.items() if urlsplit(f["url"]).hostname in HOSTS)
 MAX_BYTES = 60_000
 COUNTERS = frozenset(
@@ -84,3 +84,8 @@ def accept(value, options):
     except (KeyError, TypeError, ValueError, RecursionError):
         pass
     return {}
+
+
+def combine(primary, backup, options):
+    """An unavailable backup cannot invalidate the first runner's successful feeds."""
+    return accept(backup, options) | accept(primary, options)

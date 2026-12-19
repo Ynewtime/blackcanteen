@@ -14,7 +14,7 @@ from openpyxl import Workbook
 
 from assistance import CODES, MAX_BYTES, accept, offer
 from http_source import Reader, Unavailable, digest, resolve_directory, timeout_stage
-from national import retry_directories
+from national import repair_partial, retry_directories
 from pages import article_path, discover
 from public_report import projection
 from reconcile import Catalog
@@ -201,6 +201,23 @@ class Connectivity(unittest.TestCase):
         ]:
             self.assertEqual(timeout_stage(timing), result)
 
+    def test_partial_repairs_preserve_successful_documents(self):
+        reader = Mock()
+        saved = dict(feeds=[dict(code="bj", pages_read=1)], notices=[dict(url="one")], errors=[])
+        partial = saved | dict(errors=[dict(stage="公告", feed="bj", message="curl 28")])
+        visit = Mock(return_value=saved | dict(notices=[dict(url="two")]))
+        self.assertIs(repair_partial(partial, reader, visit), partial)
+        visit.return_value = deepcopy(saved)
+        visit.return_value["notices"].append(dict(url="two"))
+        result = repair_partial(partial, reader, visit)
+        self.assertTrue(result["feeds"][0]["repaired"])
+        self.assertEqual(len(result["notices"]), 2)
+        for reason in ("HTTP 403", "HTTP 420", "curl 60", "目录未识别到公告"):
+            blocked = saved | dict(errors=[dict(stage="目录", feed="bj", message=reason)])
+            visit.reset_mock()
+            self.assertIs(repair_partial(blocked, reader, visit), blocked)
+            visit.assert_not_called()
+
     def test_skip_only_after_two_connection_failures_and_revisit_after_recovery(self):
         feeds = {k: FEEDS[k] for k in ("cq", "cq-bb", "cq-bn", "cq-yc")}
         reader = Mock(offline=False)
@@ -238,6 +255,28 @@ class Connectivity(unittest.TestCase):
 
 
 class NewDirectories(unittest.TestCase):
+    def test_dongguan_topic_and_date_are_bound_to_the_current_item(self):
+        value = (
+            '<div class="sjtp"><a href="content/post_1.html"></a>'
+            f'<div class="tt"><a href="content/post_1.html">{TITLE}</a></div>'
+            '<span class="time">2026-12-02</span><a href="index.html">通知公告</a></div>'
+            '<div class="sjtp"><div class="tt"><a href="content/post_2.html">某区纺织用品抽检公告通报</a>'
+            '</div><span class="time">2026-12-05</span></div>'
+        )
+        hits, _ = discover(doc(value, FEEDS["gd-hj"]["url"]))
+        self.assertEqual([i["listed"] for i in hits], ["2026-12-02"])
+        value = f'<div class="list_div"><a href="content/post_3.html">{TITLE}</a><div>发布时间：2026-12-06</div></div>'
+        hits, _ = discover(doc(value, FEEDS["gd-hm"]["url"]))
+        self.assertEqual(hits[0]["listed"], "2026-12-06")
+
+    def test_numbered_subdirectory_on_one_publisher_only(self):
+        base = FEEDS["nm-xlh"]["url"]
+        path = "2026121812174912325/index.html"
+        self.assertTrue(article_path(base, base + path))
+        self.assertFalse(article_path(base, base + "other/" + path))
+        self.assertFalse(article_path(base, base + "202612/index.html"))
+        self.assertFalse(article_path(base, base + path + "?id=4"))
+
     def test_qianjiang_full_disclosure_tree_is_scoped(self):
         directory = FEEDS["hb-qj"]["url"]
         u = directory.replace(".cn/", ".cn/xxgk/xxgkml/szfbmxxgkml/") + "202612/t20261219_123456.html"
@@ -258,6 +297,17 @@ class NewDirectories(unittest.TestCase):
 
 
 class OfficialTables(unittest.TestCase):
+    def test_zengcheng_verdict_does_not_turn_passes_into_holds(self):
+        rows = [
+            ["被抽样单位", "产品名称", "不合格项目", "综合判定"],
+            ["样例商家", "样品甲", "项目甲", "不合格"],
+            ["样例商家", "样品乙", "", "合格"],
+            ["样例商家", "样品丙", "项目乙", "合格"],
+        ]
+        found, counts = extract("Sheet1", rows, "抽检信息")
+        self.assertEqual(counts, dict(hold=1, candidate=1, **{"pass": 1}))
+        self.assertEqual(found[0]["food"], "样品甲")
+
     def matrix(self, *, labelled=True, complete=True):
         book = Workbook()
         sheet = book.active
