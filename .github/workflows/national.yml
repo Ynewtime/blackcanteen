@@ -2,142 +2,30 @@ name: 全国食品抽检通报核对
 
 on:
   workflow_dispatch:
-    inputs:
-      platform:
-        description: 采集环境（用于比较网站可达性）
-        type: choice
-        required: true
-        default: macos-15
-        options: [macos-15, ubuntu-24.04]
-      days:
-        description: 近几天（含北京时间今天）
-        type: choice
-        required: true
-        default: '15'
-        options: ['7', '15', '30', '60']
-      pages:
-        description: 每栏最多目录页数
-        type: choice
-        required: true
-        default: '2'
-        options: ['1', '2', '3']
-      limit:
-        description: 每栏最多读取的通报数
-        type: choice
-        required: true
-        default: '24'
-        options: ['6', '12', '24', '36']
 
 permissions:
   contents: read
-  actions: read
-
-concurrency:
-  group: food-notices-${{ github.ref }}
-  cancel-in-progress: false
-
-env:
-  UV_PYTHON: '3.12'
-  PYTHONUTF8: '1'
-  DAYS: ${{ inputs.days || '15' }}
-  PAGES: ${{ inputs.pages || '2' }}
-  LIMIT: ${{ inputs.limit || '24' }}
 
 jobs:
-  assist:
-    if: github.ref == 'refs/heads/validation/catalog-read-20261219' && inputs.platform != 'ubuntu-24.04'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    continue-on-error: true
-    outputs:
-      coverage: ${{ steps.assist.outputs.coverage }}
+  check:
+    if: github.ref == 'refs/heads/validation/catalog-read-20261219'
+    runs-on: ${{ matrix.system }}
+    strategy:
+      max-parallel: 3
+      fail-fast: false
+      matrix:
+        system: [ubuntu-24.04, ubuntu-24.04-arm, macos-15]
+    timeout-minutes: 8
     steps:
-      - name: 读取正式库和栏目清单
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
-          node-version-file: .nvmrc
-          package-manager-cache: false
-
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+          python-version: '3.12'
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
         with:
           version: '0.14.0'
           enable-cache: false
-
-      - name: 在 Ubuntu 读取有互补效果的栏目
-        id: assist
-        run: npm run data:national -- --offer --days "$DAYS" --pages "$PAGES" --limit "$LIMIT"
-
-  inspect:
-    needs: assist
-    if: "!cancelled() && github.ref == 'refs/heads/validation/catalog-read-20261219'"
-    runs-on: ${{ inputs.platform == 'ubuntu-24.04' && 'ubuntu-24.04' || 'macos-15' }}
-    timeout-minutes: 40
-    steps:
-      - name: 读取正式库和栏目清单
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: .nvmrc
-          package-manager-cache: false
-
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-        with:
-          version: '0.14.0'
-          enable-cache: false
-
-      - name: 按锁文件安装并测试采集器
-        run: npm run data:test
-
-      - name: 读取上次成功运行的公开索引
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          previous=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow national.yml --branch main \
-            --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty')
-          if [[ "$previous" =~ ^[0-9]+$ ]]; then
-            if ! gh run download "$previous" --repo "$GITHUB_REPOSITORY" --name public-coverage --dir "$RUNNER_TEMP/prior"; then
-              echo "::warning::上轮公开索引不可用，本次重新建立基准"
-            fi
-          fi
-
-      - name: 从登记的政府栏目读取通报并比对
-        env:
-          COVERAGE_ASSIST: ${{ needs.assist.outputs.coverage }}
-          UV_OFFLINE: '1'
-        run: |
-          args=()
-          if [[ "$RUNNER_OS" == macOS ]]; then
-            args+=(--with-assist)
-          fi
-          if [[ -f "$RUNNER_TEMP/prior/coverage.json" ]]; then
-            args+=(--baseline "$RUNNER_TEMP/prior/coverage.json")
-          fi
-          npm run data:national -- --days "$DAYS" --pages "$PAGES" --limit "$LIMIT" "${args[@]}"
-
-      - name: 记录覆盖缺口
-        if: always() && hashFiles('var/national/public/summary.md') != ''
-        run: |
-          cat var/national/public/summary.md >> "$GITHUB_STEP_SUMMARY"
-          node -e 'const c = require("./var/national/public/coverage.json").counts
-            if (c.supplement_errors) console.log("::warning::补充数据集需要复查，请查看运行摘要。")
-            if (c.unmatched || c.reopened || c.corrections) console.log("::notice::未匹配 " + c.unmatched + " 行，重核 " + c.reopened + " 行，更正或撤回线索 " + c.corrections + " 篇。")
-            if (c.errors || c.skipped || c.stale) console.log("::warning::访问或解析异常 " + c.errors + " 项，达到上限未取 " + c.skipped + " 篇，可能过旧 " + c.stale + " 栏。详见运行摘要。")'
-
-      - name: 只保存汇总表和比对摘要
-        if: always() && hashFiles('var/national/public/coverage.json') != ''
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: public-coverage
-          path: |
-            var/national/public/coverage.json
-            var/national/public/feeds.csv
-            var/national/public/summary.md
-          if-no-files-found: error
-          retention-days: 30
+      - name: 核验登记栏目能否解析出公告
+        run: uv run --locked --project tools/refresh python tools/refresh/check_directory_read.py

@@ -1001,5 +1001,12 @@
     "url": "https://www.dg.gov.cn/zwgk/zfxxgkml/dkz/ywgz/xzzf/",
     "page": "index_{n}.html",
     "second": 2
+  },
+  "gx-gl": {
+    "province": "广西",
+    "level": "市县",
+    "name": "广西桂林",
+    "url": "https://scjdglj.guilin.gov.cn/zfxxgk/jdjc/spaqjdcjjg/",
+    "page": "index_{n}.shtml"
   }
 }
