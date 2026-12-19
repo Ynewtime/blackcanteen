@@ -844,5 +844,162 @@
     "level": "市县",
     "name": "福州长乐",
     "url": "https://www.fzcl.gov.cn/xjwz/zwgk/zfxxgkzdgz/spypaq/spypjg/"
+  },
+  "gd-lw": {
+    "province": "广东",
+    "level": "市县",
+    "name": "广州荔湾",
+    "url": "https://www.lw.gov.cn/zwgkk/zdlyxxgk/spyp/cjxx/",
+    "page": "index_{n}.html",
+    "second": 2
+  },
+  "gd-by": {
+    "province": "广东",
+    "level": "市县",
+    "name": "广州白云",
+    "url": "https://www.by.gov.cn/gzjg/qscjdglj/cjxx/",
+    "page": "index_{n}.html",
+    "second": 2
+  },
+  "gd-hz": {
+    "province": "广东",
+    "level": "市县",
+    "name": "广州海珠",
+    "url": "https://www.haizhu.gov.cn/zwgk/zdlyxxgk/spypaq/cjxx/",
+    "page": "index_{n}.html",
+    "second": 2
+  },
+  "js-sz": {
+    "province": "江苏",
+    "level": "市县",
+    "name": "江苏苏州",
+    "url": "https://www.suzhou.gov.cn/szsrmzf/jgzfxx/xxgkzdly.shtml",
+    "page": "xxgkzdly_{n}.shtml",
+    "second": 2
+  },
+  "sx-qs": {
+    "province": "山西",
+    "level": "市县",
+    "name": "晋城沁水",
+    "url": "https://xxgk.qinshui.gov.cn/xzf/qsscjdglj/fdzdgknr/spyp/gknr_xscjdglj/jdjc_12/"
+  },
+  "fj-lc": {
+    "province": "福建",
+    "name": "龙岩连城",
+    "level": "市县",
+    "url": "https://www.fjlylc.gov.cn/xxgk/zdxxgk/cpzl/",
+    "page": "index_{n}.htm"
+  },
+  "gd-zc": {
+    "province": "广东",
+    "name": "广州增城",
+    "level": "市县",
+    "url": "https://www.zc.gov.cn/gk/zdly/spypxxgk/zlxx/spzlxx/",
+    "page": "index_{n}.html",
+    "second": 2
+  },
+  "gd-ts": {
+    "province": "广东",
+    "name": "江门台山",
+    "level": "市县",
+    "url": "https://www.cnts.gov.cn/zfgzbm/scjdgljzscqj/zwgk/zfxxgkml/tzgg/",
+    "page": "index_{n}.html",
+    "second": 2
+  },
+  "nm-xlh": {
+    "province": "内蒙古",
+    "name": "内蒙古锡林浩特",
+    "level": "市县",
+    "url": "https://www.xilinhaote.gov.cn/xilinhaote/zwgk/zfxxgkzl/fdzdgknr/tzgg/"
+  },
+  "nm-ws": {
+    "province": "内蒙古",
+    "name": "鄂尔多斯乌审旗",
+    "level": "市县",
+    "url": "https://wsq.gov.cn/zwgk/fdzdgknr/scjd/zfjd/"
+  },
+  "nm-kbs": {
+    "province": "内蒙古",
+    "name": "鄂尔多斯康巴什",
+    "level": "市县",
+    "url": "https://kbs.gov.cn/zwgk/xzzfgk/zfajgs/scjdglj/"
+  },
+  "xj-wx": {
+    "province": "新疆",
+    "name": "新疆乌鲁木齐县",
+    "level": "市县",
+    "url": "https://www.wlmqx.gov.cn/wlmqx/c128513/zfxxgk_list.shtml"
+  },
+  "gd-hj": {
+    "province": "广东",
+    "name": "东莞黄江",
+    "level": "市县",
+    "url": "https://www.dg.gov.cn/zwgk/zfxxgkml/hjz21/qt/tzgg/",
+    "page": "index_{n}.html",
+    "second": 2
+  },
+  "gd-sj": {
+    "province": "广东",
+    "name": "东莞石碣",
+    "level": "市县",
+    "url": "https://www.dg.gov.cn/zwgk/zfxxgkml/szz/qt/tzgg/",
+    "page": "index_{n}.html",
+    "second": 2
+  },
+  "gd-sl": {
+    "province": "广东",
+    "name": "东莞石龙",
+    "level": "市县",
+    "url": "https://www.dg.gov.cn/shilong/ztzl/jczwgk/spypjd/",
+    "page": "index_{n}.html",
+    "second": 2
+  },
+  "gd-lb": {
+    "province": "广东",
+    "name": "东莞寮步",
+    "level": "市县",
+    "url": "https://www.dg.gov.cn/liaobu/zwgk/jczwgksxbzml/spjg/",
+    "page": "index_{n}.html",
+    "second": 2
+  },
+  "gd-fg": {
+    "province": "广东",
+    "name": "东莞凤岗",
+    "level": "市县",
+    "url": "https://www.dg.gov.cn/fg/ztzl/jczwgk/spypjd/",
+    "page": "index_{n}.html",
+    "second": 2
+  },
+  "gd-wj": {
+    "province": "广东",
+    "name": "东莞万江",
+    "level": "市县",
+    "url": "https://www.dg.gov.cn/wanjiang/zt/jczwgk/guancheng/zt/jczwgks/qingxi/zwgk/jczwgkss/spypjd/",
+    "page": "index_{n}.html",
+    "second": 2
+  },
+  "gd-hm": {
+    "province": "广东",
+    "name": "东莞虎门",
+    "level": "市县",
+    "url": "https://www.dg.gov.cn/humen/zt/jczwgk/spypjg/",
+    "page": "index_{n}.html",
+    "second": 2
+  },
+  "gd-sp": {
+    "province": "广东",
+    "name": "东莞石排",
+    "level": "市县",
+    "url": "https://www.dg.gov.cn/zwgk/zfxxgkml/spz/qt/tzgg/",
+    "page": "index_{n}.html",
+    "second": 2
+  },
+  "gd-dk": {
+    "province": "广东",
+    "name": "东莞东坑",
+    "level": "市县",
+    "url": "https://www.dg.gov.cn/zwgk/zfxxgkml/dkz/ywgz/xzzf/",
+    "page": "index_{n}.html",
+    "second": 2
   }
 }

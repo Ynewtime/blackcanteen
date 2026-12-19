@@ -8,6 +8,7 @@ from zipfile import ZipFile
 
 import openpyxl
 import xlrd
+from defusedxml.ElementTree import iterparse
 from openpyxl.cell.rich_text import CellRichText
 
 from http_source import Unavailable
@@ -28,13 +29,13 @@ COLUMNS = {
     "sample": r"(?:抽样单?编?号|抽检编号)",
     "maker": r"(?:标称|标识|标示)?(?:食品)?生产(?:单位|企业|者|商)(?:名称)?",
     "supplier": FIELD,
-    "merchant": r"(?:被抽[样检查]|受检|被检)(?:单位|企业)(?:名称)?",
+    "merchant": r"(?:被抽[样检查]|被采样|受检|被检)(?:单位|企业)(?:名称)?",
     "food": r"(?:标称)?(?:样品|食品|产品|食用农产品)名称",
     "purchase_hint": r"(?:进货来源|进货渠道|来源单位|标称生产企业名称[/／]进货来源)(?:名称)?",
     "period": r"(?:标称)?(?:生产|购进|批号|加工|抽样|收货|消毒)(?!企业|单位|厂|者|商|地|地址).*?(?:日期|批号|时间).*|批号",
     "finding": r"不合格(?:检验)?(?:项|参数|指标).*",
-    "judgment": r"(?:复检结论|判定结果|结果判定|抽检结论|检验结论|结论)",
-    "result": r"(?:检验结果|检测结果|检验值|检测值|抽检结果|监督抽检结果)",
+    "judgment": r"(?:复检结论|判定结果|结果判定|综合判定|抽检结论|检验结论|报告结论|结论)",
+    "result": r"(?:检验结果|检测结果|检验值|检测值|实测值|抽检结果|监督抽检结果)",
     "standard": r"(?:标准值|标准要求|标准规定|限量值|标准限量).*",
     "claim": r"(?:明示|标签|标示|产品明示).*?(?:值|要求|标注|指标|规定).*",
     "mark": r"(?:标称|标示)?(?:文字)?商标",
@@ -91,6 +92,72 @@ def field(value):
     )
 
 
+PROJECT_HEADER = (
+    "序号",
+    "标称生产企业名称",
+    "标称生产企业地址",
+    "被抽样单位名称",
+    "被抽样单位地址",
+    "食品名称",
+    "规格型号",
+    "生产日期/批号（或采样日期）",
+    "分类",
+    "细类",
+    "检验机构",
+    "检测项目",
+    "结论",
+)
+
+
+def project_sheet(row):
+    return tuple(map(text, row[:13])) == PROJECT_HEADER
+
+
+def project_identities(rows, spans):
+    """Only Suzhou's per-test layout. Never fill down an ordinary blank cell."""
+    # Every identity column from serial number through laboratory must have the
+    # exact same vertical merge. Reject horizontal, overlapping or partial groups.
+    groups = {}
+    for ref in spans:
+        match = re.fullmatch(r"([A-K])([1-9]\d{0,4}):\1([1-9]\d{0,4})", ref)
+        if not match:
+            return
+        top, bottom = int(match[2]), int(match[3])
+        if not 2 <= top < bottom <= len(rows):
+            return
+        group = groups.setdefault((top, bottom), set())
+        if match[1] in group:
+            return
+        group.add(match[1])
+    previous = 1
+    for (top, bottom), columns in sorted(groups.items()):
+        if top <= previous or columns != set("ABCDEFGHIJK"):
+            return
+        previous = bottom
+    for top, bottom in groups:
+        block = rows[top - 1 : bottom]
+        fields = block[0][:11]
+        if (
+            len(fields) != 11
+            or not fields[0].isdigit()
+            or not fields[3]
+            or not fields[5]
+            or FORMULA in fields
+            or any(cell and cell != fields[i] for row in block for i, cell in enumerate(row[:11]))
+        ):
+            continue
+        for row in block[1:]:
+            if len(row) >= 13 and text(row[12]) == "不合格" and row[11]:
+                row[:11] = fields
+
+
+def xlsx_spans(stream):
+    for _, element in iterparse(stream, events=("end",)):
+        if element.tag == "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}mergeCell":
+            yield element.get("ref", "")
+        element.clear()
+
+
 def sheet_rows(data: bytes):
     """Never execute macros, external links, formulas or extract a ZIP to disk."""
     total = 0
@@ -141,6 +208,17 @@ def sheet_rows(data: bytes):
                     rows.append(
                         [FORMULA if c.data_type == "f" else field(c.value) for c in row[:MAX_COLS]]
                     )
+                if rows and project_sheet(rows[0]):
+                    if inline:
+                        project_identities(rows, (str(r) for r in s.merged_cells.ranges))
+                    else:
+                        # Read merge metadata from this worksheet only. The streaming
+                        # reader doesn't expose it and must not expand untrusted dimensions.
+                        with (
+                            ZipFile(BytesIO(data)) as archive,
+                            archive.open(s._worksheet_path) as stream,
+                        ):
+                            project_identities(rows, xlsx_spans(stream))
                 yield s.title, rows
         finally:
             book.close()
@@ -226,7 +304,9 @@ def finding_parts(value, result="", standard="", claim=""):
             if valid and all(
                 r.lstrip("0123456789.") == s.lstrip("≤≥0123456789.") for r, s in zip(results, limits)
             ):
-                return [[n, r, s, ""] for n, r, s in zip(names, results, limits)], "多项分列，需按原表顺序核对"
+                return [
+                    [n, r, s, ""] for n, r, s in zip(names, results, limits)
+                ], "多项分列，需按原表顺序核对"
         if re.search(r"[；;\n║‖、]|[|]{2}", value):
             return [], "多项目或混合列，需逐项核对"
         return [[value, result, standard, claim]], ""
@@ -410,6 +490,10 @@ def extract(name, rows, caption, held=None):
     idx = max(range(min(15, len(rows))), key=lambda i: score(rows[i]))
     headers = list(map(text, rows[idx]))
     cols = [column(h) for h in headers]
+    by_project = idx == 0 and project_sheet(headers)
+    if "检验值" in headers and "检验结果" in headers and "judgment" not in cols:
+        # A numeric measurement and the verdict have separate columns in Baiyun.
+        cols[headers.index("检验结果")] = "judgment"
     if not {"merchant", "food"}.issubset(cols) or not {"finding", "result", "judgment"}.intersection(
         cols
     ):
@@ -424,7 +508,13 @@ def extract(name, rows, caption, held=None):
         for line in [name, caption, *[text(r[0].splitlines()[0]) for r in rows[:idx] if r and r[0]]]
     )
     for pos, row in enumerate(rows[idx + 1 :], idx + 2):
-        state, entry = isolate(row, cols, headers, fail_only)
+        active = cols
+        if by_project and len(row) >= 13 and text(row[12]) == "不合格":
+            active = cols.copy()
+            active[11] = "finding"
+            if headers[13:15] == ["限值/标准值（含单位）", "检出值（含单位）"]:
+                active[13:15] = ["standard", "result"]
+        state, entry = isolate(row, active, headers, fail_only)
         stats[state] += 1
         if state == "hold" and held is not None:
             content = text("；".join(row))
@@ -437,6 +527,10 @@ def extract(name, rows, caption, held=None):
             )
             held.append({"sheet": name, "row": pos, "reason": reason})
         if entry:
+            if by_project:
+                entry["flags"].append("逐项结论表，需对照合并单元格和原表序号")
+                if len(active) < 15 or active[13:15] != ["standard", "result"]:
+                    entry["flags"].append("数值列表头不全，未推定标准和实测值")
             entry.update(sheet=name, row=pos)
             result.append(entry)
     return result, dict(stats)

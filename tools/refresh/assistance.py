@@ -1,16 +1,20 @@
 """A bounded, URL-free handoff between the two hosted runners for the same run."""
 
 import json
+from urllib.parse import urlsplit
 
+from http_source import SECONDARY_DNS
 from public_report import HEX, ISSUES, aggregate, checked_day
+from refresh import FEEDS
 
 # Independent publishers, with observed successes on Ubuntu when macOS timed out.
 # Do not split a publisher between the two jobs or send raw evidence via Actions.
-CODES = ("gd-dj", "gd-ssl", "hl-jms")
+HOSTS = SECONDARY_DNS | {"www.jms.gov.cn", "www.xihaian.gov.cn"}
+CODES = tuple(k for k, f in FEEDS.items() if urlsplit(f["url"]).hostname in HOSTS)
 MAX_BYTES = 60_000
 COUNTERS = frozenset(
     "notices disposal text_only corrections manual holds passes inline earlier matches unmatched "
-    "reopened found selected skipped pages_read retried recovered".split()
+    "reopened found selected skipped pages_read retried recovered repaired".split()
 )
 
 
@@ -27,6 +31,7 @@ def valid(row, window):
     if not (
         1 <= m["pages_read"] <= window["pages"]
         and m["retried"] == m["recovered"] <= 1
+        and m["repaired"] <= 1
         and m["skipped"] == 0
         and m.get("notices", 0) <= m["selected"] <= min(m["found"], window["limit"])
         and checked_day(row["latest"]) == row["latest"]
@@ -49,13 +54,18 @@ def valid(row, window):
 
 def offer(report, options):
     """Never replace a fresh primary request with stale, partial or failed reads."""
+
+    def encode(rows):
+        return json.dumps(dict(window=options, rows=rows), separators=(",", ":"))
+
     rows = {}
     if not report["offline"]:
-        for code, data in aggregate(report).items():
-            if code in CODES and valid(data, options):
+        # Fit whole feeds in a single bounded job output. A large publisher must
+        # never crowd out all the smaller ones or cause a truncated handoff.
+        for code, data in sorted(aggregate(report).items(), key=lambda pair: len(pair[1]["entries"])):
+            if code in CODES and valid(data, options) and len(encode(rows | {code: data})) <= MAX_BYTES:
                 rows[code] = data
-    value = json.dumps(dict(window=options, rows=rows), separators=(",", ":"))
-    return value if len(value) <= MAX_BYTES else ""
+    return encode(rows)
 
 
 def accept(value, options):

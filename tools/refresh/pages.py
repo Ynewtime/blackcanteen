@@ -27,7 +27,7 @@ def parse_date(value):
 DAY = r"(?<!\d)20\d\d[年./-]\d{1,2}[月./-]\d{1,2}日?(?!\d)"
 TITLE = re.compile(r"不合格|抽检|监督抽样|抽样检验|你点我检|食品.{0,12}风险控制|核查处置")
 IGNORE = re.compile(
-    r"化妆品|药品|药械|工业产品|检验机构招标|意见征集|抽检计划|监督抽查实施细则|招标公告|招聘|处罚裁量|保健食品广告|邀您参与|征集公告|问卷调查|线上投票|陪同抽检|活动预告|水质监测|工程质量|建筑材料|建设工程|活动在.+举办"
+    r"化妆品|药品|药械|工业产品|检验机构招标|意见征集|抽检计划|监督抽查实施细则|招标公告|招聘|处罚裁量|保健食品广告|邀您参与|征集公告|问卷调查|线上投票|陪同抽检|活动预告|水质监测|工程质量|建筑材料|建设工程|活动在.+举办|（合格产品）结果信息查询"
 )
 DISPOSAL = re.compile(r"核查处置|处置情况|行政处罚|风险控制|案件查处|处罚决定")
 CORRECT = re.compile(r"更正|修正|撤销|勘误|补充说明|撤回|复检合格|澄清|声明|复检.{0,5}推翻")
@@ -52,6 +52,17 @@ def link_date(a, url):
     )
     if urlsplit(url).hostname == "www.kaiping.gov.cn" and a.find_parent(class_="text_intercept"):
         context = a.find_parent(class_="text_intercept").parent
+    host = urlsplit(url).hostname
+    if host in {"www.dg.gov.cn", "www.cnts.gov.cn", "www.xilinhaote.gov.cn"}:
+        box = a.find_parent(class_=["list_div", "trBox", "sjtp"])
+        if box and len(box.select("a[href]")) == 1:
+            context = box
+        elif host == "www.dg.gov.cn" and box and a.find_parent(class_="tt"):
+            # Dongguan has an accessibility link, a thumbnail and a column link
+            # alongside a single notice. Use only that notice's time element.
+            if len(box.select(".tt a[href]")) == 1 and len(times := box.select("span.time")) == 1:
+                if day := parse_date(times[0].get_text()):
+                    return day, "目录日期"
     # Hebei publishes both a drafting date and a publication date. Read by heading.
     if context.name == "tr" and (table := context.find_parent("table")):
         header = table.find("tr")
@@ -64,6 +75,10 @@ def link_date(a, url):
     # from a sibling bleed over into the current notice.
     if len(context.select("a[href]")) > 1:
         context = a
+    # A reporting period such as “2024年1-6月” in a title is not a publication date.
+    if urlsplit(url).hostname == "www.lw.gov.cn" and len(times := context.select("span.time")) == 1:
+        if day := parse_date(times[0].get_text()):
+            return day, "目录日期"
     local = re.sub(r"(?<=\d)([年./月-])\s+(?=\d)", r"\1", " ".join(context.stripped_strings))
     days = {parse_date(x) for x in re.findall(DAY, local)}
     if len(days) == 1 and next(iter(days)):
@@ -149,6 +164,16 @@ WEIXIAN = re.compile(
 )
 FOOD = re.compile(r"食品|食用农产品|餐饮|粮食|食用油|肉制品|乳制品|保健食品")
 QIANJIANG = r"sscjgj/zfxxgk/fdzdgknr/gysyjs_34501/spypaq/jdjc/"
+XILIN = "https://www.xilinhaote.gov.cn/xilinhaote/zwgk/zfxxgkzl/fdzdgknr/tzgg/"
+MIXED_SITES = {
+    "www.dg.gov.cn",
+    "www.cnts.gov.cn",
+    "www.xilinhaote.gov.cn",
+    "kbs.gov.cn",
+    "wsq.gov.cn",
+    "www.suzhou.gov.cn",
+    "www.fjlylc.gov.cn",
+}
 
 
 def article_path(directory, url):
@@ -162,6 +187,10 @@ def article_path(directory, url):
         return False
     if WEIXIAN.fullmatch(directory):
         return bool(re.fullmatch(r"/single/269/\d+\.html", parsed.path)) and not parsed.query
+    if directory == XILIN:
+        return bool(re.fullmatch(r"20\d{17}/index\.html", url.removeprefix(XILIN))) and url.startswith(
+            XILIN
+        )
     if DONGJIANG.fullmatch(directory):
         return bool(re.fullmatch(r"/contents/25/\d+\.html", parsed.path)) and not parsed.query
     if SICHUAN.fullmatch(directory):
@@ -203,7 +232,9 @@ def discover(page):
     """Only follow individual notice links under the configured column."""
     dom = soup_of(page.body)
     found, issues = {}, []
-    mixed = any(pattern.fullmatch(page.url) for pattern in (DONGJIANG, SICHUAN, WEIXIAN))
+    mixed = urlsplit(page.url).hostname in MIXED_SITES or any(
+        pattern.fullmatch(page.url) for pattern in (DONGJIANG, SICHUAN, WEIXIAN)
+    )
     dated_rows = set()
     # Static e-government archives can embed an HTML list inside XML CDATA.
     # Extract the anchors only. Do not execute publisher scripts.

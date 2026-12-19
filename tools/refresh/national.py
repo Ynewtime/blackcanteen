@@ -72,6 +72,30 @@ def retry_directories(report, worker, feeds):
             break
 
 
+def repair_partial(report, reader, visit):
+    """Try a few transient holes once, with the successful responses still memoized."""
+    errors = report["errors"]
+    if (
+        not 1 <= len(errors) <= 3
+        or not all(f["pages_read"] for f in report["feeds"])
+        or not all(failure_class(e) in TRANSIENT for e in errors)
+    ):
+        return report
+    reader.retry = True
+    replacement = visit()
+    # Newly visible articles can change a limited selection. Don't discard
+    # previously successful articles, or accept an equally incomplete pass.
+    if replacement["errors"] or {n["url"] for n in report["notices"]} - {
+        n["url"] for n in replacement["notices"]
+    }:
+        return report
+    repaired = {e["feed"] for e in errors}
+    for feed in replacement["feeds"]:
+        if feed["code"] in repaired:
+            feed["repaired"] = True
+    return replacement
+
+
 def collect(
     catalog,
     feeds,
@@ -103,22 +127,28 @@ def collect(
     def worker(group, *, retry=False):
         # Do not share response bodies or mutable state between domain workers.
         reader = Reader(root / "cache", offline, feeds=FEEDS, retry=retry, secondary_dns=secondary_dns)
-        local = dict(pages=state["pages"].copy(), files=state["files"].copy())
-        return scan(
-            reader,
-            catalog,
-            group,
-            [],
-            first,
-            last,
-            limit,
-            local,
-            pages,
-            images,
-            partial=True,
-            image_quota=image_quota,
-            defer_outages=retry_timeouts and not retry and not offline,
-        )
+        can_retry = retry_timeouts and not retry and not offline
+
+        def visit():
+            local = dict(pages=state["pages"].copy(), files=state["files"].copy())
+            return scan(
+                reader,
+                catalog,
+                group,
+                [],
+                first,
+                last,
+                limit,
+                local,
+                pages,
+                images,
+                partial=True,
+                image_quota=image_quota,
+                defer_outages=can_retry,
+            )
+
+        report = visit()
+        return repair_partial(report, reader, visit) if can_retry and not images else report
 
     summary = dict(
         reviewed_on=catalog.reviewed,

@@ -22,6 +22,7 @@ COLUMNS = dict(
     pages_read="目录页数",
     retried="补查目录",
     recovered="补查读到",
+    repaired="补全分页原文或附件",
     latest="可见最新日期",
     found="识别公告",
     selected="选中",
@@ -151,6 +152,7 @@ def aggregate(report):
         for key in ("found", "selected", "skipped", "pages_read"):
             metrics[key] = int(item[key])
         metrics["retried"] = int(bool(item.get("retried")))
+        metrics["repaired"] = int(bool(item.get("repaired")))
         metrics["recovered"] = metrics["retried"] * int(bool(metrics["pages_read"]))
         flags = [label for issue, label in ISSUES.items() if issue in item["issues"]]
         flags.extend(sorted(errors[code]))
@@ -216,6 +218,7 @@ def projection(report, options, previous=None, *, assisted=None):
             "notices",
             "retried",
             "recovered",
+            "repaired",
             "disposal",
             "first_seen",
             "changes",
@@ -274,7 +277,8 @@ def markdown(public):
         "",
         f"- 读到 **{c['read']} / {c['targets']}** 个栏目，含总局 {c['national_read']} 个。"
         f"省级行政区读到 {c['regions_read']} / {c['regions']} 个，{c['regions_with_notices']} 个读到适用公告。",
-        f"- 对 {c['retried']} 个暂时无法访问的目录做了补查，其中 {c['recovered']} 个恢复。",
+        f"- 对 {c['retried']} 个暂时无法访问的目录做了补查，其中 {c['recovered']} 个恢复。"
+        f"另有 {c.get('repaired', 0)} 个栏目补齐了分页、原文或附件。",
         f"- {missing}{c['stale']} 个栏目最新日期超过 60 天。"
         f"共 {c['errors']} 项访问或解析异常，{c['skipped']} 篇因单栏上限未读取。",
         f"- 读到 **{c['notices']}** 篇公告，其中核查处置 {c['disposal']} 篇，更正或撤回线索 {c['corrections']} 篇。",
