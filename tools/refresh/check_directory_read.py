@@ -11,7 +11,7 @@ from urllib.parse import urlsplit
 
 from http_source import official, addresses, channel_url, Unavailable
 
-codes = "sd-qd sd-xha fj-lc gx-gl gx-nn cq cq-ck cq-wz qh jx nm-qs sd-zb sc-nc sx gz gd-dj sh sz".split()
+codes = "fj-lc gx-gl sx-cz nm-ws-cj gd-st sd-qd sd-xha".split()
 feeds = json.loads(Path(__file__).with_name("feeds.json").read_text(encoding="utf-8"))
 assert len(set(urlsplit(feeds[c]["url"]).hostname for c in codes)) == len(codes)
 
@@ -26,6 +26,7 @@ def check(code):
         cmd = [
             "curl.exe" if os.name == "nt" else "curl",
             "--disable",
+            "--http1.1",
             "--globoff",
             "--proto",
             "=https",

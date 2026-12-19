@@ -1008,5 +1008,26 @@
     "name": "广西桂林",
     "url": "https://scjdglj.guilin.gov.cn/zfxxgk/jdjc/spaqjdcjjg/",
     "page": "index_{n}.shtml"
+  },
+  "nm-ws-cj": {
+    "province": "内蒙古",
+    "name": "乌审旗食品抽检",
+    "level": "市县",
+    "url": "https://wsq.gov.cn/zwgk/fdzdgknr/scjd/spaq/"
+  },
+  "sx-cz": {
+    "province": "山西",
+    "name": "山西长治",
+    "level": "市县",
+    "url": "https://www.changzhi.gov.cn/xxgkml/zfxxgkml/szfgzbm/czsscjdglj/czsrmzf/spjdcjxx/",
+    "page": "index_{n}.shtml"
+  },
+  "gd-st": {
+    "province": "广东",
+    "name": "广东汕头",
+    "level": "市县",
+    "url": "https://www.shantou.gov.cn/cnst/zdly/spypaqxxgk/",
+    "page": "index_{n}.html",
+    "second": 2
   }
 }

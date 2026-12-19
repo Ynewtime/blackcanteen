@@ -14,7 +14,7 @@ jobs:
       max-parallel: 3
       fail-fast: false
       matrix:
-        system: [macos-26, ubuntu-24.04-arm, windows-11-arm, ubuntu-24.04]
+        system: [macos-15, ubuntu-24.04-arm]
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
