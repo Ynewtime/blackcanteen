@@ -55,7 +55,7 @@ function Credits() {
       <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer"> © OpenStreetMap contributors</a>，
       区划图形数据按 <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener noreferrer">ODbL 1.0</a> 提供。
       {offline ? <pre>{JSON.parse(document.getElementById('atlas-notices')?.textContent || '""')}</pre> :
-        <a href="/atlas/NOTICE.txt" target="_blank" rel="noopener noreferrer">数据下载与署名</a>}</p>
+        <a href={import.meta.env.BASE_URL + 'atlas/NOTICE.txt'} target="_blank" rel="noopener noreferrer">数据下载与署名</a>}</p>
   </details>
 }
 

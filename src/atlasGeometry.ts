@@ -14,7 +14,7 @@ function file(key:string):Promise<Bundle> {
   const work = (async()=>{
     const embedded = document.getElementById('atlas-'+key)
     if (embedded?.textContent) return JSON.parse(embedded.textContent) as Bundle
-    const data=await fetch('/atlas/'+key+'.json')
+    const data=await fetch(import.meta.env.BASE_URL + 'atlas/' + key + '.json')
     if (!data.ok) throw Error('地图 '+key+' 加载异常')
     return await data.json() as Bundle
   })()

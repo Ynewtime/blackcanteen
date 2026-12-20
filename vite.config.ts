@@ -6,6 +6,7 @@ import * as downstream from './src/data/downstream/legacy.ts'
 import { serializeCatalog } from './scripts/serializeCatalog.ts'
 
 export default defineConfig({
+  base: process.env.VITE_BASE || '/',
   // Project-local working papers must not be served by the development server.
   // An explicit deny replaces the defaults, so retain Vite's protected filenames.
   server: {

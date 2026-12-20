@@ -29,7 +29,7 @@ function About({grades}:{grades?:boolean}) {
   const download=()=>downloadCsv(csvText(projectRows(rows)), '黑食堂-逐项检验结果与健康影响-'+reviewedOn+'.csv')
   return <Modal className="data-notes" title="数据说明" close={close} footer={<>
     {import.meta.env.PROD && location.protocol !== 'file:' &&
-      <a className="secondary offline-button" href="/blackcanteen.html" download="黑食堂.html"><Download size={16} />下载离线版</a>}
+      <a className="secondary offline-button" href={import.meta.env.BASE_URL + 'blackcanteen.html'} download="黑食堂.html"><Download size={16} />下载离线版</a>}
     <button className="secondary" onClick={close}>知道了</button>
   </>}>
     <div className="about-intro">

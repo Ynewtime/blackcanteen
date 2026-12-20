@@ -263,7 +263,7 @@ export function Home() {
               onClick={() => { userTab.current = false; setFilters(initialFilters); changeSearch(q); jump() }}>{q}</button>)}
           </div>
         </div>
-        <img className="hero-art" src="/trace.webp" alt="" width="1440" height="553" />
+        <img className="hero-art" src={import.meta.env.BASE_URL + 'trace.webp'} alt="" width="1440" height="553" />
       </div>
     </section>
     <section className={'container directory library' + (visual ? ' trace-wide' : '')} ref={results} aria-label="食品供应链查询结果">

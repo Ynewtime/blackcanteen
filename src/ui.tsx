@@ -47,7 +47,7 @@ export function OutletArt() {
 export function Wordmark() {
   const { go } = useApp()
   return <button className="wordmark" onClick={() => go('home')} aria-label="黑食堂首页">
-    <img src="/mark.svg" width="43" height="42" alt="" />
+    <img src={import.meta.env.BASE_URL + 'mark.svg'} width="43" height="42" alt="" />
     <span>黑食堂</span>
   </button>
 }
