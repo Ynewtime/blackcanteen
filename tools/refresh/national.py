@@ -319,7 +319,7 @@ def main(argv=None):
         offline=args.offline,
         images=args.images,
         retry_timeouts=not args.no_retry,
-        secondary_dns=args.offer,
+        secondary_dns=args.offer or args.with_assist,
     )
     if args.offer:
         value = offer(report, options)

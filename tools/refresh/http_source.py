@@ -160,7 +160,7 @@ def addresses(host: str, configured=False):
 
 
 # Only these registered, public directories intermittently fail system DNS on
-# the secondary runner. Never send article URLs or attachment hosts to a resolver.
+# hosted runners. Never send article URLs or arbitrary attachment hosts to a resolver.
 SECONDARY_DNS = frozenset({"www.dg.gov.cn", "ssl.dg.gov.cn"})
 
 
@@ -257,22 +257,27 @@ class Reader:
         self.hosts = {urlsplit(f["url"]).hostname for f in (feeds or {}).values()}
         root.mkdir(parents=True, exist_ok=True)
 
-    def resolve(self, host):
+    def resolve(self, host, *, connect_timeout=False):
         if host in self.resolved:
             return self.resolved[host]
+        fallback = self.secondary_dns and host in self.hosts and host in SECONDARY_DNS
         try:
-            return addresses(host, host in self.hosts)
+            system = addresses(host, host in self.hosts)
         except Unavailable as exc:
-            if (
-                not self.secondary_dns
-                or host not in self.hosts
-                or host not in SECONDARY_DNS
-                or str(exc) != "域名解析失败"
-            ):
+            if not fallback or str(exc) != "域名解析失败":
                 raise
-            # The pin affects DNS only. HTTPS host, SNI and certificate verification stay intact.
+            system = ""
+        if system and not (connect_timeout and fallback):
+            return system
+        # This is still the same HTTPS request. An unsuccessful second
+        # resolver must not suppress an available, valid system answer.
+        try:
             self.resolved[host] = resolve_directory(host)
-            return self.resolved[host]
+        except Unavailable:
+            if not system:
+                raise
+            self.resolved[host] = system
+        return self.resolved[host]
 
     def read(self, url: str, *, sheet=False, hops=0, wps=None) -> Document:
         url = official(url)
@@ -338,11 +343,13 @@ class Reader:
                             "--header",
                             ("If-None-Match" if name == "ETag" else "If-Modified-Since") + ": " + value,
                         ]
+            connect_timeout = False
             for attempt in range(1 if self.retry else 2):
                 time.sleep(max(0, self.last.get(host, 0) + (1.2 if attempt else 0.6) - time.monotonic()))
                 self.last[host] = time.monotonic()
                 if attempt:
-                    args[args.index("--resolve") + 1] = f"{host}:443:" + self.resolve(host)
+                    address = self.resolve(host, connect_timeout=connect_timeout)
+                    args[args.index("--resolve") + 1] = f"{host}:443:{address}"
                     if self.memo:
                         # A working publisher may still have a slow second page or large attachment.
                         args[args.index("--max-time") + 1] = "30"
@@ -354,8 +361,14 @@ class Reader:
                     timeout=36 if self.retry or attempt else 28,
                     check=False,
                 )
-                parts = run.stdout.decode("utf-8", "replace").split("\n")
+                parts = run.stdout.decode("utf-8", "replace").replace("\r\n", "\n").split("\n")
                 code, redirect, etag, modified = (parts + [""] * 4)[:4]
+                connect_timeout = (
+                    run.returncode == 28
+                    and code == "000"
+                    and len(parts) == 5
+                    and timeout_stage(parts[4]) == "TCP 连接超时"
+                )
                 if run.returncode in {60, 63} or (
                     not run.returncode and code not in {"500", "502", "503", "504"}
                 ):
