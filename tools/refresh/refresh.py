@@ -68,6 +68,8 @@ def get_item(reader, state, notice, ref, images=False, downloads=None):
         if not downloads or ref["url"] not in downloads:
             raise Unavailable("需要直接核对公告下载入口")
         doc = reader.read(ref["url"], sheet=True, wps=downloads[ref["url"]])
+    elif notice.get("url") and urlsplit(ref["url"]).hostname == "scjg.linyi.gov.cn":
+        doc = reader.read(ref["url"], sheet=True, referer=notice["url"])
     else:
         doc = reader.read(ref["url"], sheet=True)
     ref.update(sha256=doc.sha256, mode=doc.mode)

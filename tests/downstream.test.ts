@@ -4,19 +4,20 @@ import { counts as snapshot } from './baseline.ts'
 import { serializeCatalog } from '../scripts/serializeCatalog.ts'
 import * as samples from '../src/data/index.ts'
 import * as business from '../src/data/downstream/index.ts'
-import { reviewedOn, suppliers } from '../src/data/index.ts'
+import { reviewedOn } from '../src/data/index.ts'
 import { reviews, supplies } from '../src/data/downstream/index.ts'
 import { activeCount, byUpstream, countBuyers, covered, defaultDirectory, directoryCsv, directoryHash,
   directoryRows, directoryReviews, groupSupplies, parseDirectory, relationships, reviewsCsv, statusAt, whenLabel,
   type DirectoryFilter } from '../src/downstream.ts'
 import { csvText } from '../src/merchantCsv.ts'
-import { entities, outlets } from '../src/catalog.ts'
+import { entities, outlets, upstreamSuppliers } from '../src/catalog.ts'
 
 const select = (filter: Partial<DirectoryFilter>) => directoryRows({ ...defaultDirectory, scope:'all', ...filter }).filtered
 
 test('the dated supplier audit covers all sampled upstream entities, including negative findings', () => {
-  assert.equal(reviews.length, snapshot.suppliers)
-  assert.deepEqual(reviews.map(c => c.id), suppliers.map(s => s.id))
+  assert.equal(reviews.length, upstreamSuppliers.length)
+  assert.ok(reviews.length >= snapshot.suppliers)
+  assert.deepEqual(reviews.map(c => c.id), upstreamSuppliers.map(s => s.id))
   assert.equal(covered, snapshot.known)
   assert.equal(relationships.length, snapshot.all)
   assert.equal(countBuyers(relationships), snapshot.buyers)
@@ -29,7 +30,7 @@ test('the dated supplier audit covers all sampled upstream entities, including n
   }
   assert.equal(select({ supplier: 'qiming' }).length, 0)
   assert.equal(select({ q: '大福来' }).length, 0)
-  assert.equal(outlets.size, snapshot.shops)
+  assert.ok(outlets.size >= snapshot.shops)
   assert.ok(![...entities.values()].some(e => e.name === '海底捞'))
   assert.doesNotMatch(JSON.stringify(supplies), /抽检合格|深圳大福来|DBJ26440300003772161|黑胡椒粉/)
 })
@@ -58,7 +59,7 @@ test('all downstream facts have auditable locators, with no date substitution or
   // Only a specifically verified date can make a current row.
   const verified = { ...fresh, state: 'current' as const, activeOn: reviewedOn }
   assert.equal(statusAt(verified, reviewedOn), 'current')
-  assert.equal(statusAt(verified, '2026-12-19'), 'recent')
+  assert.equal(statusAt(verified, '2026-12-24'), 'recent')
   assert.equal(statusAt({ ...verified, activeOn: undefined }, reviewedOn), 'recent')
   assert.equal(groupSupplies([fresh, supplies[0]])[0].latest.when, reviewedOn)
 })
@@ -117,7 +118,7 @@ test('search, area, type, status, sorting and links preserve scope', () => {
   assert.ok(select({region:'unknown'}).every(r => !r.latest.place))
   assert.equal(select({q:'海底捞',region:'上海'}).length,0)
   assert.equal(select({sort:'published'})[0].latest.refs[0].date, '2026-12-17')
-  assert.equal(directoryReviews('', 'missing','all').length, snapshot.suppliers-snapshot.known)
+  assert.equal(directoryReviews('', 'missing','all').length, upstreamSuppliers.length - snapshot.known)
   assert.equal(directoryReviews('', 'known','all').length, snapshot.known)
   assert.equal(directoryReviews('巧耕', 'missing','all').length, 0)
   assert.equal(parseDirectory(directoryHash({view:'reviews', coverage:'known'}))?.coverage,'known')

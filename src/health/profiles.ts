@@ -131,7 +131,7 @@ const pesticide = (...refs:ReferenceId[])=>note('caution','exposure','关注长�
   '风险与农药种类、食用量、体重和摄入频率有关。少量残留通常不会造成急性中毒，仅凭超出限量无法推断具体症状。',...refs,'dose')
 register('噻虫胺 噻虫嗪',note('caution','exposure','关注长期摄入量','需留意长期摄入，少量残留通常不致急性中毒',
   '这是新烟碱类杀虫剂。需要关注的是反复食用残留量偏高的食品。通报没有个人摄入量，无法据此预测哪种症状会发生。','neo','dose'))
-register('乐果 乙酰甲胺磷 倍硫磷 毒死蜱 氧乐果 氯唑磷 水胺硫磷 甲拌磷 甲胺磷 辛硫磷',note('serious','toxic','大量摄入可致恶心多汗','大量摄入可引起恶心、多汗，重症可呼吸困难',
+register('乐果 乙酰甲胺磷 倍硫磷 毒死蜱 氧乐果 氯唑磷 水胺硫磷 甲拌磷 甲胺磷 辛硫磷 丙溴磷',note('serious','toxic','大量摄入可致恶心多汗','大量摄入可引起恶心、多汗，重症可呼吸困难',
   '这是有机磷类农药。急性中毒时可出现头晕、流涎、呕吐等，严重时呼吸困难。样品残留超限不能证明达到了中毒剂量。','phosphate','methamidophos','dose'))
 register('克百威',note('serious','poison','中毒可致呕吐、多汗','中毒可致呕吐、多汗、视物模糊',
   '克百威是一种高毒杀虫剂。在足以中毒的剂量下，还可能出现头痛、乏力、流口水等。若怀疑中毒请立即就医。','carb','dose'))
@@ -145,7 +145,7 @@ register('多菌灵',pesticide('fungi'))
 register('咪鲜胺和咪鲜胺锰盐',pesticide('prochloraz'))
 register('吡唑醚菌酯',pesticide('pyraclostrobin'))
 register('草甘膦',pesticide('glyphosate'))
-register('氯氟氰菊酯和高效氯氟氰菊酯',pesticide('pyreth'))
+register('氯氟氰菊酯和高效氯氟氰菊酯 溴氰菊酯',pesticide('pyreth'))
 register('氯氰菊酯和高效氯氰菊酯',note('caution','dose','大量摄入可致头晕恶心','大量摄入可引起头晕、恶心、呕吐',
   '这类拟除虫菊酯在中毒剂量下可影响神经系统。残留超标本身不能说明吃过的人已中毒。','cypermethrin','dose'))
 register('联苯菊酯',note('caution','dose','高剂量可致恶心、腹痛','高剂量下可能出现恶心、腹痛',
@@ -156,7 +156,7 @@ register('五氯酚酸钠',note('serious','accumulated','长期摄入可能损�
   '食品动物中禁止使用该物质。长期接触要关注器官损害，不能只靠检出结果判断个人伤害。','pcp','sulfa'))
 register('4-氯苯氧乙酸钠',note('unclear','unknown','食用后的影响尚不明确','豆芽生产禁用，尚难判断食用后的具体影响',
   '监管说明指出在豆芽生产中使用该物质的安全性尚无定论。禁用要求本身不能换算为中毒概率。','sprout'))
-register('2,4-滴和2,4-滴钠盐 三氯杀螨醇 乙螨唑 双甲脒 噻嗪酮 戊唑醇 氟吗啉 灭蝇胺 烯酰吗啉 甲氨基阿维菌素苯甲酸盐 苯醚甲环唑 除虫脲',pesticide('risk'))
+register('2,4-滴和2,4-滴钠盐 三氯杀螨醇 乙螨唑 双甲脒 噻嗪酮 戊唑醇 氟吗啉 灭蝇胺 烯酰吗啉 甲氨基阿维菌素苯甲酸盐 苯醚甲环唑 除虫脲 氰霜唑 氟唑菌酰胺 氯吡脲',pesticide('risk'))
 register('农药残留',note('unclear','unknown','未指明农药种类','未指明农药种类，无法推断具体症状',
   '不同农药的毒性和残留限量差异很大，需核对具体成分与实际摄入量。','risk'))
 register('呲唑醚菌酯',note('unclear','unknown','检验项目名称待核','项目名称待核，暂不推断具体影响',
@@ -185,6 +185,10 @@ register('地西泮',note('serious','sedative','过量可嗜睡，重则昏迷',
   '地西泮有镇静作用。个人反应与摄入剂量有关，检出本身不能说明达到镇静或中毒剂量。','sulfa'))
 register('地克珠利',note('unclear','unknown','兽药残留影响尚不明确','检出兽药残留，暂难判断具体健康影响',
   '这是一种抗球虫药。仅凭鸡蛋的残留不合格记录，无法可靠推断食用者会出现什么症状。','diclazuril','veterinary'))
+register('尼卡巴嗪',note('unclear','unknown','兽药残留影响尚不明确','检出兽药残留，暂难判断具体健康影响',
+  '这是一种抗球虫药。仅凭单份不合格记录，无法可靠推断食用者会出现什么症状。','veterinary'))
+register('孔雀石绿',note('serious','cancer','水产禁用，长期有隐患','属于水产禁用药物，长期暴露有致癌等健康隐患',
+  '孔雀石绿在水产养殖中禁止使用。其代谢物可在体内停留，长期接触存在致癌、致畸等风险，但单次检出无法折算个人患病概率。','veterinary'))
 register('克伦特罗',note('serious','toxic','高剂量可致心跳加快','较高剂量可引起心跳加快、手抖和头晕',
   '若吃了含较高残留的肉制品，还可能出现头痛、紧张等反应。出现明显心悸、胸痛或呼吸困难时应紧急就医。','clenbuterol','emergency'))
 

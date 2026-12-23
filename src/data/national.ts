@@ -6,9 +6,10 @@ import type { Citation, CustomerKind, Review, Supply } from './downstream/schema
 type Upstream = [name: string, area: string, basis: 'name' | 'addr' | '']
 type ProductRow = [
   rowId: string, source: number, locator: string, anchor: string, upstream: string, merchant: string,
-  origin: 'case' | 'supply' | 'label', date: string, dateType: '购进' | '收货' | '销售' | '生产' | '批次' | '抽样',
+  origin: 'case' | 'supply' | 'label' | 'self' | 'retail', date: string, dateType: '购进' | '收货' | '销售' | '生产' | '批次' | '抽样',
   product: string, issue: string, mark: string, sampleId: string, category: Category, art: Art,
   supplierField: string, outcome: string, intermediary: string, explanation: string, closed: boolean,
+  reviewStatus?: 'auto',
 ]
 type Release = {
   areas: Record<string, [string,string,string]>
@@ -58,7 +59,7 @@ function customer(id: string) {
 function unique<T>(values:T[]) { return Array.from(new Set(values)) }
 
 for (const [rowId, source, primaryLocator, fragment, id, targetId, origin, when, dateType, item, issue,
-  mark, sampleId, category, art, supplierField, outcome, via, detail, closed] of rows) {
+  mark, sampleId, category, art, supplierField, outcome, via, detail, closed, reviewStatus] of rows) {
   const target = customer(targetId)
   const [fullName,code,basis] = up[id]
   const refs = references(source,fragment)
@@ -67,14 +68,19 @@ for (const [rowId, source, primaryLocator, fragment, id, targetId, origin, when,
   const locator = supplemental ? primaryLocator + ' · ' + supplemental : primaryLocator
   if (extra) refs.push(...references(extra[0], ''))
   const eventDate = refs[0].date
-  const trade = origin !== 'label'
-  const labelRole = supplierField==='进口商' ? '进口商' : '生产商'
+  const trade = origin === 'case' || origin === 'supply'
+  const directOutlet = origin === 'retail' || origin === 'self'
+  const labelRole = origin === 'label' ? (supplierField==='进口商' ? '进口商' : '生产商') : undefined
   const dayKnown = dateType === '购进' || dateType === '收货'
   const assessment = assayVerdict(rowId,issue)
   const finding = item + ' · ' + assessment
   const period = when.replaceAll('-', '.') + ' ' + dateType
   const buying = dayKnown ? '' : '未单列供货日期。'
-  const explanation = origin === 'label'
+  const explanation = origin === 'retail'
+    ? '官方抽检通告列明该受检单位的不合格样品，未另列标称上游生产或供货企业。' + detail
+    : origin === 'self'
+    ? '通告列明为受检单位自产、自制或厂内抽检样品。' + detail
+    : origin === 'label'
     ? '通报列明标称'+labelRole+'和受检单位。未据此确认双方有直接购销关系。'+detail
     : origin === 'supply'
     ? '抽检表在同一行列明' + supplierField + '和受检单位。' + buying + detail
@@ -84,10 +90,10 @@ for (const [rowId, source, primaryLocator, fragment, id, targetId, origin, when,
   const viaId = via === '福州朴朴电子商务有限公司' ? 'via-pupu' : 'step-' + rowId
   if (via) additionalIntermediaries[viaId] = {name: via}
   const link: Link = {
-    rowId, target, origin, ...(!trade && {labelRole}), period, eventDate, item, note, finding, issue, art, category,
+    rowId, target, origin, ...(labelRole && {labelRole}), period, eventDate, item, note, finding, issue, art, category,
     evidence: trade ? '购销记录' : '抽检不合格', ...(trade && {test: '抽检不合格' as const, purchase:true}),
     sources: refs, locator, ...(via && {via: [viaId]}), ...(mark && {mark}), ...(sampleId && {sampleId}),
-    ...(outcome && {outcome}),
+    ...(outcome && {outcome}), ...(reviewStatus === 'auto' && {reviewStatus: 'auto' as const}),
   }
   const incident: Incident = {
     date:eventDate, title:finding, status:'抽检不合格', summary:note, sources:[refs[0]],
@@ -95,13 +101,13 @@ for (const [rowId, source, primaryLocator, fragment, id, targetId, origin, when,
   let s = producers.get(id)
   if (!s) {
     s = { id, name:titleFor(fullName), fullName, place:placeOf(code,basis), category, art,
-      food:item, events:[incident], links:[] }
+      food:item, ...(origin === 'retail' && {retailOnly: true}), ...(origin === 'self' && {selfProduced: true}),
+      events:[incident], links:[] }
     producers.set(id,s)
   } else if (!s.events.some(e=>e.date===eventDate)) s.events.push(incident)
   s.links.push(link)
-  // A named label does not establish a sale. An explicit supply entry does not
-  // imply that a production, sampling, sales or disclosure date is a delivery.
-  if (!trade) continue
+  // A named label or direct outlet sample does not establish an upstream trade.
+  if (!trade || directOutlet) continue
   const place = target.place!
   const citations = refs.map((ref, i) => ({...ref, locator:extra && i > 0 ? extra[1] + (extra[2] ? ' · 生产日期 ' + extra[2] : '') : primaryLocator})) as [Citation,...Citation[]]
   const supply: Supply = {
@@ -125,9 +131,9 @@ for (const [rowId, source, primaryLocator, fragment, id, targetId, origin, when,
 export const additionalSuppliers = [...producers.values()]
 export const additionalReviews: Review[] = []
 for (const s of additionalSuppliers) {
-  const tradeCount = s.links.filter(l=>l.origin!=='label').length
-  s.labelledImporter = !tradeCount && s.links.every(l=>l.labelRole==='进口商')
-  s.labelledProducer = !tradeCount && s.links.every(l=>l.labelRole==='生产商')
+  const tradeCount = s.links.filter(l=>l.origin==='case' || l.origin==='supply').length
+  s.labelledImporter = !s.retailOnly && !s.selfProduced && !tradeCount && s.links.every(l=>l.labelRole==='进口商')
+  s.labelledProducer = !s.retailOnly && !s.selfProduced && !tradeCount && s.links.every(l=>l.labelRole==='生产商')
   s.events.sort((a,b)=>b.date.localeCompare(a.date))
   for (const event of s.events) {
     const group = s.links.filter(l=>l.eventDate===event.date)
@@ -140,9 +146,12 @@ for (const s of additionalSuppliers) {
   }
   const products = unique(s.links.map(l=>l.item))
   s.food = products[0] + (products.length > 1 ? '等 ' + products.length + ' 种商品' : '')
+  if (s.retailOnly) continue
   additionalReviews.push({
     id:s.id, urls:unique(s.links.flatMap(l=>l.sources.map(r=>r.url))),
-    summary:!tradeCount
+    summary:s.selfProduced
+      ? '通告列明为受检单位自产、自制或厂内抽检样品，未另披露外部下游供货关系。'
+      : !tradeCount
       ? '仅记录通报中的标称'+(s.labelledImporter?'进口':s.labelledProducer?'生产':'生产或进口')+'关系，未确认向受检单位直接供货。'
       : '收录 ' + tradeCount + ' 条有明确进货来源的抽检记录。实际购销日期以逐笔披露为准。',
   })

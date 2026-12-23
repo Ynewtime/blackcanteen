@@ -1,4 +1,4 @@
-import { noticeRole } from './data/schema.ts'
+import { isCaseEvent, isSampleLink, noticeRole, type Category, type Incident, type Link, type Supplier } from './data/schema.ts'
 import { asGrade, type Grade } from './health/profiles.ts'
 import { matchesGrade } from './health/impact.ts'
 import { categories, edgeFields, incidentFor, normalized, searchTerms, type Edge } from './catalog.ts'
@@ -7,14 +7,14 @@ import { locationTerms, separator } from './directoryRegions.ts'
 import {statusAt, type DirectoryFilter} from './downstream.ts'
 import { supplies } from './data/downstream/index.ts'
 import type { Supply } from './data/downstream/schema.ts'
-import { intermediaries, suppliers, reviewedOn } from './data/index.ts'
-import type { Category, Link, Supplier } from './data/schema.ts'
+import { catalogDate, intermediaries, suppliers } from './data/index.ts'
 
 export const roles = { up:'供应商与生产商', buyer:'下游企业', store:'品牌与商户' } as const
 export type PointRole = keyof typeof roles
 export const layers = { any:'全部角色', ...roles }
 export const ranges = {
-  samples:'不合格样品', linked:'有供货依据的样品', recent:'近期供货样品', disposal:'核查处置记录',
+  samples:'全部风险记录', failed:'抽检不合格样品', cases:'涉案督办与风险线索',
+  linked:'有供货依据的样品', recent:'近期供货样品', disposal:'核查处置记录',
   labels:'仅标称生产或进口', other:'未关联批次的往来', all:'全部（含普通往来）',
 } as const
 export type AreaPoint = {
@@ -22,7 +22,7 @@ export type AreaPoint = {
   basis?: 'name' | 'addr'
 }
 export type AtlasItem = {
-  id: string; supplier: Supplier; link?: Link; orders: Supply[]; points: AreaPoint[]
+  id: string; supplier: Supplier; link?: Link; incident?: Incident; orders: Supply[]; points: AreaPoint[]
   product: string; category: Category; date: string; terms: string; labelled: boolean
 }
 export type AtlasFilter = {
@@ -54,13 +54,16 @@ function tagPoint(role:PointRole, s:Supply): AreaPoint {
 }
 // A sample is counted once, including when it has both a named handler and a
 // tested recipient. An unrelated purchase has its own entry and no sample pointer.
-function entry(supplier:Supplier,link:Link|undefined,orders:Supply[],id:string): AtlasItem {
-  const product = link?.item ?? orders[0].product
+function entry(supplier:Supplier,link:Link|undefined,orders:Supply[],id:string,incident?:Incident): AtlasItem {
+  const product = link?.item ?? orders[0]?.product ?? supplier.food
   const category = link?.category ?? orders[0]?.category ?? supplier.category
-  const event = link && incidentFor(supplier,link)
-  const date = event?.date ?? orders[0].refs[0].date
-  const points:AreaPoint[] = [{role:'up',name:supplier.name,fullName:supplier.fullName,
-    path:asArea(placePath(supplier.place)),basis:supplier.place.basis}]
+  const event = incident ?? (link ? incidentFor(supplier,link) : undefined)
+  const date = event?.date ?? orders[0]?.refs[0].date ?? supplier.events[0].date
+  const points:AreaPoint[] = []
+  if (!supplier.retailOnly) {
+    points.push({role:'up',name:supplier.name,fullName:supplier.fullName,
+      path:asArea(placePath(supplier.place)),basis:supplier.place.basis})
+  }
   for (const order of orders) {
     const p = tagPoint('buyer',order)
     if (order.sample?.role==='tested' && link?.target.place) {
@@ -74,15 +77,16 @@ function entry(supplier:Supplier,link:Link|undefined,orders:Supply[],id:string):
     points.push({role:'store',path:asArea(placePath(target.place)),name:target.name,fullName:target.fullName || target.name,
       basis:target.place?.basis})
   }
-  const labelled = !!(link && !orders.length && noticeRole(supplier,link))
+  const labelled = !!(link && isSampleLink(link) && !supplier.retailOnly && !supplier.selfProduced && !orders.length && noticeRole(supplier,link))
   const terms = textIndex([
-    ...searchTerms({...supplier,keywords:[]}), category, date, product,
+    ...searchTerms({...supplier,keywords:[]}), ...supplier.keywords ?? [], category, date, product,
+    event?.title, event?.summary, event?.status,
     ...(link ? [...edgeFields(link),link.issue, link.outcome,link.finding ?? event?.title,
       ...link.sources.map(s=>s.publisher), ...link.via?.map(key=>intermediaries[key]?.name) ?? []] : []),
     ...orders.flatMap(o=>[o.name,o.full,o.product,o.sale?.brand,o.via,o.when,o.basis]),
     ...points.flatMap(p=>locationTerms(p.path.join(separator))),
   ])
-  return {id,supplier,link,orders,points,product,category,date,terms,labelled}
+  return {id,supplier,link,incident:event,orders,points,product,category,date,terms,labelled}
 }
 
 // The directory groups transactions by legal parties. Multiple lots can share
@@ -112,6 +116,9 @@ function buildAtlas() {
       const orders=group.filter(({sample:r})=>r && r.target===l.target.id && r.date===l.eventDate && (!r.rowId || r.rowId===l.rowId))
       records.push(entry(supplier,l,orders,mapRowId(supplier,l)))
     }
+    if (!supplier.links.length && supplier.events.some(isCaseEvent)) {
+      records.push(entry(supplier,undefined,[],'case.'+supplier.id,supplier.events[0]))
+    }
     group.filter(s=>!s.sample).forEach((s,i)=>{
       records.push(entry(supplier,undefined,[s],['order',s.id,i].join('.')))
     })
@@ -123,26 +130,30 @@ let cache: AtlasItem[] | undefined
 export function atlasItems() { return cache ??= buildAtlas() }
 
 export function matchScope(row:AtlasItem, range:AtlasFilter['range']) {
+  const isOrderOnly = !row.link && row.orders.length > 0
+  const isCase = (!row.link && !!row.incident && !row.orders.length) || (!!row.link && !isSampleLink(row.link)) || isCaseEvent(row.incident)
   switch(range) {
     case 'all': return true
-    case 'other': return !row.link
-    case 'samples': return !!row.link
-    case 'linked': return !!row.link && row.orders.length>0
-    case 'recent': return !!row.link && row.orders.some(order=>statusAt(order)==='recent')
+    case 'other': return isOrderOnly
+    case 'samples': return !isOrderOnly
+    case 'failed': return isSampleLink(row.link)
+    case 'cases': return isCase && !isOrderOnly
+    case 'linked': return isSampleLink(row.link) && row.orders.length>0
+    case 'recent': return isSampleLink(row.link) && row.orders.some(order=>statusAt(order)==='recent')
     case 'labels': return row.labelled
     case 'disposal': return row.link?.origin==='case' || !!row.link?.outcome ||
-      !!row.link?.sources.some(s=>/核查处置|核查处置情况|风险控制和处置/.test(s.title))
+      !!row.link?.sources.some(s=>/核查处置|核查处置情况|风险控制和处置/.test(s.title)) || isCase
   }
 }
 // Disclosure years only. Never substitute a publication date for a purchase date.
-export const threeYearsFrom = (Number(reviewedOn.slice(0,4))-3) + reviewedOn.slice(4)
+export const threeYearsFrom = (Number(catalogDate.slice(0,4))-3) + catalogDate.slice(4)
 const years = new Set(suppliers.flatMap(s=>s.events.map(e=>e.date.slice(0,4))))
 for (const order of supplies) years.add(order.refs[0].date.slice(0,4))
 export const mapYears = [...years].filter(y=>/^\d{4}$/.test(y)).sort().reverse()
 export function matchRows(records:AtlasItem[],{q,year,category,range,grade}:Pick<AtlasFilter,'q'|'year'|'category'|'range'>&{grade?:Grade|''}) {
   const terms=q.trim().split(/\s+/).map(normalized).filter(Boolean)
   if (!terms.length && q.trim()) return []
-  return records.filter(r=>(!year || (year==='3y' ? r.date>=threeYearsFrom && r.date<=reviewedOn : r.date.slice(0,4)===year)) &&
+  return records.filter(r=>(!year || (year==='3y' ? r.date>=threeYearsFrom && r.date<=catalogDate : r.date.slice(0,4)===year)) &&
     matchScope(r,range) && matchesGrade(r.link,grade) && (!category || r.category===category) && terms.every(t=>r.terms.includes(t)))
 }
 

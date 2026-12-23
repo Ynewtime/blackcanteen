@@ -1,5 +1,6 @@
 import { atlasItems } from '../../src/atlas.ts'
 import { reviewedOn } from '../../src/data/index.ts'
+import { isSampleLink } from '../../src/data/schema.ts'
 import { assessment } from '../../src/health/impact.ts'
 import { grades } from '../../src/health/profiles.ts'
 import { excess } from '../../src/health/assays.ts'
@@ -8,13 +9,14 @@ import { excess } from '../../src/health/assays.ts'
 // Never match a downstream contact to a sample by company or publication date alone.
 export function snapshot() {
   const samples = atlasItems().flatMap(({ id, link, supplier }) => {
-    if (!link) return []
+    if (!link || !isSampleLink(link)) return []
     const { primary, items } = assessment(link)
     return [{
       id, sample: link.sampleId || '', item: link.item, merchant: link.target.fullName || link.target.name,
       upstream: supplier.fullName || supplier.name, period: link.period, date: link.eventDate,
       source: link.sources[0].url, links: link.sources.map(s => s.url), locator: link.locator || '',
       grade: grades[primary.grade],
+      reviewStatus: link.reviewStatus ?? 'verified',
       items: items.map(i => ({ assay: i.assay, grade: grades[i.grade] })),
     }]
   })

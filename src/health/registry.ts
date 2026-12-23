@@ -1,12 +1,12 @@
 import { atlasItems, mapHash, type AtlasItem } from '../atlas.ts'
-import type { Link } from '../data/schema.ts'
+import { isSampleLink, type Link } from '../data/schema.ts'
 import { assaysFor, sampleKey } from './assays.ts'
 
 export type Sample = AtlasItem & {link:Link}
 let lookup: {byKey:Map<string,Sample>; byId:Map<string,Sample>} | undefined
 function samples() {
   if (lookup) return lookup
-  const rows=atlasItems().filter((r):r is Sample=>!!r.link)
+  const rows=atlasItems().filter((r):r is Sample=>!!r.link && isSampleLink(r.link))
   return lookup={byId:new Map(rows.map(r=>[r.id,r])),byKey:new Map(rows.map(r=>[sampleKey(r.link),r]))}
 }
 export const sampleOf = (link:Link) => samples().byKey.get(sampleKey(link))!

@@ -6,7 +6,7 @@ import { AtlasCanvas, pointIcons } from './AtlasCanvas.tsx'
 import { MapRecord, MapResults } from './MapRecord.tsx'
 import { GradeFilter, HealthSearch } from './health/Health.tsx'
 import { categories, dotDate } from './catalog.ts'
-import { reviewedOn } from './data/index.ts'
+import { catalogDate, reviewedOn } from './data/index.ts'
 import { recentFrom } from './downstream.ts'
 import { isMunicipality } from './directoryRegions.ts'
 import { useApp } from './state.ts'
@@ -96,7 +96,7 @@ function Explorer({f}:{f:AtlasFilter}) {
       <div className="container atlas-wrap">
         <div>
           <h1>溯源地图<span className="period"/></h1>
-          <p aria-live="polite">{labels} · {rows.length.toLocaleString('zh-CN')} 条{other?'普通往来':both&&!f.grade?'记录':'不合格样品记录'}
+          <p aria-live="polite">{labels} · {rows.length.toLocaleString('zh-CN')} 条{other?'普通往来':f.range==='failed'?'不合格样品记录':'风险溯源记录'}
             {!f.area && !f.pick.length && branchCount>0?' · 涉及 '+branchCount+' 个省级地区':''}</p>
         </div>
         <div className="map-inputs">
@@ -128,7 +128,7 @@ function Explorer({f}:{f:AtlasFilter}) {
         <button onClick={()=>change({pick:[]})}>全部清除</button></div>}
       {(f.range==='recent' || f.year==='3y') && <p className="map-time-note">
         {f.range==='recent' && <>供货记录在 {dotDate(recentFrom)} 至 {dotDate(reviewedOn)} 之间，未确认目前仍在供货。</>}
-        {f.year==='3y' && <>按资料披露日筛选，范围为 {dotDate(threeYearsFrom)} 至 {dotDate(reviewedOn)}。</>}
+        {f.year==='3y' && <>按资料披露日筛选，范围为 {dotDate(threeYearsFrom)} 至 {dotDate(catalogDate)}。</>}
       </p>}
       {f.grade && <p className="map-time-note">按每份样品最需关注的一项归类。{both?'普通往来没有对应样品，已从本次筛选中排除。':''}</p>}
       {(other || (both && !f.grade)) && <p className="map-warning">当前{other?'只显示':'包含'}未证实关联问题批次的普通往来。单凭企业交易或销售额，无法确认下游收到不合格商品。</p>}
@@ -150,7 +150,7 @@ function Explorer({f}:{f:AtlasFilter}) {
             <button className="primary" onClick={()=>showMap(mapHash(),true)}>清空条件</button></>}/></div>}
       </div>
       <div className="map-notes">
-        <p>{remaining?coarser+' 条记录在此范围内没有更细的地点。':''}同一条记录可能涉及多地或多个角色，合计已去重。{dotDate(reviewedOn)} 整理</p>
+        <p>{remaining?coarser+' 条记录在此范围内没有更细的地点。':''}同一条记录可能涉及多地或多个角色，合计已去重。同步至 {dotDate(catalogDate)}</p>
         <Credits/>
       </div>
       {chosen && <MapResults key={mapHash({...f,row:''})+'/'+Math.floor(pos/10)} rows={rows} pos={pos}

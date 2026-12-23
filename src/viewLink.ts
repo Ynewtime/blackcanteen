@@ -1,4 +1,4 @@
-import { categories, index, kinds, outlets, proofs, type Mode, type Refinements, type Side, type Sort } from './catalog.ts'
+import { categories, index, kinds, outlets, proofs, recordScopes, reviewFilters, type Mode, type Refinements, type Side, type Sort } from './catalog.ts'
 import { asGrade } from './health/profiles.ts'
 import type { Category } from './data/schema.ts'
 import { inRegion, type Region } from './regions.ts'
@@ -23,6 +23,8 @@ export function viewHash({ filters, side, sort, mode, query, focus, year, direct
   if (filters.kind) params.set('kind', filters.kind)
   if (filters.proof) params.set('proof', filters.proof)
   if (filters.grade) params.set('grade', filters.grade)
+  if (filters.record) params.set('record', filters.record)
+  if (filters.review) params.set('review', filters.review)
   if (filters.category) params.set('category', filters.category)
   if (sort !== 'latest') params.set('sort', sort)
   if (mode !== 'cards') params.set('mode', mode)
@@ -46,6 +48,8 @@ export function parseView(hash: string): View & { unavailable: boolean } {
   const unavailable = (!!key && ![...collection.values()].some(p => inRegion(p.place, key))) ||
     params.getAll('proof').some(p => p !== 'failed' && !proofs.some(o => o.value === p)) ||
     params.getAll('kind').some(k => !kinds.some(o => o.value === k)) ||
+    params.getAll('record').some(r => !recordScopes.some(o => o.value === r)) ||
+    params.getAll('review').some(r => !reviewFilters.some(o => o.value === r)) ||
     params.getAll('grade').some(g => !asGrade(g)) || params.getAll('grade').length>1 ||
     params.getAll('category').some(c => c && !categories.some(o => o === c))
   const focus = params.get('focus') || ''
@@ -64,6 +68,8 @@ export function parseView(hash: string): View & { unavailable: boolean } {
       grade: asGrade(params.get('grade')),
       kind: kinds.find(k => k.value === params.get('kind'))?.value ?? '',
       proof: proofs.find(k => k.value === params.get('proof'))?.value ?? '',
+      record: recordScopes.find(r => r.value === params.get('record'))?.value ?? '',
+      review: reviewFilters.find(r => r.value === params.get('review'))?.value ?? '',
       category: categories.find(c => c === params.get('category')) ?? '',
     },
     query: (params.get('q') ?? '').trim().slice(0, 100),

@@ -5,7 +5,7 @@ import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { AxeBuilder } from '@axe-core/playwright'
 import { relationships, countBuyers, activeCount, covered, scopedRows } from '../src/downstream.ts'
-import { suppliers } from '../src/data/index.ts'
+import { upstreamSuppliers } from '../src/catalog.ts'
 
 const main = (page: Page) => page.locator('.flow-page')
 const rows = (page: Page) => page.locator('.flow-row')
@@ -168,7 +168,7 @@ test('checking every supplier, including unconfirmed customers and filtered audi
   await expect(checks).toHaveCount(n.pageSize)
   await expect(page.locator('.check-actions .trace-link')).toHaveCount(0)
   const data = await csv(page)
-  expect(data.trim().split('\r\n')).toHaveLength(suppliers.length - covered + 1)
+  expect(data.trim().split('\r\n')).toHaveLength(upstreamSuppliers.length - covered + 1)
   expect(data).toContain('福州齐明食品有限公司')
   expect(data).not.toContain('哈尔滨福润食品有限公司')
   await page.reload()

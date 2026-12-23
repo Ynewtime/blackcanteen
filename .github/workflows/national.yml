@@ -32,8 +32,10 @@ on:
         options: ['6', '12', '24', '36']
 
 permissions:
-  contents: read
+  contents: write
   actions: read
+  pages: write
+  id-token: write
 
 concurrency:
   group: food-notices-${{ github.ref }}
@@ -92,12 +94,14 @@ jobs:
     needs: [assist, backup]
     if: "!cancelled() && github.ref == 'refs/heads/main'"
     runs-on: ${{ inputs.platform == 'ubuntu-24.04' && 'ubuntu-24.04' || 'macos-15' }}
-    timeout-minutes: 40
+    timeout-minutes: 45
+    outputs:
+      pushed: ${{ steps.commit.outputs.pushed }}
     steps:
       - name: 读取正式库和栏目清单
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          persist-credentials: false
+          persist-credentials: true
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -124,10 +128,11 @@ jobs:
             fi
           fi
 
-      - name: 从登记的政府栏目读取通报并比对
+      - name: 从登记的政府栏目读取通报、比对并自动入库高置信度记录
         env:
           COVERAGE_BACKUP: ${{ needs.backup.outputs.coverage }}
           COVERAGE_ASSIST: ${{ needs.assist.outputs.coverage }}
+          GITHUB_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           UV_OFFLINE: '1'
         run: |
           args=()
@@ -137,7 +142,33 @@ jobs:
           if [[ -f "$RUNNER_TEMP/prior/coverage.json" ]]; then
             args+=(--baseline "$RUNNER_TEMP/prior/coverage.json")
           fi
-          npm run data:national -- --days "$DAYS" --pages "$PAGES" --limit "$LIMIT" "${args[@]}"
+          npm run data:national -- --days "$DAYS" --pages "$PAGES" --limit "$LIMIT" --auto-ingest "${args[@]}"
+
+      - name: 安装前端依赖并校验自动入库数据
+        if: github.ref == 'refs/heads/main'
+        run: |
+          npm ci
+          npm test
+          npm run data:audit
+          VITE_BASE=/blackcanteen/ npm run build
+
+      - name: 提交自动同步结果到主分支
+        id: commit
+        if: github.ref == 'refs/heads/main'
+        run: |
+          if git diff --quiet src/data/national.json src/data/assays.json src/data/meta.json; then
+            echo "pushed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          day=$(node -e 'console.log(require("./src/data/meta.json").autoSyncedOn)')
+          added=$(node -e 'console.log(require("./src/data/meta.json").lastAddedCount || 0)')
+          git add src/data/national.json src/data/assays.json src/data/meta.json
+          git commit -m "自动同步全国食品抽检通报（${day}，新增 ${added} 条机采待核）"
+          git pull --rebase origin main
+          git push origin HEAD:main
+          echo "pushed=true" >> "$GITHUB_OUTPUT"
 
       - name: 记录覆盖缺口
         if: always() && hashFiles('var/national/public/summary.md') != ''
@@ -159,3 +190,12 @@ jobs:
             var/national/public/summary.md
           if-no-files-found: error
           retention-days: 30
+
+  deploy:
+    needs: inspect
+    if: needs.inspect.outputs.pushed == 'true'
+    uses: ./.github/workflows/pages.yml
+    permissions:
+      contents: read
+      pages: write
+      id-token: write

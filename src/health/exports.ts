@@ -1,7 +1,7 @@
 import type { AtlasItem } from '../atlas.ts'
-import { noticeRole } from '../data/schema.ts'
+import { isSampleLink, noticeRole } from '../data/schema.ts'
 import { adviceFor } from './advice.ts'
-import { reviewedOn } from '../data/index.ts'
+import { catalogDate } from '../data/index.ts'
 import { assessment, gradeHint } from './impact.ts'
 import { degrees, grades } from './profiles.ts'
 import { references, type ReferenceId } from './references.ts'
@@ -16,7 +16,7 @@ export function projectRows(rows:readonly AtlasItem[]) {
     '通报日期','发布机构','抽检原文','附件和补充来源','原文定位','提示','资料整理日期','上游角色','特定情形提示','多份检验结果说明']
   const result=[header]
   for (const {id,link,supplier,orders} of rows) {
-    if (!link) continue
+    if (!link || !isSampleLink(link)) continue
     const {primary,items}=assessment(link)
     const [source,...more]=link.sources
     for (const i of items) {
@@ -25,7 +25,7 @@ export function projectRows(rows:readonly AtlasItem[]) {
         project,i.name,value,standard,label,basisDescription(i.assay),comparison(i.assay),grades[primary.grade],grades[i.grade],
         i.effect,degrees[i.degree],i.detail,i.refs.map(k=>references[k].title).join(' / '),
         i.refs.map(k=>references[k].url).join(' '),source.date,source.publisher,source.url,more.map(s=>s.url).join(' '),link.locator??'',
-        gradeHint+' 实测等空白表示未收录或不适用，不能据此推断未检出。',reviewedOn,
+        gradeHint+' 实测等空白表示未收录或不适用，不能据此推断未检出。',catalogDate,
         noticeRole(supplier,link) || (orders.length?'供应商':'通报上游'),adviceFor(i)?.text??'',i.readingNote])
     }
   }
@@ -34,7 +34,7 @@ export function projectRows(rows:readonly AtlasItem[]) {
 
 export function sourceRows(rows:readonly AtlasItem[]) {
   const names=new Map<ReferenceId,Set<string>>()
-  for (const {link} of rows) if (link) {
+  for (const {link} of rows) if (link && isSampleLink(link)) {
     for (const item of assessment(link).items) {
       for (const ref of item.refs) {
         if (!names.has(ref)) names.set(ref,new Set())
@@ -45,6 +45,6 @@ export function sourceRows(rows:readonly AtlasItem[]) {
   return [['科普来源','原文','用途','引用此资料的项目','整理日期'],
     ...(Object.keys(references) as ReferenceId[]).map(key=>[
       references[key].title,references[key].url,
-      names.has(key)?'项目与适用条件说明':'就医与消费提示',[...names.get(key)??[]].sort().join('、'),reviewedOn,
+      names.has(key)?'项目与适用条件说明':'就医与消费提示',[...names.get(key)??[]].sort().join('、'),catalogDate,
     ])]
 }

@@ -220,6 +220,8 @@ def article_path(directory, url):
         return bool(
             re.fullmatch(r"/scjdglj/fw/wyk/tbtg/spcj/(?:\d{19}|[a-f0-9]{32})/index\.shtml", parsed.path)
         )
+    if directory == "https://scjg.linyi.gov.cn/zfxxgk/zdly/scjg/spypaq.htm":
+        return not parsed.query and bool(re.fullmatch(r"/info/1591/\d+\.htm", parsed.path))
     column = re.search(r"/col/col(\d+)/", directory)
     archive = column and ("/art_" + column[1] + "_") in parsed.path
     if not url.startswith(directory.rsplit("/", 1)[0] + "/") and not archive:

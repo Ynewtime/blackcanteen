@@ -619,6 +619,26 @@
     "url": "https://www.jms.gov.cn/jms/c100186/common_list.shtml",
     "format": "channel"
   },
+  "hl-hrb": {
+    "province": "黑龙江",
+    "level": "市县",
+    "name": "黑龙江哈尔滨通知公告",
+    "url": "https://www.harbin.gov.cn/haerbin/c108125/bmzfxxgk_fdzt.shtml",
+    "format": "channel"
+  },
+  "hl-hrb-food": {
+    "province": "黑龙江",
+    "level": "市县",
+    "name": "黑龙江哈尔滨食品抽检",
+    "url": "https://www.harbin.gov.cn/haerbin/c108156/bmzfxxgk_fdzt.shtml",
+    "format": "channel"
+  },
+  "sd-linyi": {
+    "province": "山东",
+    "level": "市县",
+    "name": "山东临沂",
+    "url": "https://scjg.linyi.gov.cn/zfxxgk/zdly/scjg/spypaq.htm"
+  },
   "xz-lsjk": {
     "province": "西藏",
     "level": "市县",

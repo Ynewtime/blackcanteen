@@ -4,6 +4,10 @@ import { merchant, sampleRow } from './records.ts'
 const investigation = source('哈尔滨市联合调查组 · 中新网', '2026-12-12', '哈尔滨通报企业宰销濒死猪肉，已控制相关责任人', 'https://www.chinanews.com/sh/2026/12-12/10747353.shtml')
 const blueWhale = source('蓝鲸新闻 · 东方财富', '2026-12-11', '哈尔滨两家屠宰厂被曝宰售濒死病猪及北京市场抽检情况', 'https://finance.eastmoney.com/a/202612113953919846.html')
 const shandong = source('澎湃新闻', '2026-12-12', '山东三家企业与宰销濒死猪企业存在关联，当地均开展调查', 'https://www.thepaper.cn/newsDetail_forward_34685434?commTag=true')
+const supervise = source('国务院食安办 · 央视网', '2026-12-17', '国务院食安办对黑龙江哈尔滨屠宰销售濒死猪肉事件查处挂牌督办', 'https://news.cctv.com/2026/12/17/ARTItE8blWX3fAY5TucTZQD2261217.shtml')
+const tierUp = source('黑龙江广播电视台 · 观察者网', '2026-12-20', '黑龙江对宰销濒死病猪问题提级调查，已对60人采取刑事强制措施', 'https://www.guancha.cn/ChengShi/2026_12_20_913252.shtml')
+const interviewTop = source('香港中通社', '2026-12-20', '黑龙江提级调查病猪案：四部门约谈哈尔滨，60人被采取刑事强制措施、15人批捕、5人留置', 'https://www.hkcna.hk/cn/content/s6b27c299e4b0a99eedc71030.html')
+const peopleDaily = source('人民日报', '2026-12-21', '让“合格证”真合格才放行（民生观）', 'https://paper.people.com.cn/rmrb/pc/content/202612/21/content_30198070.html')
 const miyun = source('北京市密云区市场监管局', '2023-09-01', '食品安全监督抽检公告 2023 年第 4 期，第 2、3 项', 'https://www.bjmy.gov.cn/zwgk/zfxxgk/fdzdgknr/spyp/spaq/202309/t20230901_158699.html')
 const linfeng = source('北京市市场监管局', '2026-09-14', '第 4 期抽检结果信息表 · 第 1765 项（PDF 第 42 页）', 'https://scjgj.beijing.gov.cn/zwxx/gs/spzlgs/202609/P020261216633869450904.pdf#page=42')
 const miyunAttachment = source(miyun.publisher, miyun.date, '第 4 期附件 4 · 不合格信息表', 'https://www.bjmy.gov.cn/zwgk/zfxxgk/fdzdgknr/spyp/spaq/202309/P020231222605368643018.xls')
@@ -27,8 +31,9 @@ const xiangyun = source('北京市市场监管局', '2025-08', '食品安全监�
 function recipient(id: string, name: string): Link {
   return {
     target: { id, name, fullName: name + '食品有限公司', kind: '食品企业', place: place('山东', id === 'fuzhiyuan' ? '日照' : '临沂', id === 'fuzhiyuan' ? '莒县' : '') },
+    eventDate: '2026-12-20',
     period: '2026.08.18 – 12.01', through: '2026-12-01', evidence: '交易记录', item: '猪胴体',
-    note: '媒体援引的交易记录将该企业列为山东三家收货方之一。问题批次及后续流向仍待核实。',
+    note: '媒体援引的交易记录将该企业列为山东三家收货方之一（三家合计发货 917.4 吨）。问题批次占比及后续流向以官方调查结论为准。',
     sources: [blueWhale, shandong],
   }
 }
@@ -36,13 +41,13 @@ function recipient(id: string, name: string): Link {
 export const furun: Supplier = {
   id: 'furun', labelledProducer: true, name: '哈尔滨福润食品', fullName: '哈尔滨福润食品有限公司',
   place: place('黑龙江', '哈尔滨', '呼兰区'), category: '肉禽及制品', food: '猪肉', art: 'pig',
-  scope: '北京市密云区通报了同一家门店的两份猪肉样品。两份样品分别列出，检验结论仅对应所列批次。',
-  aliases: ['福润', 'furun'], keywords: ['呼兰', '生鲜', '兽药残留'],
+  scope: '包含 2026 年 12 月濒死病猪挂牌督办案官方进展与披露往来线索，以及 2023 年北京密云 2 份兽药残留不合格样品。普通往来不等于已证实收到问题批次。',
+  aliases: ['福润', 'furun'], keywords: ['呼兰', '生鲜', '兽药残留', '濒死病猪', '病猪', '挂牌督办', '提级调查', '合格证', '残猪'],
   events: [
     {
-      date: '2026-12-11', title: '涉嫌收购、屠宰濒死病猪', status: '调查中',
-      summary: '媒体暗访指向哈尔滨福润等屠宰企业。哈尔滨市联合调查组次日通报，已控制相关责任人并查封有关现场。报道中的 917.4 吨是 8 月 18 日至 12 月 1 日发往山东三家企业的猪胴体总量，问题肉品占比尚未查明。',
-      sources: [investigation, blueWhale, shandong],
+      date: '2026-12-20', title: '涉嫌宰销濒死病猪：国务院食安办挂牌督办、四部门约谈、黑龙江省提级调查', status: '挂牌督办',
+      summary: '12 月 11 日媒体暗访曝光哈尔滨福润等定点屠宰企业违规收购屠宰濒死病猪并签发“肉品品质检验合格证”（人民日报披露该厂数月系统上报空白却由单人包揽签发）；12 月 12 日哈尔滨联合调查组查封现场并控制责任人；12 月 17 日国务院食安办挂牌督办；12 月 19 日国务院食安办、公安部、农业农村部、市场监管总局四部门约谈哈尔滨市人民政府主要负责人；12 月 20 日通报黑龙江省委、省政府提级调查，公安机关已对 60 人采取刑事强制措施，检察机关批捕 15 人，省纪委监委立案审查调查并对 5 人采取留置措施。报道提及 8 月 18 日至 12 月 1 日发往山东三家企业合计 917.4 吨猪胴体，问题肉品具体占比待官方调查公布。',
+      sources: [tierUp, interviewTop, peopleDaily, supervise, investigation, blueWhale, shandong],
     },
     {
       date: '2023-09-01', title: '后尖肉与通脊兽药残留不合格', status: '抽检不合格',
@@ -77,7 +82,7 @@ export const furun: Supplier = {
     sampleRow(merchant('junqiu', '君秋小全生鲜超市', '宾县君秋小全生鲜超市（个体工商户）', '生鲜门店', '黑龙江', '哈尔滨', '宾县'), '2025-09-08', '猪里脊（猪肉）', bin, '附件 3 第 183 项'),
     sampleRow(merchant('zesheng', '义利冷鲜肉泽晟店', '哈尔滨市松北区义利冷鲜肉泽晟店', '生鲜门店', '黑龙江', '哈尔滨', '松北区'), '2025-08-17', '前槽（猪肉）', zes, '附件 2 第 2075 项'),
     {
-      target: xiangyunStore, item: '白条肉', period: '2026.12.11 采访', evidence: '购销记录', purchase: true,
+      target: xiangyunStore, item: '白条肉', eventDate: '2026-12-20', period: '2026.12.11 采访', evidence: '购销记录', purchase: true,
       note: '负责人向蓝鲸新闻确认曾销售福润猪肉，白条肉由批发商运至市场后选购。没有披露具体进货日期、批次或餐饮客户名称。', sources: [blueWhale],
     },
     recipient('hongkang', '临沂宏康'),
@@ -88,11 +93,12 @@ export const furun: Supplier = {
 
 export const huakang: Supplier = {
   id: 'huakang', name: '哈尔滨华康肉制品', fullName: '哈尔滨华康肉制品加工有限责任公司',
-  aliases: ['华康食品'], keywords: ['巴彦', '病猪肉', '生鲜'], place: place('黑龙江', '哈尔滨', '巴彦县', '兴隆镇'), category: '肉禽及制品', food: '猪肉', art: 'ham',
+  aliases: ['华康食品', '哈尔滨华康'], keywords: ['巴彦', '病猪肉', '濒死病猪', '病猪', '挂牌督办', '提级调查', '生鲜'], place: place('黑龙江', '哈尔滨', '巴彦县', '兴隆镇'), category: '肉禽及制品', food: '猪肉', art: 'ham',
+  scope: '2026 年 12 月因濒死病猪案被联合调查组查封，国务院食安办挂牌督办、黑龙江省提级调查。涉案流向以官方通报为准，此前未检出问题的抽检记录不计入风险名单。',
   events: [{
-    date: '2026-12-11', title: '被曝参与宰销濒死病猪', status: '调查中',
-    summary: '媒体调查同时提及哈尔滨华康和哈尔滨福润。当地联合调查组已通报查封有关现场，通报未分列各企业情形。报道中的山东三家收货方对应福润，本档案未将其计入华康。',
-    sources: [investigation, blueWhale],
+    date: '2026-12-20', title: '被曝参与宰销濒死病猪：查封现场、国务院食安办挂牌督办并提级调查', status: '挂牌督办',
+    summary: '澎湃新闻 12 月 11 日调查报道将哈尔滨华康肉制品与哈尔滨福润同列为涉事定点屠宰企业。哈尔滨市联合调查组 12 日通报已控制相关责任人并查封有关现场；17 日国务院食安办挂牌督办；19 日四部门约谈哈尔滨市人民政府主要负责人；20 日黑龙江省通报提级调查（涉案人员 60 人被采取刑事强制措施、15 人批捕、5 人被纪检监察留置）。官方通报尚未分列各涉事企业问题肉品具体流向；报道中的山东三家收货方对应福润，未计入华康。',
+    sources: [interviewTop, tierUp, supervise, investigation, blueWhale],
   }],
   links: [{
     target: { id: 'guanghong', place: place('北京'), name: '广红生态猪肉销售店', fullName: '北京广红生态猪肉销售店', kind: '生鲜门店' },

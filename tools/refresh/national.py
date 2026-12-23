@@ -13,6 +13,7 @@ from urllib.parse import urlsplit
 
 from actions_index import ReportError, actions_index, check_feeds
 from assistance import CODES, accept, combine, offer
+from auto_ingest import ingest_run
 from decisions import apply_decisions
 from http_source import Reader
 from public_report import TRANSIENT, failure_class, gap_summary, publish, read_index
@@ -250,6 +251,11 @@ def main(argv=None):
     parser.add_argument(
         "--strict", action="store_true", help="任一访问、解析异常或覆盖范围缺口均以非零状态退出"
     )
+    parser.add_argument(
+        "--auto-ingest",
+        action="store_true",
+        help="采集完成后将高置信度不合格行自动入库并标记为 auto，同步更新 meta.json",
+    )
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--baseline", type=Path, help="与上次 coverage.json 比较")
     mode.add_argument("--replay", type=Path, help="按指定 coverage.json 的栏目和日期范围复查")
@@ -336,7 +342,7 @@ def main(argv=None):
                 f"{code} 目录 {row['pages_read']} 页，选中 {row['selected']} 篇。{'、'.join(failures)}"
             )
         return 0
-    write_run(NATIONAL, report)
+    run_folder = write_run(NATIONAL, report)
     public = publish(
         report,
         options,
@@ -346,6 +352,12 @@ def main(argv=None):
         prior_feeds=original.get("feeds") if section == "public" else None,
     )
     print("公开汇总", output / "summary.md")
+    if args.auto_ingest and not args.offline:
+        ingested = ingest_run(run_folder / "run.json")
+        print(
+            f"自动入库新增 {ingested['added']} 条，当前自动入库待核共 {ingested['autoTotal']} 条，"
+            f"其余待人工核对 {ingested['pendingManual']} 条。"
+        )
     if args.gaps:
         comparison = gap_summary(original, public)
         (output / "combined.md").write_text(comparison, encoding="utf-8")

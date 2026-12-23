@@ -1,4 +1,5 @@
-import { noticeRole } from './data/schema.ts'
+import { isAutoLink, isCaseEvent, isSampleLink, noticeRole, type Incident, type Link, type Supplier } from './data/schema.ts'
+import { autoSyncedOn, reviewedOn, syncMeta } from './data/index.ts'
 import { useWindow } from './useWindow.tsx'
 import { TraceViews, TraceSwitch } from './TraceViews.tsx'
 import { TraceTimeline } from './TraceTimeline.tsx'
@@ -6,27 +7,26 @@ import { sampleEdges, timelineData, type TimelineFilters } from './tracing.ts'
 import { defaultRegion, placeName, regionLabel, type Region } from './regions.ts'
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
-  ArrowDownWideNarrow, Ban, Download, Link2, Plus, RotateCcw,
+  ArrowDownWideNarrow, Ban, Download, Link2, Plus, RotateCcw, ShieldAlert,
   ChevronDown, CircleHelp, MapPin, SlidersHorizontal, Waypoints, X,
 } from 'lucide-react'
 import {
-  connectedTo, entities, kinds, matches, isRetired, namesOf, proofs, recommendedSide, regionFromQuery, searchCatalog,
-  subjectFocus, type Mode, type Outlet, type Side, type Sort,
+  autoRecordCount, caseEventCount, connectedTo, dotDate, entities, incidentFor, incidentStatus, isRetired,
+  kinds, matches, namesOf, proofs, recommendedSide, recordScopes, regionFromQuery, reviewFilters,
+  sampleRecordCount, searchCatalog, subjectFocus, type Mode, type Outlet, type Side, type Sort,
 } from './catalog.ts'
-import type { Incident, Link, Supplier } from './data/schema.ts'
 import { FilterDialog, initialFilters, RegionPicker, type FilterState } from './Filters.tsx'
 import { useApp } from './state.ts'
 import { parseView, viewHash } from './viewLink.ts'
 import { defaultDirectory, directoryRows } from './downstream.ts'
 import { downloadMerchants } from './merchantCsv.ts'
-import { Area, BlockButton, DateText, Empty, FoodArt, Modal, OutletArt, SearchBox, SelectControl } from './ui.tsx'
+import { Area, BlockButton, DateText, Empty, FoodArt, Modal, OutletArt, ReviewTag, SearchBox, SelectControl, Status } from './ui.tsx'
 
 import { HealthSearch, ImpactButton } from './health/Health.tsx'
-import { sampleOf } from './health/registry.ts'
 import { sampleKey } from './health/assays.ts'
 import { grades } from './health/profiles.ts'
 
-const quickSearch = ['哈尔滨福润', '龙岗区', '盒马鲜生', '二氧化硫']
+const quickSearch = ['哈尔滨福润', '哈尔滨华康', '土坑酸菜', '龙岗区', '盒马鲜生', '二氧化硫']
 const sortOptions = (side: Side) => [
   { value: 'latest', label: side === 'supplier' ? '最新披露' : '最近记录' },
   { value: 'earliest', label: side === 'supplier' ? '最早披露' : '最早记录' },
@@ -37,21 +37,28 @@ const sortOptions = (side: Side) => [
 ] as const
 const tabs = [{ id: 'supplier', label: '供应商清单' }, { id: 'partner', label: '品牌与商户' }] as const
 
-function MoreSamples({name,first,links,side}:{name:string; first:Link; links:Link[]; side:Side}) {
+function MoreSamples({name,first,links,side,supplier}:{name:string; first:Link; links:Link[]; side:Side; supplier?:Supplier}) {
   const [show,setShow]=useState(false)
+  const { open } = useApp()
   if (links.length<2) return null
   return <>
     <button className="chip more" onClick={()=>setShow(true)} aria-haspopup="dialog"
-      aria-label={'另 '+(links.length-1)+' 份，查看'+name+'的全部匹配样品'}>另 {links.length-1} 份</button>
+      aria-label={'另 '+(links.length-1)+' 条，查看'+name+'的全部匹配记录'}>另 {links.length-1} 条</button>
     {show && <Modal className="sample-chooser" title={name} close={()=>setShow(false)}>
-      <p className="choice-help">匹配 {links.length} 份样品，点商品查看检验结果和健康影响。</p>
+      <p className="choice-help">匹配 {links.length} 条记录，点抽检样品可查检验结果与健康影响。</p>
       <ul>{[first,...links.filter(l=>l!==first)].map((l,index)=>{
-        const {supplier}=sampleOf(l)
-        const other=side==='supplier'?'受检单位 · '+l.target.name:(noticeRole(supplier,l)||'关联上游')+' · '+supplier.name
-        return <li key={sampleKey(l)}>
-          <div className="choice-date">{!index && <b>当前样品</b>}{l.period}</div>
-          <p>{other}</p>
-          <ImpactButton link={l} variant="card"/>
+        const sup = supplier ?? (l as Link & { supplier?: Supplier }).supplier
+        const other = side === 'supplier'
+          ? (isSampleLink(l) ? '受检单位 · ' : l.evidence + ' · ') + l.target.name
+          : sup?.retailOnly ? '受检单位直抽（未列上游）' : (sup ? (noticeRole(sup,l) || '关联上游') + ' · ' + sup.name : '')
+        const tested = isSampleLink(l)
+        return <li key={sampleKey(l) + '/' + index}>
+          <div className="choice-date">{!index && <b>当前记录</b>}{l.period}<ReviewTag status={l.reviewStatus} /></div>
+          {other && <p>{other}</p>}
+          {tested ? <ImpactButton link={l} variant="card"/> : <button className="case-inline-link" onClick={() => {
+            setShow(false)
+            if (sup) open({ side: 'supplier', id: sup.id, date: l.eventDate })
+          }}><Status>{l.evidence}</Status><span>{l.item} · {l.note.slice(0, 48)}</span></button>}
           {l.sampleId && <small>抽样编号 · {l.sampleId}</small>}
         </li>
       })}</ul>
@@ -61,28 +68,44 @@ function MoreSamples({name,first,links,side}:{name:string; first:Link; links:Lin
 
 function SupplierCard({ item, links, event }: { item: Supplier; links: Link[]; event: Incident }) {
   const { open, selected } = useApp()
-  const sample=links[0]
-  const target=sample.target
-  const show = () => open({ side: 'supplier', id: item.id, date: event.date, sample:sampleKey(sample) })
-  return <article className={'catalog-card supplier-card' + (selected.has(item.id) ? ' marked' : '')}>
+  const sample = links[0]
+  const target = sample?.target
+  const hasCase = isCaseEvent(event)
+  const tested = isSampleLink(sample)
+  const failedCount = item.links.filter(isSampleLink).length
+  const show = () => open({ side: 'supplier', id: item.id, date: event.date, sample: tested ? sampleKey(sample) : undefined })
+  return <article className={'catalog-card supplier-card' + (hasCase ? ' is-case' : '') + (selected.has(item.id) ? ' marked' : '')}>
     <div className="card-top">
-      <FoodArt art={sample.art ?? item.art} />
+      <FoodArt art={sample?.art ?? item.art} />
       <div className="identity">
         <h3><button className="card-title" onClick={show}>{item.name}</button></h3>
-        <p><Area>{placeName(item.place) || '地区未披露'}</Area><span>{noticeRole(item,sample) || sample.category || item.category}</span></p>
+        <p><Area>{placeName(item.place) || '地区未披露'}</Area><span>{noticeRole(item, sample) || sample?.category || item.category}</span></p>
       </div>
       <BlockButton item={item} />
     </div>
-    <div className="issue"><ImpactButton link={sample} variant="card"/></div>
+    {hasCase && !tested ? <div className="issue case-issue">
+      <div className="case-callout">
+        <div className="case-callout-head">
+          <Status>{incidentStatus(item, event)}</Status>
+          <span>{item.food}</span>
+          {failedCount > 0 && <small className="case-extra-badge">另含 {failedCount} 份不合格抽检</small>}
+        </div>
+        <p className="case-callout-title">{event.title}</p>
+      </div>
+    </div> : sample && tested ? <div className="issue"><ImpactButton link={sample} variant="card"/></div>
+      : <div className="issue case-issue"><div className="case-callout"><Status>{incidentStatus(item, event)}</Status><p className="case-callout-title">{event.title}</p></div></div>}
     <div className="link-row">
-      <span className="connection"><Link2 size={16} />被抽样方</span>
-      <button className={'chip' + (selected.has(target.id) ? ' blocked' : '')}
-        title={target.name + ' · ' + sample.period + ' · 抽检不合格'}
-        onClick={() => open({ side: 'partner', id: target.id, sample:sampleKey(sample) })}>{target.name}</button>
-      <MoreSamples name={item.name} first={sample} links={links} side="supplier"/>
+      {target && sample ? <>
+        <span className="connection"><Link2 size={16} />{tested ? '被抽样方' : '关联下游'}</span>
+        <button className={'chip' + (selected.has(target.id) ? ' blocked' : '')}
+          title={target.name + ' · ' + sample.period + ' · ' + (tested ? '抽检不合格' : sample.evidence)}
+          onClick={() => open({ side: 'partner', id: target.id, sample: tested ? sampleKey(sample) : undefined })}>{target.name}</button>
+        <MoreSamples name={item.name} first={sample} links={links} side="supplier" supplier={item}/>
+      </> : <span className="connection muted-connection"><ShieldAlert size={15} />涉案查封 · 官方尚未分列问题流向</span>}
     </div>
     <div className="card-bottom">
       <span className="card-disclosure"><DateText value={event.date} /> 披露</span>
+      <ReviewTag status={sample?.reviewStatus} />
       <button className="trace-link" onClick={show}><Waypoints size={16} />查看溯源</button>
     </div>
   </article>
@@ -90,12 +113,14 @@ function SupplierCard({ item, links, event }: { item: Supplier; links: Link[]; e
 
 function PartnerCard({ item }: { item: Outlet }) {
   const { open, selected } = useApp()
-  const sample=item.incoming[0]
-  const {supplier,period}=sample
+  const sample = item.incoming[0]
+  const { supplier, period } = sample
   const location = placeName(item.place, true)
-  const role=noticeRole(supplier,sample) || (sample.purchase ? '供应商' : '关联上游')
-  const show = () => open({ side: 'partner', id: item.id, sample:sampleKey(sample) })
-  return <article className={'catalog-card partner-card' + (selected.has(item.id) ? ' marked' : '')}>
+  const tested = isSampleLink(sample)
+  const ev = incidentFor(supplier, sample) ?? supplier.events[0]
+  const role = supplier.retailOnly ? '直抽受检' : (noticeRole(supplier, sample) || (sample.purchase ? '供应商' : '关联上游'))
+  const show = () => open({ side: 'partner', id: item.id, sample: tested ? sampleKey(sample) : undefined })
+  return <article className={'catalog-card partner-card' + (!tested ? ' is-risk-link' : '') + (selected.has(item.id) ? ' marked' : '')}>
     <div className="card-top">
       <OutletArt />
       <div className="identity">
@@ -104,15 +129,30 @@ function PartnerCard({ item }: { item: Outlet }) {
       </div>
       <BlockButton item={item} />
     </div>
-    <div className="issue"><ImpactButton link={sample} variant="card"/></div>
+    {tested ? <div className="issue"><ImpactButton link={sample} variant="card"/></div>
+      : <div className="issue case-issue">
+        <div className="case-callout risk-callout">
+          <div className="case-callout-head">
+            <Status>{sample.evidence}</Status>
+            <span>{sample.item}</span>
+          </div>
+          <p className="case-callout-title">{ev.title}</p>
+        </div>
+      </div>}
     <div className="link-row">
-      <span className="connection"><Link2 size={16} />{role}</span>
-      <button className={'chip' + (selected.has(supplier.id) ? ' blocked' : '')}
-        onClick={() => open({ side: 'supplier', id: supplier.id, date: sample.eventDate, sample:sampleKey(sample) })}>{supplier.name}</button>
-      <MoreSamples name={item.name} first={sample} links={item.incoming} side="partner"/>
+      {supplier.retailOnly ? <>
+        <span className="connection muted-connection"><Link2 size={15} />通告未另列标称上游</span>
+        <MoreSamples name={item.name} first={sample} links={item.incoming} side="partner"/>
+      </> : <>
+        <span className="connection"><Link2 size={16} />{role}</span>
+        <button className={'chip' + (selected.has(supplier.id) ? ' blocked' : '')}
+          onClick={() => open({ side: 'supplier', id: supplier.id, date: sample.eventDate, sample: tested ? sampleKey(sample) : undefined })}>{supplier.name}</button>
+        <MoreSamples name={item.name} first={sample} links={item.incoming} side="partner"/>
+      </>}
     </div>
     <div className="card-bottom">
       <span className="record-period">{period}</span>
+      <ReviewTag status={sample.reviewStatus} />
       <button className="trace-link" onClick={show}><Waypoints size={16} />查看溯源</button>
     </div>
   </article>
@@ -148,7 +188,7 @@ export function Home() {
   const [query, setQuery] = useState(initial.query)
   const [filters, setFilters] = useState(initial.filters)
   const [manualCopy, setManualCopy] = useState('')
-  const { category, kind, proof, grade } = filters
+  const { category, kind, proof, grade, record, review } = filters
   const inferred = !filters.region.key && regionFromQuery(query)
   const region = inferred || filters.region
   const nonLocationText = inferred ? '' : query
@@ -161,7 +201,6 @@ export function Home() {
   const [popup, show] = useState<'region' | 'filters'>()
   const results = useRef<HTMLElement>(null)
   const userTab = useRef<boolean>(history.state?.manualTab ?? location.hash.startsWith('#/home?'))
-  // Keep the user's place on Back without exposing typed searches in the URL.
   useLayoutEffect(() => {
     if (focus) return
     const homeView = viewHash({ filters, side, sort, mode, query, focus:cursor, year:dates.year, direction:dates.direction })
@@ -170,29 +209,30 @@ export function Home() {
     }
   },[focus,filters,side,sort,mode,query,cursor,dates])
   const directoryMatch = useMemo(() => {
-    if (!query.trim() || filters.region.key || kind || proof || grade) return
+    if (!query.trim() || filters.region.key || kind || proof || grade || record || review) return
     const filter = { ...defaultDirectory, q:query, category }
-    // A search may match a different order from a customer with a tested lot.
-    // Show the count, and open that wider scope only if explicitly requested.
     for (const scope of ['linked','unlinked','all'] as const) {
       const count = directoryRows({...filter,scope}).all.length
       if (count) return {scope,count}
     }
-  },[query,category,filters.region.key,kind,proof,grade])
+  },[query,category,filters.region.key,kind,proof,grade,record,review])
   const { found, partners } = useMemo(() =>
     searchCatalog(query, category, sort, filters), [query, category, sort, filters])
   const beforeRegion = useMemo(() => popup === 'region' ?
-    searchCatalog(nonLocationText, category, 'curated', { kind, proof, grade, region: defaultRegion }) : undefined,
-    [popup, nonLocationText, category, kind, proof, grade])
+    searchCatalog(nonLocationText, category, 'curated', { kind, proof, grade, record, review, region: defaultRegion }) : undefined,
+    [popup, nonLocationText, category, kind, proof, grade, record, review])
   const edges = useMemo(() => visual ? sampleEdges({ found, partners }, side) : [], [found, partners, side, visual])
   const timeline = mode === 'timeline' && edges.length ? timelineData(edges, dates) : undefined
   const visiblePartners = timeline && dates.year ? partners.flatMap(p => {
     const incoming = p.incoming.filter(link => (link.eventDate ?? link.sources[0].date).startsWith(dates.year))
     return incoming.length ? [{ ...p, incoming }] : []
   }) : partners
+  const visibleSampleCount = visiblePartners.reduce((n, p) => n + p.incoming.filter(isSampleLink).length, 0)
+  const visibleCaseCount = found.filter(r => isCaseEvent(r.event)).length
+  const visibleAutoCount = visiblePartners.reduce((n, p) => n + p.incoming.filter(isAutoLink).length, 0)
   const total = side === 'supplier' ? found.length : partners.length
   const {limit,more}=useWindow(JSON.stringify([side,query,filters,sort,mode]),total)
-  const extraCount = Number(!!category) + Number(!!kind) + Number(!!proof) + Number(!!grade)
+  const extraCount = Number(!!category) + Number(!!kind) + Number(!!proof) + Number(!!grade) + Number(!!record) + Number(!!review)
   const filtered = !!(query.trim() || category || region.key || extraCount)
   const jump = () => {
     if (results.current && results.current.getBoundingClientRect().top + 350 > innerHeight) {
@@ -237,7 +277,8 @@ export function Home() {
   }
   function apply(next: FilterState) {
     setFilters(next)
-    if (next.kind || next.proof) selectTab('partner')
+    if (next.kind || next.proof || next.review === 'auto') selectTab('partner')
+    else if (next.record === 'cases') selectTab('supplier')
     show(undefined)
   }
   function applyRegion(next: Region) {
@@ -245,6 +286,10 @@ export function Home() {
     setFilters({ ...filters, region: next })
     if (next.key) selectTab(next.scope)
     show(undefined)
+  }
+  function quickScope(patch: Partial<FilterState>, preferSide?: Side) {
+    setFilters(prev => ({ ...prev, record: '', review: '', ...patch }))
+    if (preferSide) selectTab(preferSide)
   }
   function chip(label: string, clear: () => void) {
     return <button className="filter-chip" aria-label={'清除' + label} onClick={clear}>{label}<X size={14} /></button>
@@ -254,9 +299,9 @@ export function Home() {
       <div className="container hero-inner">
         <div className="hero-copy">
           <h1>食品安全溯源<span className="period" /></h1>
-          <p>查抽检不合格的食品、健康影响与供货来源。</p>
+          <p>查抽检不合格、重大督办案件、健康影响与供货来源。</p>
           <SearchBox query={query} update={changeSearch} large
-            placeholder="搜商户、供应商、食品或检验项目" onSubmit={() => { if (inferred) applyRegion(inferred); jump() }} />
+            placeholder="搜商户、供应商、食品、案情或检验项目" onSubmit={() => { if (inferred) applyRegion(inferred); jump() }} />
           <div className="suggestions">
             <span>试试搜</span>
             {quickSearch.map(q => <button key={q}
@@ -265,6 +310,32 @@ export function Home() {
         </div>
         <img className="hero-art" src={import.meta.env.BASE_URL + 'trace.webp'} alt="" width="1440" height="553" />
       </div>
+      {!visual && <div className="freshness-strip">
+        <div className="container freshness-inner">
+          <button className="freshness-status" onClick={() => setOverlay({ type: 'about' })}>
+            <span className="live-dot" aria-hidden="true" />
+            <span>自动同步 <b>{dotDate(autoSyncedOn)}</b></span>
+            <span className="freshness-sep" aria-hidden="true" />
+            <span>人工核查 {dotDate(reviewedOn)}</span>
+            <span className="freshness-feeds">· 连通 {syncMeta.feedsRead}/{syncMeta.feedsTotal} 栏目</span>
+          </button>
+          <div className="freshness-pills" role="group" aria-label="快捷筛选口径">
+            <button aria-pressed={!record && !review} onClick={() => quickScope({ record: '', review: '' })}>
+              全部风险
+            </button>
+            <button aria-pressed={record === 'cases'} onClick={() => quickScope({ record: 'cases', grade: '' }, 'supplier')}>
+              督办与涉案 <b>{caseEventCount}</b>
+            </button>
+            <button aria-pressed={record === 'sampling' && !review} onClick={() => quickScope({ record: 'sampling' })}>
+              抽检不合格 <b>{sampleRecordCount.toLocaleString('zh-CN')}</b>
+            </button>
+            {autoRecordCount > 0 && <button className="auto-pill" aria-pressed={review === 'auto'}
+              onClick={() => quickScope({ review: 'auto' }, 'partner')}>
+              机采待核 <b>{autoRecordCount}</b>
+            </button>}
+          </div>
+        </div>
+      </div>}
     </section>
     <section className={'container directory library' + (visual ? ' trace-wide' : '')} ref={results} aria-label="食品供应链查询结果">
       <div className="toolbar">
@@ -294,6 +365,8 @@ export function Home() {
       {filtered && <div className="filters">
         {nonLocationText.trim() && chip(nonLocationText.trim(), () => changeSearch(''))}
         {region.key && chip(regionLabel(region), () => applyRegion(defaultRegion))}
+        {record && chip(recordScopes.find(r => r.value === record)!.label, () => setFilters({ ...filters, record: '' }))}
+        {review && chip(reviewFilters.find(r => r.value === review)!.label, () => setFilters({ ...filters, review: '' }))}
         {grade && chip(grades[grade], () => setFilters({ ...filters, grade: '' }))}
         {category && chip(category, () => setFilters({ ...filters, category: '' }))}
         {kind && chip(kinds.find(k => k.value === kind)!.label, () => setFilters({ ...filters, kind: '' }))}
@@ -310,16 +383,19 @@ export function Home() {
       <PersonalMatches query={query} />
       {total > 0 && <div className="merchant-intro">
         <p className="scope-note">
-          <button className="scope-help" aria-haspopup="dialog" title="查看数据与等级说明" onClick={() => setOverlay({type:'about',grades:true})}>
-            {visiblePartners.reduce((n,p) => n + p.incoming.length, 0).toLocaleString('zh-CN')} 份不合格样品<CircleHelp size={14} aria-label="查看数据与等级说明"/>
+          <button className="scope-help" aria-haspopup="dialog" title="查看数据口径与核对说明" onClick={() => setOverlay({type:'about',grades:true})}>
+            {visibleSampleCount.toLocaleString('zh-CN')} 份不合格样品
+            {visibleCaseCount > 0 ? ` · ${visibleCaseCount} 家涉案督办` : ''}
+            {visibleAutoCount > 0 ? ` · ${visibleAutoCount} 条机采待核` : ''}
+            <CircleHelp size={14} aria-label="查看数据与等级说明"/>
           </button>
-          <span>点等级查看实测结果和食用建议</span>
+          <span>抽检项点等级查实测，督办与往来按证据分层标示</span>
         </p>
         <div className="result-actions">
           {location.protocol !== 'file:' && <button className="subtle share-view" aria-label="复制筛选链接" onClick={copyResults}
             title="仅复制当前查询词、筛选和排序，不含个人标记与备注">
             <Link2 size={15}/>复制筛选链接</button>}
-          <button className="subtle" disabled={!visiblePartners.length} onClick={exportResults} title="按筛选结果导出样品明细、健康影响与来源">
+          <button className="subtle" disabled={!visiblePartners.length} onClick={exportResults} title="按筛选结果导出明细、健康影响与来源">
             <Download size={15} />导出 CSV
           </button>
           {side==='partner' && filtered && !!visiblePartners.length && <button className="trace-link" onClick={() => setOverlay({ type: 'selection', partners:visiblePartners })}>
@@ -336,11 +412,11 @@ export function Home() {
         {side === 'supplier' ? found.slice(0,limit).map(({ supplier, links, event }) =>
           <SupplierCard key={supplier.id} item={supplier} links={links} event={event} />) :
           partners.slice(0,limit).map(partner => <PartnerCard key={partner.id} item={partner} />)}
-      </div>{more}</> : <Empty title={(category || region.key || kind || proof || grade) ? '没有符合条件的不合格记录' : '未查到对应的抽检不合格记录'}
-        hint="可换用商户全称、食品名或抽样编号。资料为公开记录选编，未收录不代表安全。"
+      </div>{more}</> : <Empty title={(category || region.key || kind || proof || grade || record || review) ? '没有符合条件的风险记录' : '未查到对应的风险或抽检记录'}
+        hint="可换用商户全称、食品名、案情关键词或抽样编号。资料为公开记录选编，未收录不代表安全。"
         actions={<>
           <button className="secondary" onClick={reset}>查看全部</button>
-          {query.trim() && !category && !region.key && !kind && !proof && !grade && !directoryMatch &&
+          {query.trim() && !category && !region.key && !kind && !proof && !grade && !record && !review && !directoryMatch &&
           <button className="secondary" onClick={() => setOverlay({ type: 'add', value: query.trim() })}>
             <Plus size={17} />手动拉黑
           </button>}

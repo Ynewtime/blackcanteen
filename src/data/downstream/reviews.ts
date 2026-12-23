@@ -3,12 +3,14 @@ import type { Review } from './schema.ts'
 export const reviews: Review[] = [
   {
     id: "furun",
-    summary: "山东三家收货方见 2026 年 8 月至 12 月初的合计发货记录。北京祥云彩旺负责人确认曾经销白条肉，未说出具体餐饮客户。12 月 12 日通报称已查封有关现场，未见此后续供凭证。",
+    summary: "2026 年 12 月濒死病猪案已被国务院食安办挂牌督办、四部门约谈哈尔滨市政府并由黑龙江省提级调查（公安刑事强制措施 60 人、批捕 15 人、纪检留置 5 人）。报道披露 8 月至 12 月初发往山东三家企业合计 917.4 吨猪胴体，北京祥云彩旺确认曾经销白条肉，问题批次占比待官方进一步核查公布。",
     urls: [
+      "https://www.guancha.cn/ChengShi/2026_12_20_913252.shtml",
+      "https://www.hkcna.hk/cn/content/s6b27c299e4b0a99eedc71030.html",
+      "https://news.cctv.com/2026/12/17/ARTItE8blWX3fAY5TucTZQD2261217.shtml",
+      "https://paper.people.com.cn/rmrb/pc/content/202612/21/content_30198070.html",
       "https://finance.eastmoney.com/a/202612113953919846.html",
-      "https://jinguxun.com/article/news/11228156",
-      "https://www.chinanews.com/sh/2026/12-12/10747353.shtml",
-      "https://www.thepaper.cn/newsDetail_forward_34721266"
+      "https://www.chinanews.com/sh/2026/12-12/10747353.shtml"
     ]
   },
   {
@@ -452,6 +454,89 @@ export const reviews: Review[] = [
       "https://scjg.jl.gov.cn/jianguan/spcj/202405/P020240514355963509218.pdf#page=3",
       "https://scjg.jl.gov.cn/jianguan/spcj/202405/P020240527488473398274.pdf#page=201",
       "https://scjg.jl.gov.cn/jianguan/spcj/202405/P020240527488473398274.pdf#page=202"
+    ]
+  },
+  {
+    id: "husi",
+    summary: "2014 年上海福喜过期肉案已由法院终审判决。麦当劳、百胜（肯德基、必胜客）、德克士、星巴克及宜家当时均已声明封存或终止合作，无后续供货证据。",
+    urls: [
+      "https://www.shszfy.gov.cn/detail.jhtml?id=2025051909080633180700c8b71a2299",
+      "https://www.chinanews.com/cj/2014/07-22/6411114.shtml",
+      "https://finance.people.com.cn/n/2014/0805/c1004-25402853.html"
+    ]
+  },
+  {
+    id: "chaqi",
+    summary: "2022 年“土坑酸菜”事件由湖南省食安办挂牌督办，企业受罚后整改复产。康师傅当时已终止合作并回收相关原料，未证实问题批次流入其成品。",
+    urls: [
+      "https://gxt.hunan.gov.cn/gxt/xxgk_71033/gzdt/rdjj/202203/t20220317_22707516.html",
+      "https://m.thepaper.cn/newsDetail_forward_22294710",
+      "https://www.news.cn/enterprise/20220419/70058eb47e634f109aba44eaa8567dfd/c.html"
+    ]
+  },
+  {
+    id: "shufuxiang",
+    summary: "2026 年 3 月因鸡爪加工涉嫌使用双氧水漂白被责令停产停业并查封原料。满山馋声明涉事合作已全系列终止，尚无其他下游采购明细披露。",
+    urls: [
+      "https://news.cctv.com/2026/03/16/ARTI9PDIsmBE3gfU4uWU8dFs260316.shtml",
+      "https://www.news.cn/20260315/182ed571799041d7b21bd10ea6412731/c.html",
+      "https://tidenews.com.cn/news.html?id=3394654"
+    ]
+  },
+  {
+    id: "chuanniufu",
+    summary: "2026 年 11 月因使用双氧水漂白毛肚边角料被罚款并吊销生产许可证。处罚信息披露部分水发毛肚曾销往海霸王批发市场，未列明具体摊位与餐厅。",
+    urls: [
+      "https://www.qdxin.cn/xin/2026/396481.html"
+    ]
+  },
+  {
+    id: "tianyang",
+    summary: "2005 年苏丹红一号案件已由广州中院判决，当年央视追溯了经辣椒粉与辣椒精流向肯德基、亨氏美味源的历史链路，属早期重大刑事案件归档。",
+    urls: [
+      "https://finance.sina.com.cn/xiaofei/puguangtai/20050410/16341503667.shtml",
+      "https://news.sina.com.cn/o/2006-08-26/06069851961s.shtml"
+    ]
+  },
+  {
+    id: "senang",
+    summary: "2023 年 9 月超岛自选火锅北京合生汇店羊肉卷检出鸭肉成分，品牌方公布由森昂供应并终止合作，无其他公开流向。",
+    urls: [
+      "https://m.thepaper.cn/newsDetail_forward_24579779",
+      "https://www.chinanews.com/sh/2023/09-09/10074734.shtml"
+    ]
+  },
+  {
+    id: "huakang",
+    summary: "2026 年 12 月与哈尔滨福润同被曝光涉嫌宰销濒死病猪，已由哈尔滨联合调查组查封、国务院食安办挂牌督办并提级调查。目前官方未分列华康具体问题肉品下游流向。",
+    urls: [
+      "https://www.hkcna.hk/cn/content/s6b27c299e4b0a99eedc71030.html",
+      "https://www.guancha.cn/ChengShi/2026_12_20_913252.shtml",
+      "https://news.cctv.com/2026/12/17/ARTItE8blWX3fAY5TucTZQD2261217.shtml",
+      "https://www.chinanews.com/sh/2026/12-12/10747353.shtml"
+    ]
+  },
+  {
+    id: "jinrui",
+    summary: "2022 年因酸菜生产卫生问题被湖南省食安办挂牌督办并处罚，统一企业当时取消其供应商资格，后续未证实问题批次供应统一。",
+    urls: [
+      "https://gxt.hunan.gov.cn/gxt/xxgk_71033/gzdt/rdjj/202203/t20220317_22707516.html",
+      "https://m.thepaper.cn/newsDetail_forward_22294710"
+    ]
+  },
+  {
+    id: "mingyang",
+    summary: "2026 年 3 月因鸡爪加工车间卫生问题被责令停产停业并立案核查，曾为四川蜀福香提供前期加工服务，未披露其他终端客户。",
+    urls: [
+      "https://news.cctv.com/2026/03/16/ARTI9PDIsmBE3gfU4uWU8dFs260316.shtml",
+      "https://www.news.cn/20260315/182ed571799041d7b21bd10ea6412731/c.html"
+    ]
+  },
+  {
+    id: "ls-youxian",
+    summary: "2026 年 4 月临沭县市场监管局行政处罚公示确认该店向正杰百货商店销售 7.5 公斤不合格辣椒且未能提供进货凭证，被罚款 5,000 元。",
+    urls: [
+      "https://www.linshu.gov.cn/info/3778/273094.htm"
     ]
   },
 ]

@@ -7,7 +7,7 @@ import { Downstream } from './Downstream.tsx'
 import { Detail } from './Detail.tsx'
 import { Archive, Blacklist } from './Pages.tsx'
 import { OverlayDialog } from './Overlays.tsx'
-import { reviewedOn } from './data/index.ts'
+import { autoSyncedOn, reviewedOn } from './data/index.ts'
 import { dotDate, entities } from './catalog.ts'
 import { StateContext, useApp, useAppState } from './state.ts'
 import { Empty, Notice, Wordmark } from './ui.tsx'
@@ -62,15 +62,19 @@ function App() {
       无法读写本地清单。当前更改仅本次打开有效，请及时导出备份。</div>}
     <main id="main" tabIndex={-1}>
       {state.unavailable ? <section className="container sub-page">
-        <Empty title="此链接没有可展示的不合格记录"
-          hint="当前仅收录明确抽检不合格的样品。旧版筛选条件或档案可能已不适用。"
-          actions={<button className="primary" onClick={() => state.go('home')}>查看全部不合格记录</button>} />
+        <Empty title="此链接没有可展示的风险记录"
+          hint="旧版筛选条件或档案可能已调整，请返回查看全部公开风险记录。"
+          actions={<button className="primary" onClick={() => state.go('home')}>查看全部风险记录</button>} />
       </section> : page === 'home' ? <Home key={homeVersion} /> : page === 'downstream' ? <Downstream /> : page === 'map' ? <Atlas /> : page === 'events' ? <Archive /> : <Blacklist />}
     </main>
     <footer className="site-foot">
       <div className="container">
-        <span>{page === 'downstream' || page === 'map' ? '检验结论仅限所列样品。经手记录不能据以认定责任，历史往来不代表仍在供货。' : '只收录抽检不合格的样品，检验结论仅适用于所列批次。'}</span>
-        <button onClick={() => setOverlay({ type: 'about' })}>{location.protocol === 'file:' && '离线版 · '}数据整理于 {dotDate(reviewedOn)}<CircleHelp size={15} /></button>
+        <span>{page === 'downstream' || page === 'map' ? '检验结论仅限所列样品。经手与风险往来记录不能据以认定责任，历史往来不代表仍在供货。' : '涵盖抽检不合格样品、官方督办查处与风险往来线索；结论仅限对应批次或案情，未收录不代表安全。'}</span>
+        <button onClick={() => setOverlay({ type: 'about' })}>
+          {location.protocol === 'file:' && '离线版 · '}
+          自动同步 {dotDate(autoSyncedOn)} · 人工核查 {dotDate(reviewedOn)}
+          <CircleHelp size={15} />
+        </button>
       </div>
     </footer>
     {focus && <Detail key={focus.side + focus.id} focus={focus} />}

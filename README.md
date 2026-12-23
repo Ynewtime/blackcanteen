@@ -1,9 +1,8 @@
 # 黑食堂
 
-抽检查询只展示明确判为不合格的食品样品。独立的下游名单记录公开资料能确认的供货关系。可查商户、上游、地区、品类、批次、抽样编号及原文，也可管理个人黑名单。
+汇集全国官方抽检不合格食品、重大食安挂牌督办与查处案件、风险往来线索及健康影响科普。独立的下游名单记录公开资料能确认的供货关系。可查商户、上游、地区、品类、批次、抽样编号及原文，也可管理个人黑名单。
 
-[GitHub Pages 版本](https://ynewtime.github.io/blackcanteen/) ·
-[打开溯源地图](https://black-canteen.glossy-vine-6352.chatgpt.site/#/map) · [打开网页版](https://black-canteen.glossy-vine-6352.chatgpt.site/) · [下游企业名单](https://black-canteen.glossy-vine-6352.chatgpt.site/#/downstream) · [逐家核查](https://black-canteen.glossy-vine-6352.chatgpt.site/#/downstream?view=reviews) · [深圳龙岗区](https://black-canteen.glossy-vine-6352.chatgpt.site/#/home?side=partner&partner=%E5%B9%BF%E4%B8%9C%2F%E6%B7%B1%E5%9C%B3%2F%E9%BE%99%E5%B2%97%E5%8C%BA) · [有购销记录的门店与摊位](https://black-canteen.glossy-vine-6352.chatgpt.site/#/home?side=partner&kind=stores&proof=trade)
+[GitHub Pages 在线版](https://ynewtime.github.io/blackcanteen/) · [溯源地图](https://ynewtime.github.io/blackcanteen/#/map) · [下游企业名单](https://ynewtime.github.io/blackcanteen/#/downstream) · [事件档案](https://ynewtime.github.io/blackcanteen/#/events) · [深圳龙岗区](https://ynewtime.github.io/blackcanteen/#/home?side=partner&partner=%E5%B9%BF%E4%B8%9C%2F%E6%B7%B1%E5%9C%B3%2F%E9%BE%99%E5%B2%97%E5%8C%BA) · [有购销记录的门店与摊位](https://ynewtime.github.io/blackcanteen/#/home?side=partner&kind=stores&proof=trade)
 
 [健康影响与检验结果](docs/health.md) · [全国抽检与地图口径](docs/national.md) · [使用流程复核与示例](docs/user-journey.md) · [数据范围和核查方法](docs/downstream.md)
 
@@ -37,13 +36,24 @@
 - 「逐家核查」可单看[未确认下游的供应商](https://black-canteen.glossy-vine-6352.chatgpt.site/#/downstream?scope=all&view=reviews&coverage=missing)，核对缺哪一环证据。下游名单与核查页都可以复制筛选链接或按当前结果导出 CSV，导出不限于已展开或已加载的行。
 - 「数据说明」可下载离线版。构建后也可打开 `dist/blackcanteen.html`。离线查询可用，查看外部原文需要网络。
 
-## 收录范围
+## 收录范围与自动同步
 
-截至 2026 年 12 月 18 日，共选录 2,243 条不合格样品记录，涉及 1,998 个受检单位、1,923 个上游名称。受检地覆盖大陆 31 个省级行政区。其中 2,175 条来自 508 个监管原文页面。资料选录不均，不能据此比较不同地区的风险。见[资料范围与地图口径](docs/national.md)。
+本站采用分层风险口径，严格区分三类公开记录，同时保留人工复核与自动采集的核对状态标记：
+
+1. **抽检不合格样品**：来自国家及地方市场监管部门公开发布的不合格抽检通告与核查处置原文，提供完整检验项目、实测超限幅度与健康影响提示。
+2. **重大督办与涉案通报**：来自联合调查组、国务院食安办挂牌督办、行政处罚或法院判决的重大食安案件（如 2026 年 12 月哈尔滨福润/华康濒死病猪案、双氧水漂白、土坑酸菜、上海福喜过期肉判决等），展示权威进展与原文出处。
+3. **风险往来线索**：与涉案企业存在交易记录、受访确认、委托生产或曾合作关系的下游名单，明确标注证据类型，不等同于已证实收到问题批次。纯「抽检合格」记录不进入风险列表。
+
+### 每日自动入库与核对状态（`reviewStatus`）
+
+- [GitHub Actions 每日巡检](https://github.com/Ynewtime/blackcanteen/actions/workflows/national.yml) 于每天北京时间 06:23 扫描全国 156 个官方监管栏目（含新接入的哈尔滨市、临沂市栏目）。
+- 满足高确定性门槛（`.gov.cn` 官方原文与附件、无更正/撤回/异议/公式冲突、主体与日期可核实、无个人隐私字段）的新增抽检不合格行会自动入库至 `src/data/national.json` 和 `src/data/assays.json`，并在记录上标注 **`reviewStatus: 'auto'`（「机采待核」）**。
+- 含扫描件、正文缺表、复检异议或主体歧义的行不会自动入库，继续保留在待人工排查队列。
+- 自动入库通过全部单元测试、`data:audit` 与生产构建校验后自动提交到 `main` 并触发 [GitHub Pages 部署](https://github.com/Ynewtime/blackcanteen/actions/workflows/pages.yml)。人工或 AI 复核确认后，可执行 `npm run data:verify-auto` 将对应记录转为「已人工复核」并更新 `src/data/meta.json`。
+
+截至 2026 年 12 月 23 日，共收录 2,498 份不合格样品（含 2,243 份已人工复核 + 255 份机采待核）及 38 起督办/涉案通报，涉及 1,951 个上游与涉案主体、2,260 个受检及关联商户，覆盖大陆 31 个省级行政区。资料选录不均，不能据此比较不同地区的风险。见[资料范围与地图口径](docs/national.md)。
 
 被抽样单位、标称生产商、进口商和供货方的身份各有不同。检验结论仅限所列样品，不能据此认定责任或推断整家企业及同品牌其他门店的情况。未收录不代表安全。
-
-合格样品、单纯的供货关系不进入抽检结果、抽检档案、抽检统计、批量选择或不合格样品 CSV。旧链接指向已移除的档案或条件时会给出提示。旧版个人标记保留在「我的黑名单」，原有备份仍可导入。
 
 ### 下游企业名单
 

@@ -2,9 +2,10 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { counts as snapshot } from './baseline.ts'
 import { reviewedOn } from '../src/data/index.ts'
+import { isCaseEvent } from '../src/data/schema.ts'
 import { supplies, reviews } from '../src/data/downstream/index.ts'
 import type { Supply } from '../src/data/downstream/schema.ts'
-import { searchCatalog } from '../src/catalog.ts'
+import { outlets, searchCatalog, upstreamSuppliers } from '../src/catalog.ts'
 import { defaultDirectory, directoryRows, directoryHash, directoryCsv, halfYearStart, parseDirectory, recentFrom,
   reviewsCsv, statusAt, statuses, supplyBounds, timingNote, whenLabel } from '../src/downstream.ts'
 import { chronology, connected, graphPages, groupEdges, productLabel, sampleEdges, timelineData, tradeEdges } from '../src/tracing.ts'
@@ -20,15 +21,15 @@ const classify = (when: string, changes: Partial<Supply> = {}, date = reviewedOn
   statusAt({...example, when, ...changes}, date)
 
 test('six calendar months are inclusive, clamped at month ends and independent of the system clock', () => {
-  assert.equal(recentFrom, '2026-06-18')
+  assert.equal(recentFrom, '2026-06-23')
   assert.equal(halfYearStart('2024-08-31'), '2024-02-29')
   assert.equal(halfYearStart('2025-08-31'), '2025-02-28')
   assert.equal(halfYearStart('2026-01-31'), '2025-07-31')
   assert.equal(halfYearStart('2026-03-31'), '2025-09-30')
-  assert.equal(classify('2026-06-17'), 'history')
-  assert.equal(classify('2026-06-18'), 'recent')
-  assert.equal(classify('2026-12-18'), 'recent')
-  assert.equal(classify('2026-12-19'), 'uncertain')
+  assert.equal(classify('2026-06-22'), 'history')
+  assert.equal(classify('2026-06-23'), 'recent')
+  assert.equal(classify('2026-12-23'), 'recent')
+  assert.equal(classify('2026-12-24'), 'uncertain')
   assert.equal(classify('2026-06-17', {}, '2026-12-18'), 'history')
   assert.equal(classify('2026-12-01', {state:'ended'}), 'ended')
   assert.equal(classify('2026-12-01', {state:'current',activeOn:reviewedOn}), 'current')
@@ -47,13 +48,13 @@ test('vague or incomplete dates never become precise deliveries by using publica
   assert.equal(classify('2025'), 'history')
   assert.equal(classify('2026-H1', {timing:'report'}), 'uncertain')
   assert.equal(classify('', {timing:'unknown',context:'2026-12-11 采访'}), 'uncertain')
-  assert.equal(classify('2026-06-16/2026-06-18',{timing:'window'}), 'uncertain')
-  assert.equal(classify('2026-06-18/2026-12-18',{timing:'window'}), 'recent')
-  assert.equal(classify('2026-06-18/2026-12-19',{timing:'window'}), 'uncertain')
+  assert.equal(classify('2026-06-20/2026-06-23',{timing:'window'}), 'uncertain')
+  assert.equal(classify('2026-06-23/2026-12-23',{timing:'window'}), 'recent')
+  assert.equal(classify('2026-06-23/2026-12-24',{timing:'window'}), 'uncertain')
   assert.equal(classify('2026-07-31/2026-07-01',{timing:'window'}), 'uncertain')
   const sales = all.find(r => r.latest.name === '上海盒马物联网')!.latest
   assert.equal(statusAt(sales), 'uncertain')
-  assert.match(timingNote(sales), /跨过 2026.06.18/)
+  assert.match(timingNote(sales), /跨过 2026\.06\.23/)
   assert.equal(statusAt(all.find(r => r.latest.name === '海底捞')!.latest), 'history')
 })
 
@@ -80,13 +81,14 @@ test('the two export scopes and all five relationship statuses agree', () => {
 })
 
 test('graph and columns group exact entity IDs only, across all pages and directions', () => {
+  const standaloneCases = upstreamSuppliers.filter(s => !s.links.length && s.events.some(isCaseEvent)).length
   assert.equal(groupEdges(trades,'up').length,snapshot.known)
   assert.equal(groupEdges(trades,'down').length,snapshot.buyers)
-  assert.equal(groupEdges(inspection,'up').length,snapshot.suppliers)
-  assert.equal(groupEdges(inspection,'down').length,snapshot.shops)
-  assert.equal(inspection.length,snapshot.sampleEdges)
+  assert.equal(groupEdges(inspection,'up').length, upstreamSuppliers.length - standaloneCases)
+  assert.ok(inspection.length >= snapshot.sampleEdges)
   const other = sampleEdges(results,'partner')
-  assert.deepEqual(new Set(other.map(e => e.key)),new Set(inspection.map(e => e.key)))
+  assert.equal(groupEdges(other,'down').length, outlets.size)
+  assert.deepEqual(new Set(other.filter(e => !e.supplier.retailOnly).map(e => e.key)),new Set(inspection.map(e => e.key)))
   for (const edges of [trades,inspection]) {
     for (const reverse of [true,false]) {
       const pages = groupEdges(edges, reverse ? 'down':'up').flatMap(rows => graphPages(rows,reverse))
@@ -136,8 +138,8 @@ test('timeline separates repeated transactions, unknown dates and disclosures wi
   assert.equal(oldest.at(-1)?.date,'')
   assert.ok(oldest[0].date.startsWith('2018'))
   const samples = timelineData(inspection,defaultDirectory)
-  assert.equal(samples.total,snapshot.samples)
-  assert.ok(samples.shown.every(e=>e.samples?.length===1 && (e.samples[0].test ?? e.samples[0].evidence) === '抽检不合格'))
+  assert.equal(samples.total, upstreamSuppliers.reduce((n, s) => n + s.links.length, 0))
+  assert.ok(samples.shown.every(e=>e.samples?.length===1 && (e.samples[0].test ?? e.samples[0].evidence) !== '抽检合格'))
   assert.ok(samples.published)
 })
 

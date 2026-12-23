@@ -18,6 +18,8 @@
     "verify": "npm test && npm run build",
     "data:gaps": "uv run --locked --project tools/refresh tools/refresh/national.py --gaps --from-actions",
     "data:national": "uv run --locked --project tools/refresh tools/refresh/national.py",
+    "data:ingest": "uv run --locked --project tools/refresh tools/refresh/auto_ingest.py ingest",
+    "data:verify-auto": "uv run --locked --project tools/refresh tools/refresh/auto_ingest.py verify",
     "data:refresh": "uv run --locked --project tools/refresh tools/refresh/refresh.py",
     "data:test": "uv run --locked --project tools/refresh python -m unittest discover -s tools/refresh",
     "data:locate": "uv run --locked --project tools/refresh tools/refresh/locate.py",

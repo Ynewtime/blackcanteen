@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Check, ChevronRight, RotateCcw } from 'lucide-react'
 import {
-  categories, kinds, matches, proofs, searchCatalog, type Refinements, type Side,
+  categories, kinds, matches, proofs, recordScopes, reviewFilters, searchCatalog, type Refinements, type Side,
 } from './catalog.ts'
 import type { Category, Subject } from './data/schema.ts'
 import { defaultRegion, regionTree, type Region, type RegionNode, type Scope } from './regions.ts'
@@ -10,7 +10,7 @@ import { GradeGuide } from './health/Health.tsx'
 import { Modal, SearchBox } from './ui.tsx'
 
 export type FilterState = Refinements & { category: Category | '' }
-export const initialFilters: FilterState = { category: '', kind: '', proof: '', grade: '', region: defaultRegion }
+export const initialFilters: FilterState = { category: '', kind: '', proof: '', grade: '', record: '', review: '', region: defaultRegion }
 export const categoryOptions = [{ value: '' as const, label: '全部品类' }, ...categories.map(k => ({ value: k, label: k }))]
 const scopes = [
   { value: 'partner', label: '商户所在地' },
@@ -46,9 +46,13 @@ export function FilterDialog({ filters, query, side, apply, close }: Props) {
       查看 {who === 'partner' ? partners.length + ' 家商户' : found.length + ' 家供应商'}
     </button>
   </>}>
+    <Choices label="记录口径" options={recordScopes} value={draft.record ?? ''}
+      onChange={record => set({ ...draft, record, grade: record === 'suspected' ? '' : draft.grade })} />
+    <Choices label="核对状态" options={reviewFilters} value={draft.review ?? ''}
+      onChange={review => set({ ...draft, review })} />
     <div className="filter-health">
-      <Choices label="健康影响等级" options={gradeOptions} value={draft.grade ?? ''}
-        onChange={grade => set({ ...draft, grade })}/>
+      <Choices label="健康影响等级（仅抽检不合格样品）" options={gradeOptions} value={draft.grade ?? ''}
+        onChange={grade => set({ ...draft, grade })} />
       <GradeGuide/>
     </div>
     <Choices label="食品品类" options={categoryOptions} value={draft.category}
@@ -61,7 +65,7 @@ export function FilterDialog({ filters, query, side, apply, close }: Props) {
       {draft.kind === 'shops' && '含生鲜门店、零售小店及市场摊位。'}
       {draft.kind === 'fresh' && '含生鲜门店和市场摊位。'}
       {draft.kind === 'stores' && '含小店、摊位、餐饮门店和商超。'}
-      仅显示抽检不合格的样品。“购销记录”另有明确进货或销售依据。
+      同时涵盖抽检不合格样品、官方挂牌督办/查处案件及已披露的风险往来线索；「机采待复核」为每日从监管官网自动采集入库、待人工复核的记录。
     </p>
     <p className="sr-only" role="status">符合条件的有 {found.length} 家供应商和 {partners.length} 家商户</p>
   </Modal>

@@ -1,4 +1,5 @@
 import { SampleNotice, Connection } from './SampleNotice.tsx'
+import { isSampleLink } from './data/schema.ts'
 import { sampleKey } from './health/assays.ts'
 import { sampleContext, sampleFor } from './sampleContext.ts'
 import { BookOpen, ChevronDown, ExternalLink, FileSearch, MapPin, Network, Store } from 'lucide-react'
@@ -33,7 +34,8 @@ function CitationList({item}: {item:Supply}) {
 
 export function EdgeBadge({ edge }: { edge: TraceEdge }) {
   const status = edgeStatus(edge)
-  return <span className={'supply-badge ' + status}>{edge.record ? statusLabel(edge.record) : '抽检不合格'}</span>
+  const label = edge.record ? statusLabel(edge.record) : isSampleLink(edge.samples[0]) ? '抽检不合格' : edge.samples[0].evidence
+  return <span className={'supply-badge ' + status}>{label}</span>
 }
 
 type Props = {

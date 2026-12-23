@@ -57,6 +57,7 @@ function EntityName({edge, upstream}: {edge: TraceEdge; upstream: boolean}) {
   </div>
 }
 
+import { isSampleLink } from './data/schema.ts'
 import { ImpactButton } from './health/Health.tsx'
 
 function EvidenceColumn({ edge, reverse, pivot, outside, scope }:{scope?:DirectoryScope; edge:TraceEdge; reverse:boolean; pivot:()=>void; outside:number}) {
@@ -128,7 +129,7 @@ export function TraceViews({mode,rows,focus,pivot,onSelect,scope}: Props) {
           trade ? '从供应商查' : '从上游查' : trade ? '从下游查' : '从商户查'}</button>
       </header>
       {active.trade ? <SampleNotice row={active.trade} cited={active.record?.refs[0].url}/> :
-        <div className="sample-mobile"><ImpactButton link={active.samples[0]} variant="card"/></div>}
+        isSampleLink(active.samples[0]) && <div className="sample-mobile"><ImpactButton link={active.samples[0]} variant="card"/></div>}
       <div className="trace-stage-body" ref={rails}>
         {list ? <>
           <div className="trace-rail rail-one">

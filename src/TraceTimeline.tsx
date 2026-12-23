@@ -1,4 +1,5 @@
 import { useWindow } from './useWindow.tsx'
+import { isSampleLink } from './data/schema.ts'
 import { ImpactButton } from './health/Health.tsx'
 import { sampleContext } from './sampleContext.ts'
 import { useState } from 'react'
@@ -27,7 +28,8 @@ function DateLabel({ edge, published }: {edge: TraceEdge; published: boolean}) {
 function Event({edge, published, select}: {edge: TraceEdge; published: boolean; select: () => void}) {
   const [open, set] = useState(false)
   const context = edge.trade && sampleContext(edge.trade)
-  const inspected=edge.samples?.[0] ?? (context && context.role!=='unlinked' ? context.sample : undefined)
+  const rawInspected = edge.samples?.[0] ?? (context && context.role!=='unlinked' ? context.sample : undefined)
+  const inspected = isSampleLink(rawInspected) ? rawInspected : undefined
   const source = edge.record?.refs[0] ?? edge.samples?.[0].sources[0]
   return <li className={'chron-entry' + (open ? ' expanded' : '')}>
     <DateLabel edge={edge} published={published} />

@@ -1,10 +1,10 @@
 # 更新抽检资料
 
-从监管网站找通报、下载可读附件、定位不合格行、比对旧样品、列出变更和缺口。采集与正式收录分开，不会自行认定责任、改核查日期或发布网站。
+从监管网站找通报、下载可读附件、定位不合格行、比对旧样品、列出变更和缺口。高确定性官方不合格记录支持通过 `--auto-ingest` 自动入库并标注「机采待核」（`reviewStatus: 'auto'`），异常、争议或需补查的条目仍留待人工复核。
 
-## 全国采集
+## 全国采集与自动入库
 
-[GitHub Actions](https://github.com/Ynewtime/blackcanteen/actions/workflows/national.yml) 在默认分支 `main` 上按北京时间每天 06:23 核对最近 15 天的通报，每栏最多 2 页和 24 篇。运行摘要会列出省级行政区、已读栏目和公告数、访问异常、过旧栏目和达到上限未读的篇数。这里按发布机关统计，与抽检样品所在地是两种口径。读到一个市县的栏目不能说明全省的公告均已覆盖。
+[GitHub Actions](https://github.com/Ynewtime/blackcanteen/actions/workflows/national.yml) 在默认分支 `main` 上按北京时间每天 06:23 核对最近 15 天的通报，每栏最多 2 页和 24 篇，并对高确定性不合格行执行 `--auto-ingest` 自动入库；在通过 `npm test`、`npm run data:audit` 和生产构建门禁后自动提交变更并触发 `pages.yml` 重新部署 GitHub Pages。本机也可执行 `npm run data:ingest` 单独入库或 `npm run data:verify-auto -- --all` 将已复核记录晋升为人工已核。运行摘要会列出省级行政区、已读栏目和公告数、访问异常、过旧栏目和达到上限未读的篇数。这里按发布机关统计，与抽检样品所在地是两种口径。读到一个市县的栏目不能说明全省的公告均已覆盖。
 
 1. 查看[定时运行记录](https://github.com/Ynewtime/blackcanteen/actions/workflows/national.yml?query=event%3Aschedule)。如需立即核对，在 Actions 的「全国食品抽检通报核对」页面中选择 Run workflow 和 `main`。手动运行可选 7、15、30 或 60 天。默认使用 macOS 主任务和两种 Ubuntu 托管环境。手动选择 Ubuntu 时仅使用一台 Ubuntu x64，便于单独对照。
 2. 在仓库根目录执行 `npm run data:gaps`。这一步需要已登录的 [GitHub CLI](https://cli.github.com/)，会下载本仓库主分支最近一次成功的全国报告，核对工作流、分支、压缩包 SHA-256 和栏目编号，仅补查未读到或有异常的栏目。用 `npm run data:gaps -- 50289803126` 可指定运行编号。补查前后按栏目去重的结果保存在 `var/national/gap-report/combined.md`。

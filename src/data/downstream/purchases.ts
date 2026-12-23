@@ -1,12 +1,12 @@
 import { sourceSuppliers } from '../source.ts'
 import { suppliers } from '../legacy.ts'
-import type { Link, Partner } from '../schema.ts'
+import { isSampleLink, type Link, type Partner } from '../schema.ts'
 import type { Citation, CustomerKind, Supply } from './schema.ts'
 
 // The inspection catalogue and the commercial relationship directory are
 // independent projections. A supplier name on the packaging by itself is never
 // evidence of a sale. Only an explicit pointer can link the two projections.
-const enrolled = new Map(suppliers.map(s => [s.id, s.links]))
+const enrolled = new Map(suppliers.map(s => [s.id, s.links.filter(isSampleLink)]))
 const additionalReceipt: Citation = {
   publisher: '施甸县市场监管局', date: '2026-05-27',
   title: '云市监保施处罚〔2026〕18号', url: 'https://shidian.gov.cn/info/4501/3837343.htm',
@@ -36,7 +36,7 @@ export const purchases: Supply[] = []
 for (const s of sourceSuppliers) {
   // Separate citations for Furun and Xunxin below / in the additional disclosures.
   const failed = enrolled.get(s.id)
-  if (!failed || s.id === 'furun' || s.id === 'xunxin') continue
+  if (!failed?.length || s.id === 'furun' || s.id === 'xunxin' || s.id === 'ls-youxian') continue
   for (const l of s.links) {
     if (l.purchase !== true) continue
     const p = l.target

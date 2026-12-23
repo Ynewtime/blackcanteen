@@ -9,7 +9,7 @@ import { inLocation, locationChoices, locationParts, locationKeys } from '../src
 import { timelineData, tradeEdges } from '../src/tracing.ts'
 import { sampleContext, sampleRole } from '../src/sampleContext.ts'
 import { reviews } from '../src/data/downstream/index.ts'
-import { searchCatalog } from '../src/catalog.ts'
+import { searchCatalog, upstreamSuppliers } from '../src/catalog.ts'
 
 const select = (fields:Partial<DirectoryFilter>={}) => directoryRows({...defaultDirectory,...fields}).filtered
 const linked = select()
@@ -70,16 +70,16 @@ test('search, source titles and exports never turn another order into the inspec
 })
 
 test('supplier summaries are calculated inside the selected evidence scope, even for zero results',()=>{
-  assert.equal(directoryReviews('').length,snapshot.suppliers)
+  assert.equal(directoryReviews('').length,upstreamSuppliers.length)
   assert.equal(directoryReviews('','known').length,snapshot.linkedSuppliers)
-  assert.equal(directoryReviews('','missing').length,snapshot.suppliers-snapshot.linkedSuppliers)
+  assert.equal(directoryReviews('','missing').length,upstreamSuppliers.length-snapshot.linkedSuppliers)
   assert.equal(directoryReviews('','known','unlinked').length,14)
   assert.equal(directoryReviews('','known','all').length,snapshot.known)
   assert.equal(supplierRows('longsheng').length,0)
   assert.equal(supplierRows('longsheng','unlinked').length,20)
   for (const scope of ['linked','tested','handled','unlinked','all'] as const) {
     const audit=reviewsCsv(reviews,scope).slice(1)
-    assert.equal(audit.length,snapshot.suppliers)
+    assert.equal(audit.length,upstreamSuppliers.length)
     assert.equal(audit.reduce((sum,r)=>sum+Number(r[1]),0),scopedRows(scope).length)
     for (const row of audit) assert.equal(row.slice(2,7).reduce((sum,v)=>sum+Number(v),0),Number(row[1]))
   }

@@ -5,6 +5,16 @@ import {pathToFileURL} from 'node:url'
 import {resolve} from 'node:path'
 import {parseMap} from '../src/atlas.ts'
 import {grades} from '../src/health/profiles.ts'
+import {suppliers} from '../src/data/index.ts'
+import {isSampleLink} from '../src/data/schema.ts'
+import {matchesGrade} from '../src/health/impact.ts'
+import {assaysFor} from '../src/health/assays.ts'
+import {reports} from '../src/catalog.ts'
+
+const allSamples = suppliers.flatMap(s => s.links.filter(isSampleLink))
+const seriousCount = allSamples.filter(l => matchesGrade(l, 'serious')).length
+const measuredSamples = allSamples.filter(l => assaysFor(l).some(a => a[1])).length
+const totalItems = allSamples.reduce((sum, l) => sum + assaysFor(l).length, 0)
 
 const button=(page:Page,name:string)=>page.getByRole('button',{name,exact:true})
 const sheet=(page:Page)=>page.locator('.health-dialog[open]')
@@ -25,7 +35,7 @@ test('home grade selection, care, native Back and supplier drawer preserve the s
   await expect(dialog.locator('.grade-guide .grade-tag')).toHaveText(Object.values(grades))
   await dialog.getByRole('button',{name:'重点关注',exact:true}).click()
   await dialog.locator('button.apply').click()
-  await expect(page.locator('.merchant-intro')).toContainText('398 份不合格样品')
+  await expect(page.locator('.merchant-intro')).toContainText(`${seriousCount.toLocaleString('zh-CN')} 份不合格样品`)
   await expect(impact(page).first().locator('.grade-tag')).toHaveText('重点关注')
   await search(page).fill('倦鸟酒')
   await expect(impact(page)).toHaveCount(1)
@@ -112,14 +122,14 @@ test('a label discrepancy is not called an excess and the fallback link is easy 
   await expect(body).toHaveCount(0)
   await expect(area(page)).toHaveAttribute('data-row','r-87894fbf990a')
   await page.goto('/#/health/invented-record')
-  await expect(page.locator('main')).toContainText('没有可展示的不合格记录')
+  await expect(page.locator('main')).toContainText('没有可展示的风险记录')
   await expect(body).toHaveCount(0)
 })
 
 test('map keeps area, grade and chosen sample and clears the grade on ordinary transactions',async({page},info)=>{
   await page.goto('/#/map')
   await select(page).selectOption('serious')
-  await expect(page.locator('.map-table h2')).toContainText('398')
+  await expect(page.locator('.map-table h2')).toContainText(String(seriousCount))
   await expect(area(page).locator('.grade-tag:visible')).toHaveText('重点关注')
   const current=await area(page).getAttribute('data-row')
   const hash=new URL(page.url()).hash
@@ -185,7 +195,7 @@ test('archive brings the correct secondary ingredient into view without changing
   await expect(page.locator('.archive-heading small')).toHaveText('0 条')
   await button(page,'重置').click()
   await expect(search(page)).toHaveValue('')
-  await expect(page.locator('.archive-heading small')).toHaveText('2,183 条')
+  await expect(page.locator('.archive-heading small')).toHaveText(`${reports.length.toLocaleString('zh-CN')} 条`)
 })
 
 test('the offline page gives the same impact, amount, guidance, and detailed export',async({page,context})=>{
@@ -241,13 +251,13 @@ test('sample count explains grades and exports the complete, itemized public dat
   const notes=page.locator('.data-notes[open]')
   await expect(notes.locator('.topic[open] summary')).toHaveText('健康影响怎么看？')
   await expect(notes.locator('.grade-guide .grade-tag')).toHaveText(Object.values(grades))
-  await expect(notes).toContainText('2,031 份')
+  await expect(notes).toContainText(`${measuredSamples.toLocaleString('zh-CN')} 份`)
   const event=page.waitForEvent('download')
   await notes.locator('.download-projects').click()
   const file=await event
   expect(file.suggestedFilename()).toContain('逐项检验结果与健康影响')
   const csv=await readFile(await file.path(),'utf8')
-  expect(csv.trim().split(/\r?\n/)).toHaveLength(2575)
+  expect(csv.trim().split(/\r?\n/)).toHaveLength(totalItems+1)
   expect(csv).toContain('1.79×10³μg/kg')
   expect(csv).toContain('0.915mg/每日')
   expect(csv).not.toContain('q=维生素B2')
@@ -298,7 +308,7 @@ test('more samples shows the filtered lots and supports same-day results without
   await page.goto('/#/home?'+(merchant?'side=partner&q=龙洋腾胜':'q=哈尔滨福润'))
   await page.locator('.catalog-card .chip.more').first().click()
   const picker=page.locator('dialog.sample-chooser[open]')
-  await expect(picker.locator('li')).toHaveCount(2)
+  await expect(picker.locator('li')).toHaveCount(merchant ? 2 : 6)
   await picker.locator('li').filter({hasText:'通脊'}).locator('.impact-open').click()
   await expect(sheet(page).locator('.lot-heading')).toContainText('通脊')
   await expect(sheet(page).locator('.assay-table')).toContainText('1.88×10³μg/kg')

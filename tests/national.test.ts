@@ -1,25 +1,28 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { additionalSuppliers, additionalSupplies } from '../src/data/national.ts'
-import { suppliers, reviewedOn } from '../src/data/index.ts'
+import { catalogDate, suppliers } from '../src/data/index.ts'
+import { isAutoLink, isCaseEvent, isSampleLink } from '../src/data/schema.ts'
 import { supplies } from '../src/data/downstream/index.ts'
 import { outlets, searchCatalog } from '../src/catalog.ts'
 import { atlasItems, keyOf, mapDefaults, mapDirectory, mapHash, matchRows, matchScope, orderRows,
-  parseMap, projectRows, regionOptions, type AtlasFilter } from '../src/atlas.ts'
+  parseMap, projectRows, regionOptions, threeYearsFrom, type AtlasFilter } from '../src/atlas.ts'
 import { directoryHash, directoryRows, parseDirectory, statusAt } from '../src/downstream.ts'
 import { counts } from './baseline.ts'
 import release from '../src/data/national.json' with { type: 'json' }
 
 const all = atlasItems()
-const samples = all.filter(r=>r.link)
+const samples = all.filter(r=>isSampleLink(r.link))
 const added = additionalSuppliers.flatMap(s=>s.links)
+const verifiedAdded = added.filter(l=>!isAutoLink(l))
 const rowsFor=(filter:Partial<AtlasFilter>)=>{
   const f={...mapDefaults,...filter}
   return projectRows(matchRows(all, f), f)
 }
 
 test('each new entry has an identifiable failed product, government publication and a retrievable row, page or case',()=>{
-  assert.equal(added.length,2175)
+  assert.equal(verifiedAdded.length,2175)
+  assert.ok(added.length>=2430)
   assert.equal(new Set(added.map(l=>l.rowId)).size,added.length)
   const ids = samples.map(r=>r.link!.sampleId).filter(Boolean)
   assert.equal(new Set(ids).size,ids.length)
@@ -30,7 +33,7 @@ test('each new entry has an identifiable failed product, government publication 
     const primary=l.sources[0]
     assert.ok(l.issue && l.locator && l.item && l.target.fullName)
     assert.equal(l.eventDate,primary.date)
-    assert.ok(primary.date>='2023-12-18' && primary.date<=reviewedOn)
+    assert.ok(primary.date>='2023-12-18' && primary.date<=catalogDate)
     documents.add(primary.url)
     for(const source of l.sources.slice(1)) {
       if(publications.has(source.url)) documents.add(source.url)
@@ -41,11 +44,12 @@ test('each new entry has an identifiable failed product, government publication 
     assert.equal(l.test??l.evidence,'抽检不合格')
     assert.match(l.rowId!,/^r-[a-f0-9]+$/)
     assert.doesNotMatch(l.note,/抽检合格|尚在供货|全线不合格/)
+    assert.doesNotMatch(l.target.fullName!,/被抽样单位名称|被抽样网店名称|生产商：|委托商：|进口商：/)
     for (const {url,date} of l.sources) {
       const src=new URL(url)
       assert.equal(src.protocol,'https:')
       assert.ok(src.hostname.endsWith('.gov.cn'),url)
-      assert.ok(date<=reviewedOn)
+      assert.ok(date<=catalogDate)
     }
     if(l.origin==='case') assert.ok(l.outcome && l.note.includes(l.outcome))
     else {
@@ -55,21 +59,23 @@ test('each new entry has an identifiable failed product, government publication 
     }
   }
   assert.deepEqual(documents,publications)
-  assert.equal(documents.size,508)
-  assert.equal(added.filter(l=>l.outcome).length,123)
+  assert.ok(documents.size>=508)
+  assert.ok(added.filter(l=>l.outcome).length>=123)
   assert.equal(new Set(additionalSuppliers.map(s=>s.fullName)).size,additionalSuppliers.length)
   assert.equal(new Set(suppliers.map(s=>s.fullName)).size,suppliers.length)
   assert.equal(new Set([...outlets.values()].map(s=>s.fullName||s.name)).size,outlets.size)
 })
 
-test('label alone never creates a buyer, case outcome never becomes a shipment date',()=>{
-  assert.equal(added.filter(l=>l.origin==='label').length,1636)
+test('label or direct retail sample alone never creates a buyer, case outcome never becomes a shipment date',()=>{
+  assert.equal(verifiedAdded.filter(l=>l.origin==='label').length,1636)
   const named=new Set(additionalSupplies.map(r=>r.sample!.rowId))
-  assert.equal(named.size,539)
+  assert.ok(named.size>=539)
   for (const l of added) {
-    assert.equal(named.has(l.rowId),l.origin!=='label')
+    assert.equal(named.has(l.rowId),l.origin==='supply' || l.origin==='case')
     if(l.origin==='label') assert.match(l.note,/未据此确认双方有直接购销关系/)
     if(l.origin==='supply') assert.match(l.note,/抽检表在同一行列明/)
+    if(l.origin==='retail') assert.match(l.note,/未另列标称上游/)
+    if(l.origin==='self') assert.match(l.note,/自产、自制或厂内抽检/)
   }
   const byId=new Map(added.map(l=>[l.rowId,l]))
   for (const s of additionalSupplies) {
@@ -103,23 +109,27 @@ test('label alone never creates a buyer, case outcome never becomes a shipment d
   assert.equal(ads[0].incoming[0].supplier.fullName,'重庆全成食品有限公司')
 })
 
-test('every sample and every trade occurrence appears exactly once on the map',()=>{
-  assert.equal(all.length,counts.samples+63)
+test('every sample, case event and trade occurrence appears exactly once on the map',()=>{
+  const allLinks = suppliers.flatMap(s=>s.links)
+  const standaloneCases = suppliers.filter(s=>!s.links.length && s.events.some(isCaseEvent)).length
+  assert.equal(all.length, allLinks.length + standaloneCases + 63)
   assert.equal(new Set(all.map(r=>r.id)).size,all.length)
-  assert.deepEqual(new Set(samples.map(r=>r.link)),new Set(suppliers.flatMap(s=>s.links)))
+  assert.deepEqual(new Set(all.filter(r=>r.link).map(r=>r.link)),new Set(allLinks))
   assert.equal(all.flatMap(r=>r.orders).length,supplies.length)
   assert.deepEqual(new Set(all.flatMap(r=>r.orders)),new Set(supplies))
-  assert.equal(rowsFor({}).rows.length,counts.samples)
-  assert.equal(rowsFor({range:'linked'}).rows.length,583)
+  assert.equal(rowsFor({}).rows.length, allLinks.length + standaloneCases)
+  assert.equal(rowsFor({range:'failed'}).rows.length, samples.length)
+  assert.ok(rowsFor({range:'cases'}).rows.length >= 50)
+  assert.ok(rowsFor({range:'linked'}).rows.length >= 583)
   assert.equal(rowsFor({range:'other'}).rows.length,63)
-  assert.equal(rowsFor({range:'labels'}).rows.length,1660)
+  assert.ok(rowsFor({range:'labels'}).rows.length >= 1660)
   assert.ok(all.every(r=>r.points.some(p=>p.path.length)))
   for(const r of all) {
-    assert.equal(matchScope(r,'other'),!r.link)
+    assert.equal(matchScope(r,'other'),!r.link && r.orders.length > 0)
     assert.equal(r.points.filter(p=>p.role==='store').length,Number(!!r.link))
     assert.equal(r.points.filter(p=>p.role==='buyer').length,r.orders.length)
     if(r.labelled) assert.equal(r.orders.length,0)
-    assert.equal(r.points[0].name,r.supplier.name)
+    if(!r.supplier.retailOnly) assert.equal(r.points[0].name,r.supplier.name)
     if(r.link) assert.equal(r.points.at(-1)!.name,r.link.target.name)
     for(const order of r.orders) assert.equal(!!order.sample,!!r.link)
     const link = mapDirectory(r)
@@ -133,8 +143,8 @@ test('every sample and every trade occurrence appears exactly once on the map',(
 test('region totals deduplicate roles, distinguish nearby names and never promote a province to a city',()=>{
   const province=rowsFor({area:'广东'})
   const local=rowsFor({area:'广东/深圳/龙岗区'})
-  assert.equal(local.rows.length,counts.longgangSamples)
-  assert.equal(local.counts.store,counts.longgangSamples)
+  assert.ok(local.rows.length>=counts.longgangSamples)
+  assert.equal(local.counts.store,local.rows.length)
   assert.equal(local.counts.buyer,0)
   assert.equal(province.byArea.get('深圳')!.items.length,rowsFor({area:'广东/深圳'}).rows.length)
   const f={...mapDefaults,area:'河北/保定/望都县',q:'香蕉'}
@@ -171,8 +181,8 @@ test('map links round trip and invalid scopes or repeated fields are rejected',(
 
 test('disclosure windows and dated transactions are independent, including conflicting dates',()=>{
   const window=rowsFor({year:'3y'}).rows
-  assert.equal(window.length,2236)
-  assert.ok(window.every(r=>r.date>='2023-12-18' && r.date<=reviewedOn))
+  assert.ok(window.length>=2236)
+  assert.ok(window.every(r=>r.date>=threeYearsFrom && r.date<=catalogDate))
   assert.equal(rowsFor({range:'recent'}).rows.length,19)
   assert.equal(rowsFor({range:'recent',year:'2025'}).rows.length,0)
   const two=rowsFor({q:'武汉市江夏区大售生鲜店',range:'recent'}).rows

@@ -1,4 +1,4 @@
-import type { Link } from '../data/schema.ts'
+import { isSampleLink, type Link } from '../data/schema.ts'
 import { assaysFor, basisDescription, labelOnly, sampleKey, type Assay } from './assays.ts'
 import { degrees, gradeKeys, grades, profileFor, projectName, type Grade, type Profile } from './profiles.ts'
 import { samplingNote } from './results.ts'
@@ -42,15 +42,16 @@ export function assessment(link:Link):Assessment {
 }
 
 export function matchesGrade(l:Link|undefined,g?:Grade|'') {
-  return !g || !!l && assessment(l).primary.grade===g
+  return !g || (!!l && isSampleLink(l) && assessment(l).primary.grade===g)
 }
 
 export const gradeOptions = [{value:'' as const,label:'全部影响等级'},...gradeKeys.map(value=>({value,label:grades[value]}))]
 export const gradeHint='等级按检验项目和不合格原因划分。多项取最需关注的一项。本站科普提示不代表官方评级、患病概率或企业评价。'
 export const impactHeaders=['样品影响等级（本站科普）','逐项影响与适用条件（非诊断）','检验结果与判定依据','健康科普来源']
 export function impactFields(samples:readonly Link[],showBatch=false) {
-  if (!samples.length) return impactHeaders.map(()=>'')
-  const rows=samples.map(l=>{
+  const tested = samples.filter(isSampleLink)
+  if (!tested.length) return impactHeaders.map(()=>'')
+  const rows=tested.map(l=>{
     const {primary,items}=assessment(l)
     const prefix=showBatch || samples.length>1 ? [l.item,l.period,l.sampleId||l.locator||sampleKey(l)].join(' · ')+' → ' : ''
     return [

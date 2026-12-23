@@ -1,4 +1,4 @@
-import type { Link } from './data/schema.ts'
+import { isSampleLink, type Link } from './data/schema.ts'
 import type { Supply } from './data/downstream/schema.ts'
 import type { Relation } from './downstream.ts'
 import { incidentFor, index } from './catalog.ts'
@@ -35,9 +35,14 @@ export function sampleContext(row: Relation) {
     const link=sampleFor(item)
     if (!link) throw Error('抽检资料不能唯一匹配 ' + row.key)
     return link
-  }) : supplier.links.filter(l => l.eventDate === supplier.events[0].date)
+  }) : (() => {
+    const failedLinks = supplier.links.filter(isSampleLink)
+    const latestDate = failedLinks[0]?.eventDate ?? supplier.events[0].date
+    const byDate = failedLinks.filter(l => l.eventDate === latestDate)
+    return byDate.length ? byDate : supplier.links.filter(l => l.eventDate === supplier.events[0].date)
+  })()
   const sample = examples[0]
-  const incident = incidentFor(supplier, sample)!
+  const incident = (sample && incidentFor(supplier, sample)) ?? supplier.events[0]
   const title = [...new Set(examples.map(l=>l.finding ?? incidentFor(supplier,l)!.title))].join('、')
   const tested = sample.target.fullName || sample.target.name
   const otherShops = examples.some(l => l.target.id !== sample.target.id)

@@ -1,9 +1,9 @@
 import { useId, useMemo, useState, type FormEvent } from 'react'
-import { AlertCircle, Ban, Check, ChevronDown, Database, Download, ShieldCheck } from 'lucide-react'
-import { byMerchant, dotDate, entities, matches, namesOf, newestRecord, normalized, outlets, reports, recordCount, subjectType, type Outlet } from './catalog.ts'
+import { AlertCircle, Ban, Check, ChevronDown, Database, Download, ExternalLink, RefreshCw, ShieldCheck } from 'lucide-react'
+import { autoRecordCount, byMerchant, caseEventCount, dotDate, entities, matches, namesOf, newestRecord, normalized, outlets, sampleRecordCount, subjectType, upstreamSuppliers, type Outlet } from './catalog.ts'
 import { placeName } from './regions.ts'
-import { reviewedOn, suppliers } from './data/index.ts'
-import type { Link, Subject, Supplier } from './data/schema.ts'
+import { autoSyncedOn, catalogDate, reviewedOn, syncMeta } from './data/index.ts'
+import { isSampleLink, type Link, type Subject, type Supplier } from './data/schema.ts'
 import { newEntry, type Entry } from './personal.ts'
 import { useApp, type Overlay } from './state.ts'
 import { atlasItems } from './atlas.ts'
@@ -19,27 +19,41 @@ function About({grades}:{grades?:boolean}) {
   const rows = atlasItems()
   const {count, measured} = useMemo(()=>{
     let count=0, measured=0
-    for (const r of rows) if (r.link) {
+    for (const r of rows) if (r.link && isSampleLink(r.link)) {
       const tests=assaysFor(r.link)
       count+=tests.length
       if (tests.some(t=>t[1])) measured++
     }
     return {count,measured}
   },[rows])
-  const download=()=>downloadCsv(csvText(projectRows(rows)), '黑食堂-逐项检验结果与健康影响-'+reviewedOn+'.csv')
-  return <Modal className="data-notes" title="数据说明" close={close} footer={<>
+  const download=()=>downloadCsv(csvText(projectRows(rows)), '黑食堂-逐项检验结果与健康影响-'+catalogDate+'.csv')
+  return <Modal className="data-notes" title="数据说明与同步状态" close={close} footer={<>
     {import.meta.env.PROD && location.protocol !== 'file:' &&
       <a className="secondary offline-button" href={import.meta.env.BASE_URL + 'blackcanteen.html'} download="黑食堂.html"><Download size={16} />下载离线版</a>}
     <button className="secondary" onClick={close}>知道了</button>
   </>}>
     <div className="about-intro">
       <Database size={20} />
-      <div>
-        <b>数据整理于 {dotDate(reviewedOn)}</b>
-        <p className="coverage">
-          <span>{recordCount.toLocaleString('zh-CN')} 份不合格样品</span><span>{reports.length.toLocaleString('zh-CN')} 条事件</span>
-          <span>{suppliers.length.toLocaleString('zh-CN')} 家上游主体</span><span>{outlets.size.toLocaleString('zh-CN')} 家受检商户</span>
-        </p>
+      <div className="about-intro-body">
+        <div className="about-sync-dates">
+          <b>自动同步 {dotDate(autoSyncedOn)}</b>
+          <span>人工核查 {dotDate(reviewedOn)}</span>
+        </div>
+        <div className="about-kpi-grid">
+          <div><strong>{sampleRecordCount.toLocaleString('zh-CN')}</strong><span>抽检不合格样品</span></div>
+          <div><strong>{caseEventCount.toLocaleString('zh-CN')}</strong><span>督办与涉案通报</span></div>
+          <div><strong>{upstreamSuppliers.length.toLocaleString('zh-CN')}</strong><span>上游与涉案主体</span></div>
+          <div><strong>{outlets.size.toLocaleString('zh-CN')}</strong><span>受检及关联商户</span></div>
+        </div>
+        <div className="about-sync-bar">
+          <RefreshCw size={14} />
+          <span>
+            最近全国巡检连通 <b>{syncMeta.feedsRead}/{syncMeta.feedsTotal}</b> 个监管栏目，
+            当前含 <b>{autoRecordCount}</b> 条「机采待核」记录
+            {syncMeta.pendingManualCount > 0 ? `、${syncMeta.pendingManualCount} 条异常/缺项待人工排查` : ''}。
+          </span>
+          <a href={syncMeta.lastRunUrl} target="_blank" rel="noopener noreferrer">巡检记录 <ExternalLink size={12} /></a>
+        </div>
         <button className="download-projects" onClick={download} title="导出逐项检验结果与健康影响，含通报和科普来源">
           <Download size={15}/>导出全部 {count.toLocaleString('zh-CN')} 项检验与影响 CSV
         </button>
@@ -52,18 +66,21 @@ function About({grades}:{grades?:boolean}) {
         <p>点样品旁的等级，逐项查看检验结果、可能影响、适用条件和依据。{measured.toLocaleString('zh-CN')} 份样品已收录具体结果，其他样品保留可核实的项目或结论。</p>
       </details>
       <details className="topic" open={!grades}>
-        <summary>收录了哪些信息？<ChevronDown size={16}/></summary>
-        <p>只展示公开抽检中明确判为不合格的样品。可查通报、抽检表或核查处置原文。未收录不代表安全。</p>
-        <p>本轮补录选取 2023 年 12 月 18 日至 2026 年 12 月 18 日市场监管总局和地方市场监管部门公开的资料，另保留此前核实的历史记录。</p>
-        <p>表格经程序提取、去重和抽查，核查处置记录逐项对照原文。受检单位分布在内地 31 个省级行政区。没有覆盖全部公告，记录数不能用于地区风险排名。</p>
-        <p>新公告先进入复核清单。只有能核对具体样品和上下游身份的记录才会发布。
-          <a href="https://github.com/Ynewtime/blackcanteen/blob/main/docs/reviews/2026-12-18.md" target="_blank" rel="noopener noreferrer">查看 12 月 18 日的复核结果</a>
-        </p>
+        <summary>收录了哪些风险信息？口径如何区分？<ChevronDown size={16}/></summary>
+        <p>本站采用分层风险口径，严格区分三类公开记录，避免隐瞒重大食安风险，同时绝不混淆事实边界：</p>
+        <p><b>1. 抽检不合格样品</b>：来自国家及地方市场监管部门公开发布的不合格抽检通告与核查处置原文，提供完整检验项目与健康影响提示。</p>
+        <p><b>2. 重大督办与涉案通报</b>：来自联合调查组、国务院食安办挂牌督办、行政处罚或法院判决的重大食安案件（如濒死病猪案、双氧水漂白、土坑酸菜、过期肉判决等），直接展示权威进展与原文链接。</p>
+        <p><b>3. 风险往来线索</b>：与涉案企业存在交易记录、受访确认、委托生产或曾合作关系的下游名单，明确标注证据类型，不等同于已证实收到问题批次。纯「抽检合格」记录不进入风险列表。</p>
+        <p>抽检表格经程序提取、去重和抽查；公开资料没有覆盖全部公告，未收录不代表安全。</p>
+      </details>
+      <details className="topic">
+        <summary>每日自动同步与「机采待核」是什么？<ChevronDown size={16}/></summary>
+        <p>GitHub Actions 每天北京时间 06:23 自动巡检全国 {syncMeta.feedsTotal} 个官方政府监管栏目。满足高确定性门槛（官方 .gov.cn 原文、无更正撤回、无异议/公式冲突、无个人隐私字段）的新增不合格记录会自动入库，并标记为<b>「机采待核」</b>。</p>
+        <p>含扫描件、正文表缺失、复检争议或主体歧义的记录不会自动入库，继续保留在待核队列等待人工核查。人工或 AI 复核确认后，记录会转为「已人工复核」并更新人工核查日期。</p>
       </details>
       <details className="topic">
         <summary>为什么有些商户查不到？<ChevronDown size={16}/></summary>
-        <p>溯源查询只列有不合格样品的被抽样商户。共用生产商、历史采购或媒体报道都不能单独作为收录依据。连锁品牌按受检门店分别统计。</p>
-        <p>检验结论仅适用于所列样品，不能推及其他批次或整个品牌。生产商、进口商、供货方、经手方和被抽样单位的责任以监管部门认定为准。</p>
+        <p>未收录不代表安全。公开资料覆盖不均，不能据此对地区或企业做安全排名。检验结论仅适用于所列样品，连锁品牌按受检门店分别统计；生产商、进口商、供货方、经手方和被抽样单位的责任以监管部门认定为准。</p>
       </details>
       <details className="topic">
         <summary>供过货，能证明收到问题批次吗？<ChevronDown size={16}/></summary>
@@ -94,8 +111,10 @@ function About({grades}:{grades?:boolean}) {
 function choice(item: Subject, records: Link[]) {
   const [latest] = records
   const location = placeName(item.place, true)
-  const info = latest ? latest.period + ' · ' + latest.item + (records.length > 1 ? ' 等 ' + records.length + ' 条' : '') : '上游供应商'
-  return { item, location, info, evidence: latest ? '抽检不合格' : '' }
+  const info = latest ? latest.period + ' · ' + latest.item + (records.length > 1 ? ' 等 ' + records.length + ' 条' : '') : '上游主体'
+  const failed = records.some(isSampleLink)
+  const evidence = !records.length ? '' : failed ? '抽检不合格' : latest.evidence
+  return { item, location, info, evidence, defaultCheck: !records.length || failed }
 }
 
 function Batch(props: { supplier: Supplier } | { partners: Outlet[] }) {
@@ -107,7 +126,7 @@ function Batch(props: { supplier: Supplier } | { partners: Outlet[] }) {
     ...byMerchant(props.supplier.links).map(group => choice(group[0].target, group.sort(newestRecord))),
   ]
   const candidates = choices.filter(c => !selected.has(c.item.id))
-  const [checked, setChecked] = useState(new Set(candidates.map(c => c.item.id)))
+  const [checked, setChecked] = useState(() => new Set(candidates.filter(c => c.defaultCheck).map(c => c.item.id)))
   const picked = candidates.filter(c => checked.has(c.item.id))
   function mark(id: string) {
     const next = new Set(checked)

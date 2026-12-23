@@ -10,16 +10,24 @@ const sheet = html.match(/<link [^>]*href="([^"]*\/assets\/[^"]+\.css)"[^>]*>/)
 if (!script || !sheet || html.includes('modulepreload')) {
   throw new Error('Offline export expects one JS entry and one CSS bundle.')
 }
-const localAsset = url => url.replace(/^\/(?:[^/]+\/)?/, '')
+const basePrefix = (process.env.VITE_BASE || '/').replace(/\/?$/, '/')
+const localAsset = url => url.startsWith(basePrefix) ? url.slice(basePrefix.length) : url.replace(/^\//, '')
 const [js, css] = await Promise.all([script, sheet].map(m => readFile(file(localAsset(m[1])), 'utf8')))
 let page = html.replace(/\s*<link rel="preload"[^>]*>/, '')
   .replace(sheet[0], () => '<style>' + css + '</style>')
   .replace(script[0], () => '<script type="module">\n' + js.replace(/<\/script/gi, '<\\/script') + '\n</script>')
 for (const [asset, type] of [['mark.svg','svg+xml'], ['trace.webp','webp'], ['food.webp','webp'], ['produce.webp','webp'], ['fresh.webp','webp']]) {
-  const marker = page.includes('/' + asset) ? '/' + asset : page.includes('/blackcanteen/' + asset) ? '/blackcanteen/' + asset : ''
-  if (!marker) throw new Error('Missing image ' + asset)
+  const candidates = [...new Set([basePrefix + asset, '/blackcanteen/' + asset, '/' + asset])].sort((a, b) => b.length - a.length)
   const data = (await readFile(file(asset))).toString('base64')
-  page = page.replaceAll(marker, () => 'data:image/' + type + ';base64,' + data)
+  const dataUri = 'data:image/' + type + ';base64,' + data
+  let matched = false
+  for (const marker of candidates) {
+    if (page.includes(marker)) {
+      page = page.replaceAll(marker, () => dataUri)
+      matched = true
+    }
+  }
+  if (!matched) throw new Error('Missing image ' + asset)
 }
 if (page.match(/(?:src|href)="\/(?:[^/]+\/)?assets\//)) {
   throw new Error('Unbundled resources found in offline export')

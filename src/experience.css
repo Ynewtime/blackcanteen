@@ -242,3 +242,182 @@
   .sample-chooser .modal-scroll { padding-inline:15px }
   .sample-chooser li { padding:12px }
 }
+
+/* ==========================================================================
+   Broadened risk tiers, live freshness strip, unified banners & visual craft
+   ========================================================================== */
+.freshness-strip {
+  background: rgba(255,255,255,.88);
+  border-top: 1px solid #ecebe3;
+}
+.freshness-inner {
+  display: flex; align-items: center; justify-content: space-between; gap: 14px;
+  padding-block: 11px; flex-wrap: wrap;
+}
+.freshness-status {
+  display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  font-size: .825rem; color: #545952; min-height: 30px; text-align: left;
+}
+.freshness-status b { color: #1f2923; font-weight: 640; font-variant-numeric: tabular-nums }
+.freshness-status:hover { color: var(--accent-text) }
+.live-dot {
+  width: 8px; height: 8px; border-radius: 50%; background: #1e8f5a; flex: none;
+  box-shadow: 0 0 0 3px rgba(30,143,90,.18);
+}
+.freshness-sep { width: 1px; height: 11px; background: #d4d7cf }
+.freshness-feeds { color: #525a52 }
+.freshness-pills {
+  display: flex; align-items: center; gap: 7px; flex-wrap: wrap;
+}
+.freshness-pills button {
+  display: inline-flex; align-items: center; gap: 5px; height: 31px; padding: 0 11px;
+  border-radius: 999px; font-size: .8125rem; font-weight: 550; color: #4d534b;
+  background: #f3f4ef; border: 1px solid #e1e3db; white-space: nowrap;
+}
+.freshness-pills button b { font-weight: 650; font-variant-numeric: tabular-nums; color: #2b332d }
+.freshness-pills button[aria-pressed="true"] {
+  background: #1f3d33; border-color: #1f3d33; color: #fff;
+}
+.freshness-pills button[aria-pressed="true"] b { color: #d6f0e5 }
+.freshness-pills button.auto-pill[aria-pressed="false"] {
+  background: #eef6f2; border-color: #c5ddd3; color: #205748;
+}
+@media (hover:hover) {
+  .freshness-pills button:hover:not([aria-pressed="true"]) {
+    border-color: #b7beb5; background: #eaede7; color: #1f2621;
+  }
+}
+
+/* Improved card hierarchy & incident callouts */
+.catalog .identity p { flex-wrap: wrap }
+.catalog-card.is-case { border-left: 3.5px solid #cb3a14 }
+.catalog-card.is-risk-link { border-left: 3px solid #967747 }
+.case-issue { margin-top: 15px }
+.case-callout {
+  width: 100%; padding: 10px 12px; border-radius: 10px;
+  background: #fdf6f2; border: 1px solid #f2dbd0;
+}
+.case-callout.risk-callout {
+  background: #faf9f4; border-color: #e7e4d9;
+}
+.case-callout-head {
+  display: flex; align-items: center; gap: 7px; flex-wrap: wrap;
+  font-size: .8rem; color: #61655d; margin-bottom: 5px;
+}
+.case-extra-badge {
+  margin-left: auto; font-size: .74rem; color: #9b3516; background: #ffebe0;
+  padding: 1px 6px; border-radius: 4px; font-weight: 560;
+}
+.case-callout-title {
+  font-size: .885rem; font-weight: 600; color: #232622; line-height: 1.5;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.muted-connection { color: #5b635b; font-size: .825rem }
+.case-inline-link {
+  display: flex; align-items: flex-start; gap: 8px; text-align: left; width: 100%;
+  margin-top: 6px; padding: 8px 10px; border-radius: 8px; background: #f8f8f4;
+  border: 1px solid #e7e8e0; font-size: .86rem; color: #363934;
+}
+.case-inline-link:hover { border-color: #c8ccc2; background: #f2f3ee }
+
+/* Refined detail drawer: compact pill tabs, expanded cases, auto-review hint */
+.modal-head .detail-share { order: 0; margin-left: auto; background: transparent }
+.modal-head .detail-share:hover { background: #f2f3ee; color: var(--accent-text) }
+.drawer .incident-choices {
+  gap: 8px; border-bottom: 0; padding: 0; margin-bottom: 14px;
+}
+.drawer .incident-choices button {
+  display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px;
+  border-radius: 999px; border: 1px solid #dcded6; background: #fff;
+  font-size: .8125rem; font-weight: 560; color: #545952;
+}
+.drawer .incident-choices button small { font-size: .75rem; color: #5b635b }
+.drawer .incident-choices button[aria-pressed="true"] {
+  background: #203c32; border-color: #203c32; color: #fff;
+}
+.drawer .incident-choices button[aria-pressed="true"] small { color: #cde8dc }
+.drawer .incident-choices button[aria-pressed="true"]::after { display: none }
+.incident.incident-case {
+  background: #fdf7f3; border-color: #efd8cc;
+}
+.incident-summary-expanded {
+  font-size: .925rem; line-height: 1.8; color: #353833; margin-top: 8px;
+}
+.auto-review-banner {
+  display: flex; align-items: flex-start; gap: 7px; margin: 8px 0 9px;
+  padding: 8px 11px; border-radius: 8px; background: #edf6f2;
+  border: 1px dashed #a7c9bc; color: #1e5243; font-size: .8125rem; line-height: 1.55;
+}
+.auto-review-banner svg { margin-top: 2px; flex: none }
+.risk-boundary-note {
+  margin: 6px 0 8px; padding: 7px 10px; border-radius: 8px;
+  background: #f8f7f1; border: 1px solid #e6e4d8; color: #5f5b4d; font-size: .815rem; line-height: 1.55;
+}
+.retail-only-panel .retail-only-head {
+  display: flex; align-items: center; gap: 12px; padding-bottom: 14px;
+  margin-bottom: 14px; border-bottom: 1px solid var(--hairline);
+}
+.retail-only-head strong { display: block; font-size: .975rem; color: var(--ink) }
+.retail-only-head small { display: block; font-size: .8125rem; color: var(--muted); margin-top: 2px }
+
+/* Unified white banner header for Archive & Blacklist (matching Downstream & Map) */
+:root:has(.archive-page) body, :root:has(.blacklist-page) body { background: #f4f5f1 }
+.page-banner { background: #fff; border-bottom: 1px solid #dfe2da }
+.page-banner .sub-page-inner { max-width: 1024px; padding-top: 30px; padding-bottom: 6px }
+.page-banner .page-title { padding-bottom: 20px }
+.page-banner .archive-tools { border-top: 1px solid var(--hairline); padding: 14px 0 18px; flex-wrap: wrap }
+.archive-page .sub-page, .blacklist-page .sub-page { padding-top: 22px }
+.archive .timeline-card.is-case { border-left: 3.5px solid #cb3a14 }
+.archive-case-summary { font-size: .84rem; color: #5a6058; line-height: 1.55; margin-top: 6px }
+
+/* Map case title styling */
+.map-case-title { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 4px; font-size: .84rem; color: #363c37 }
+.map-product h3 .review-tag { margin-left: 6px; vertical-align: 1px }
+
+/* About modal KPI grid & sync bar */
+.about-intro-body { flex: 1; min-width: 0 }
+.about-sync-dates { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap }
+.about-sync-dates b { font-size: 1rem; color: var(--ink) }
+.about-sync-dates span { font-size: .825rem; color: var(--muted) }
+.about-kpi-grid {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px;
+  margin: 11px 0 10px;
+}
+.about-kpi-grid > div {
+  background: #fff; border: 1px solid #e4e6de; border-radius: 9px; padding: 9px 11px;
+}
+.about-kpi-grid strong {
+  display: block; font-size: 1.125rem; font-weight: 720; color: #1b2822;
+  font-variant-numeric: tabular-nums; line-height: 1.25;
+}
+.about-kpi-grid span { display: block; font-size: .775rem; color: var(--muted); margin-top: 2px }
+.about-sync-bar {
+  display: flex; align-items: flex-start; gap: 7px; flex-wrap: wrap;
+  font-size: .8rem; color: #42534a; background: #edf5f1; border-radius: 8px;
+  padding: 8px 10px; margin-bottom: 8px; line-height: 1.55;
+}
+.about-sync-bar svg { margin-top: 3px; color: #205949; flex: none }
+.about-sync-bar a {
+  display: inline-flex; align-items: center; gap: 3px; color: #1f5c4b;
+  font-weight: 600; text-decoration: underline; text-underline-offset: 2px;
+}
+
+.suggestions { flex-wrap: wrap; row-gap: 4px }
+.card-bottom { flex-wrap: wrap; gap: 6px 12px }
+
+@media (min-width: 481px) and (max-width: 760px) {
+  .hero-copy > p { max-width: 60% }
+}
+@media (max-width: 760px) {
+  .freshness-inner { padding-block: 10px; gap: 9px }
+  .freshness-feeds { display: none }
+  .freshness-pills { width: 100%; overflow-x: auto; flex-wrap: nowrap; padding-bottom: 2px; scrollbar-width: none }
+  .freshness-pills::-webkit-scrollbar { display: none }
+  .page-banner .sub-page-inner { padding-top: 22px }
+  .page-banner .page-title { padding-bottom: 14px; flex-direction: column; align-items: flex-start }
+}
+@media (max-width: 480px) {
+  .suggestions { gap: 4px 10px }
+  .suggestions button + button { margin-left: 0 }
+  .suggestions button + button::before { display: none }
+}

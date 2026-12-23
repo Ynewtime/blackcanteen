@@ -33,8 +33,7 @@ export function FoodArt({ art }: { art: Art }) {
   }
   const [cx, cy, size, produce] = artCrops[art as Illustrated]
   const pos = (c: number) => (c - size / 2) * 100 / (1254 - size) + '%'
-  return <span aria-hidden="true" className="food-art" style={{
-    backgroundImage: produce === 'fresh' ? 'url("/fresh.webp")' : produce ? 'url("/produce.webp")' : undefined,
+  return <span aria-hidden="true" className={'food-art' + (produce === 'fresh' ? ' is-fresh' : produce ? ' is-produce' : '')} style={{
     backgroundSize: 125400 / size + '%',
     backgroundPosition: pos(cx) + ' ' + pos(cy),
   }} />
@@ -70,9 +69,16 @@ export function BlockButton({ item, wide = false }: { item: Subject; wide?: bool
 
 export function Status({ children }: { children: string }) {
   let style = 'neutral'
-  if (children === '抽检不合格') style = 'attention'
-  if (children === '已处罚') style = 'resolved'
+  if (children === '挂牌督办') style = 'urgent'
+  else if (children === '抽检不合格') style = 'attention'
+  else if (children === '已处罚' || children === '已判决' || children.startsWith('已处罚')) style = 'resolved'
+  else if (children === '调查中' || children === '通报时在调查' || children === '已通报' || children === '已整改') style = 'case'
   return <span className={'status ' + style}>{children}</span>
+}
+
+export function ReviewTag({ status }: { status?: 'verified' | 'auto' }) {
+  if (status !== 'auto') return null
+  return <span className="review-tag auto" title="由官方市场监管通告自动采集入库，尚未经人工二次复核，请以官方原文为准">机采待核</span>
 }
 
 export function Area({ children }: { children: string }) {

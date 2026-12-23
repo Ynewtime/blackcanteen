@@ -3,8 +3,13 @@ import { AxeBuilder } from '@axe-core/playwright'
 import { pathToFileURL } from 'node:url'
 import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
-import { counts } from './baseline.ts'
-import { atlasItems, mapHash } from '../src/atlas.ts'
+import { atlasItems, mapDefaults, mapHash, matchRows, projectRows, threeYearsFrom } from '../src/atlas.ts'
+import { recentFrom } from '../src/downstream.ts'
+
+const allRows = atlasItems()
+const defaultMapCount = matchRows(allRows, mapDefaults).length
+const year3yCount = matchRows(allRows, { ...mapDefaults, year: '3y' }).length
+const longgangCount = projectRows(matchRows(allRows, mapDefaults), { ...mapDefaults, area: '广东/深圳/龙岗区' }).rows.length
 
 const btn=(p:Page,name:string)=>p.getByRole('button',{name,exact:true})
 const field=(p:Page,name:string)=>p.getByRole('combobox',{name,exact:true})
@@ -25,8 +30,8 @@ test('new navigation, role icons, selectable results and exact map location from
   await mapReady(page)
   await expect(page).toHaveURL(/#\/map$/)
   await expect(scope(page)).toHaveValue('samples')
-  await expect(page.locator('.map-table h2')).toContainText(String(counts.samples))
-  await expect(chosen(page)).toHaveText('1 / '+counts.samples)
+  await expect(page.locator('.map-table h2')).toContainText(String(defaultMapCount))
+  await expect(chosen(page)).toHaveText('1 / '+defaultMapCount)
   await page.goto('/'+mapHash({row:demo.id}))
   await expect(box(page)).toContainText('炒酸菜')
   for(const [name,role] of [['江西','up'],['上海','buyer'],['广东','store']]) {
@@ -64,7 +69,7 @@ test('point selection, breadcrumb, municipality, district, back and clear preser
   await level(page,'城市').selectOption('深圳')
   await level(page,'区县').selectOption('龙岗区')
   await expect(page.locator('.atlas-scale-note')).toContainText('龙岗区')
-  await expect(chosen(page)).toHaveText('1 / '+counts.longgangSamples)
+  await expect(chosen(page)).toHaveText('1 / '+longgangCount)
   await expect(page.locator('.map-chain li.store')).toContainText('龙岗区')
   await expect(page.locator('.map-polygons path.selected')).toHaveCount(1)
   await page.goBack()
@@ -184,9 +189,9 @@ test('regional export covers hidden pages, includes sources and excludes unrelat
   const pending=page.waitForEvent('download')
   await btn(page,'导出 CSV').click()
   const file=await pending
-  expect(file.suggestedFilename()).toContain(counts.longgangSamples+'条')
+  expect(file.suggestedFilename()).toContain(longgangCount+'条')
   const data=await readFile(await file.path(),'utf8')
-  expect(data.trim().split('\r\n')).toHaveLength(counts.longgangSamples+1)
+  expect(data.trim().split('\r\n')).toHaveLength(longgangCount+1)
   expect(data).not.toMatch(/老碗会|个人标记|深圳大福来|未证实涉及问题批次/)
   expect(data).toContain('抽样编号')
   expect(data).toContain('https://amr.sz.gov.cn/')
@@ -271,11 +276,11 @@ test('separate disclosure time from supply dates, retain both on refresh and pre
   await mapReady(page)
   const year=field(page,'地图披露年份')
   await year.selectOption('3y')
-  await expect(chosen(page)).toHaveText('1 / 2236')
-  await expect(page.locator('.map-time-note')).toContainText('2023.12.18')
+  await expect(chosen(page)).toHaveText('1 / '+year3yCount)
+  await expect(page.locator('.map-time-note')).toContainText(threeYearsFrom.replaceAll('-', '.'))
   await scope(page).selectOption('recent')
   await expect(chosen(page)).toHaveText('1 / 19')
-  await expect(page.locator('.map-time-note')).toContainText('2026.06.18')
+  await expect(page.locator('.map-time-note')).toContainText(recentFrom.replaceAll('-', '.'))
   await year.selectOption('2025')
   await expect(page.locator('.no-record')).toContainText('没有符合条件的记录')
   await year.selectOption('2026')
@@ -298,5 +303,5 @@ test('separate disclosure time from supply dates, retain both on refresh and pre
   await expect(chosen(page)).toHaveText('2 / 2')
   await btn(page,'重置').click()
   await expect(year).toHaveValue('')
-  await expect(chosen(page)).toHaveText('1 / '+counts.samples)
+  await expect(chosen(page)).toHaveText('1 / '+defaultMapCount)
 })

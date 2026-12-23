@@ -4,6 +4,12 @@ import { AxeBuilder } from '@axe-core/playwright'
 import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { searchCatalog } from '../src/catalog.ts'
+import { defaultDirectory, recentFrom } from '../src/downstream.ts'
+import { sampleEdges, timelineData } from '../src/tracing.ts'
+
+const sample2026Count = timelineData(sampleEdges(searchCatalog('', '', 'latest'), 'partner'), { ...defaultDirectory, year: '2026' }).shown.length
+const longgangCount = searchCatalog('龙岗区', '', 'latest').partners.length
 
 const button = (page:Page,name:string) => page.getByRole('button',{name,exact:true})
 const combo = (page:Page,name:string) => page.getByRole('combobox',{name,exact:true})
@@ -35,7 +41,7 @@ test('recent supply is a separate, evidenced filter across four views and the do
   await expect(page.locator('.flow-state .supply-badge')).toHaveText(Array(n.recent).fill('近期供货'))
   const csv = await download(page)
   expect(csv).toHaveLength(n.recent+1)
-  expect(csv.slice(1).every(r=>r.includes('近期供货') && r.includes('2026-06-18'))).toBe(true)
+  expect(csv.slice(1).every(r=>r.includes('近期供货') && r.includes(recentFrom))).toBe(true)
   await button(page,'关系图视图').click()
   await expect(nodes(page)).toHaveCount(3)
   await expect(page.locator('.flow-page')).not.toContainText('拉黑')
@@ -67,7 +73,7 @@ test('recent supply is a separate, evidenced filter across four views and the do
   await page.keyboard.press('Escape')
   if (await button(page,'更多操作').isVisible()) await button(page,'更多操作').click()
   await button(page,'判定标准').click()
-  await expect(page.getByRole('dialog')).toContainText('2026.06.18')
+  await expect(page.getByRole('dialog')).toContainText(recentFrom.replaceAll('-', '.'))
   await expect(page.getByRole('dialog')).toContainText('半年报不按报告发布日计入近期')
 })
 
@@ -203,11 +209,11 @@ test('inspection visuals use failed samples only, preserve public focus, and nav
   await expect(page.locator('.chron-entry')).toHaveCount(n.eventsPage)
   await selectYear(page,'2026')
   await expect(page.locator('.chron-entry')).toHaveCount(n.eventsPage)
-  expect(await download(page)).toHaveLength(n.sample2026+1)
+  expect(await download(page)).toHaveLength(sample2026Count+1)
   if (await page.getByRole('button',{name:/^切换视图/}).isVisible()) await page.getByRole('button',{name:/^切换视图/}).click()
   await button(page,'分栏视图').click()
   await page.getByRole('searchbox').fill('龙岗区')
-  await expect(page.locator('.rail-one button')).toHaveCount(n.longgang)
+  await expect(page.locator('.rail-one button')).toHaveCount(longgangCount)
   await expect(page.locator('.directory')).not.toContainText('大福来')
   // “那拉提”也命中一家位于那拉提街的食品加工坊，按餐饮店名称定位。
   await page.getByRole('searchbox').fill('那拉提西域餐饮店')

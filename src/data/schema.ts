@@ -68,11 +68,25 @@ export type Link = {
   art?: Art
   issue?: string
   outcome?: string
-  origin?: 'case' | 'supply' | 'label'
+  origin?: 'case' | 'supply' | 'label' | 'self' | 'retail'
   labelRole?: '生产商' | '进口商'
+  /** 'verified' = 人工复核确认，'auto' = 每日采集自动入库待人工复核 */
+  reviewStatus?: 'verified' | 'auto'
 }
 
-export type Status = '调查中' | '已通报' | '已判决' | '已处罚' | '已整改' | '抽检不合格'
+export type Status = '挂牌督办' | '调查中' | '已通报' | '已判决' | '已处罚' | '已整改' | '抽检不合格'
+
+export function isSampleLink(l?: Link): boolean {
+  return !!l && (l.test === '抽检不合格' || l.evidence === '抽检不合格')
+}
+
+export function isCaseEvent(e?: Incident): boolean {
+  return !!e && e.status !== '抽检不合格'
+}
+
+export function isAutoLink(l?: Link): boolean {
+  return l?.reviewStatus === 'auto'
+}
 
 export type Incident = {
   date: string
@@ -102,6 +116,10 @@ export type Supplier = Subject & {
   /** The published inspection names this entity as the labelled producer. */
   labelledProducer?: boolean
   labelledImporter?: boolean
+  /** Sampled directly at a retail/catering outlet with no named upstream manufacturer. */
+  retailOnly?: boolean
+  /** Factory self-sampled or restaurant self-made food. */
+  selfProduced?: boolean
   /** Newest first. A link need not concern any of these problem batches. */
   events: [Incident, ...Incident[]]
   links: Link[]
@@ -109,6 +127,8 @@ export type Supplier = Subject & {
 
 /** Roles printed in the notice imply no direct trade or assignment of blame. */
 export function noticeRole(s:Supplier, l?:Link) {
+  if (s.retailOnly || l?.origin === 'retail') return '受检单位直抽'
+  if (s.selfProduced || l?.origin === 'self') return '自产 / 自制'
   if (l?.labelRole) return '标称'+l.labelRole
   if (s.labelledImporter) return '标称进口商'
   if (s.labelledProducer || l?.origin==='label') return '标称生产商'

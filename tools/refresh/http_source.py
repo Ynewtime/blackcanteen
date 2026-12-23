@@ -34,6 +34,16 @@ CHANNELS = {
         15,
         "false",
     ),
+    "https://www.harbin.gov.cn/haerbin/c108125/bmzfxxgk_fdzt.shtml": (
+        "76c659dfe07e4b45a56c4118c454f63b",
+        15,
+        "false",
+    ),
+    "https://www.harbin.gov.cn/haerbin/c108156/bmzfxxgk_fdzt.shtml": (
+        "e51cb66fe63b4b1c83910da6b117257b",
+        15,
+        "false",
+    ),
 }
 
 
@@ -104,6 +114,15 @@ def official(url: str) -> str:
         host == "scjgj.qinghai.gov.cn"
         and parts.path == "/Article/FormDetailsSJJ"
         and re.fullmatch(r"Article_ID=[\da-fA-F]{8}-(?:[\da-fA-F]{4}-){3}[\da-fA-F]{12}", parts.query)
+    ):
+        return urlunsplit(("https", host, parts.path, parts.query, ""))
+    if (
+        host == "scjg.linyi.gov.cn"
+        and parts.path == "/system/_content/download.jsp"
+        and re.fullmatch(
+            r"urltype=news\.DownloadAttachUrl&owner=\d{6,16}&wbfileid=[A-Fa-f0-9]{16,64}",
+            parts.query,
+        )
     ):
         return urlunsplit(("https", host, parts.path, parts.query, ""))
     params = []
@@ -279,7 +298,7 @@ class Reader:
             self.resolved[host] = system
         return self.resolved[host]
 
-    def read(self, url: str, *, sheet=False, hops=0, wps=None) -> Document:
+    def read(self, url: str, *, sheet=False, hops=0, wps=None, referer=None) -> Document:
         url = official(url)
         if wps and (not sheet or hops or not zhengzhou_sheet(url, wps)):
             raise Unavailable("不是本站公开抽检表")
@@ -335,6 +354,8 @@ class Reader:
                 "%{http_code}\n%{redirect_url}\n%header{etag}\n%header{last-modified}"
                 "\n%{time_connect} %{time_appconnect} %{time_starttransfer}",
             ]
+            if referer and urlsplit(referer).hostname == host and re.fullmatch(r"https://[\x21-\x7e]{1,2000}", referer):
+                args += ["--referer", referer]
             if not self.fresh:
                 for name in ("ETag", "Last-Modified"):
                     value = saved.get(name, "")

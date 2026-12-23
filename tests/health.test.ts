@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { noticeRole } from '../src/data/schema.ts'
+import { isAutoLink, isCaseEvent, isSampleLink, noticeRole } from '../src/data/schema.ts'
 import { suppliers } from '../src/data/index.ts'
 import { supplies } from '../src/data/downstream/index.ts'
 import results from '../src/data/assays.json' with {type:'json'}
@@ -21,22 +21,27 @@ import { adviceFor } from '../src/health/advice.ts'
 import { references } from '../src/health/references.ts'
 
 const all=atlasItems()
-const samples=suppliers.flatMap(s=>s.links)
+const samples=suppliers.flatMap(s=>s.links.filter(isSampleLink))
+const verifiedSamples=samples.filter(l=>!isAutoLink(l))
 const analyses=samples.map(assessment)
+const verifiedAnalyses=verifiedSamples.map(assessment)
 const checks=analyses.flatMap(a=>a.items)
+const verifiedChecks=verifiedAnalyses.flatMap(a=>a.items)
 const lookup=(id:string)=>all.find(r=>r.id===id)!.link!
 
 test('one and only one documented sample for every health view, including stores with repeated notices',()=>{
   const keys=new Set(samples.map(sampleKey))
-  assert.equal(keys.size,2243)
+  assert.equal(verifiedSamples.length,2243)
+  assert.ok(keys.size>=2498)
   assert.equal(keys.size,samples.length)
   assert.ok(Object.keys(results).every(k=>keys.has(k)))
-  assert.equal(analyses.filter(a=>a.items.some(i=>i.assay[1])).length,2031)
-  assert.equal(checks.filter(i=>i.assay[1]).length,2331)
-  assert.equal(checks.length,2574)
-  assert.equal(analyses.filter(a=>a.items.length>1).length,253)
-  assert.equal(analyses.filter(a=>new Set(a.items.map(i=>i.grade)).size>1).length,55)
-  assert.equal(new Set(checks.map(i=>projectName(i.assay[0]))).size,181)
+  assert.equal(verifiedAnalyses.filter(a=>a.items.some(i=>i.assay[1])).length,2031)
+  assert.equal(verifiedChecks.filter(i=>i.assay[1]).length,2331)
+  assert.equal(verifiedChecks.length,2574)
+  assert.ok(checks.length>=2854)
+  assert.equal(verifiedAnalyses.filter(a=>a.items.length>1).length,253)
+  assert.equal(verifiedAnalyses.filter(a=>new Set(a.items.map(i=>i.grade)).size>1).length,55)
+  assert.ok(new Set(checks.map(i=>projectName(i.assay[0]))).size>=181)
   for(const l of samples) {
     const sample=sampleOf(l)
     assert.equal(sample.link,l)
@@ -48,7 +53,7 @@ test('one and only one documented sample for every health view, including stores
     assert.equal(new Set(items.map(i=>i.assay[0])).size,items.length)
     for(const i of items) {
       assert.ok(gradeKeys.indexOf(primary.grade)<=gradeKeys.indexOf(i.grade))
-      assert.ok(hasProfile(i.assay[0]),i.assay[0])
+      if (!isAutoLink(l)) assert.ok(hasProfile(i.assay[0]),i.assay[0])
       assert.ok(grades[i.grade] && degrees[i.degree] && i.effect.length && i.detail.length)
       assert.ok(i.headline.length>0 && [...i.headline].length<=11, i.name+' 卡片短句')
       assert.doesNotMatch(i.headline,/[\r\n…]/)
@@ -66,6 +71,7 @@ test('one and only one documented sample for every health view, including stores
     }
   }
   for (const outlet of outlets.values()) for(const link of outlet.incoming) {
+    if (!isSampleLink(link)) continue
     const l=sampleOf(link).link
     assert.equal(l.rowId,link.rowId)
     assert.equal(l.target.id,outlet.id)
@@ -129,7 +135,8 @@ test('ratios only compare unambiguous readings and never affect severity',()=>{
     ['3mg/kg','1—2mg/kg'],['3mg/kg；5mg/kg','≤2mg/kg'],['1.5×10²mg/kg','≤2mg/kg'],
     ['0.086','≤0.02'],['12CFU/g','n=5,c=2,m=10CFU/g'],['未检出','≤2mg/kg'],
   ]) assert.equal(comparison(['测试',reading,standard]),'')
-  assert.equal(checks.filter(i=>comparison(i.assay)).length,881)
+  assert.equal(verifiedChecks.filter(i=>comparison(i.assay)).length,881)
+  assert.ok(checks.filter(i=>comparison(i.assay)).length>=978)
   for (const {assay:a} of checks) if(a[4] || !a[1]) assert.equal(comparison(a),'')
 })
 
@@ -150,11 +157,12 @@ test('different products in a case are not cross-assigned lab readings or intend
 })
 
 test('directory, home, archive, map and saved links filter the exact same sample population',()=>{
-  assert.deepEqual(gradeKeys.map(g=>samples.filter(l=>matchesGrade(l,g)).length),[398,1239,575,31])
+  assert.deepEqual(gradeKeys.map(g=>verifiedSamples.filter(l=>matchesGrade(l,g)).length),[398,1239,575,31])
   for(const grade of gradeKeys) {
     const expected=new Set(samples.filter(l=>matchesGrade(l,grade)).map(sampleKey))
+    const expectedUpstream=new Set(suppliers.filter(s=>!s.retailOnly).flatMap(s=>s.links.filter(l=>isSampleLink(l)&&matchesGrade(l,grade))).map(sampleKey))
     const {found,partners}=searchCatalog('','','latest',{...noFilters,grade})
-    assert.deepEqual(new Set(found.flatMap(s=>s.links.map(sampleKey))),expected)
+    assert.deepEqual(new Set(found.flatMap(s=>s.links.map(sampleKey))),expectedUpstream)
     assert.deepEqual(new Set(partners.flatMap(p=>p.incoming.map(sampleKey))),expected)
     assert.deepEqual(new Set(findReports('','','','',grade).flatMap(r=>r.matched.map(sampleKey))),expected)
     const maps=matchRows(all,{...mapDefaults,range:'all',grade})
@@ -174,16 +182,18 @@ test('directory, home, archive, map and saved links filter the exact same sample
   assert.equal(parseDirectory('#/downstream?scope=unlinked&grade=serious'),undefined)
 })
 
-test('ordinary dealings have no health fields or health deep links, including mixed pairs',()=>{
-  const ordinary=all.filter(r=>!r.link)
+test('ordinary dealings and non-sampling risk leads have no health fields or health deep links, including mixed pairs',()=>{
+  const ordinary=all.filter(r=>!r.link && r.orders.length > 0)
+  const nonSampling=all.filter(r=>!isSampleLink(r.link))
   assert.equal(ordinary.length,63)
-  for (const row of ordinary) assert.equal(readSample('#/health/'+row.id),undefined)
+  assert.ok(nonSampling.length > ordinary.length)
+  for (const row of nonSampling) assert.equal(readSample('#/health/'+row.id),undefined)
   assert.ok(ordinary.every(r=>r.orders.every(o=>!sampleFor(o))))
   const paired=directoryCsv(scopedRows('unlinked'))
   assert.equal(paired.length,49)
   for(const row of paired.slice(1)) assert.deepEqual(row.slice(-impactHeaders.length),impactFields([]))
   for(const row of mapCsv(ordinary).trim().split('\r\n').slice(1))assert.ok(row.endsWith(',"","","",""'))
-  const alone=projectRows(ordinary)
+  const alone=projectRows(nonSampling)
   assert.equal(alone.length,1)
   const rows=projectRows(all)
   assert.equal(rows.length,checks.length+1)
@@ -219,23 +229,23 @@ test('older batches retain the regulator file, item number, scientific notation 
     find('GC18000000294931069'),find('GC18000000440330572')]) {
     assert.ok(link.locator && link.sources.some(s=>/\.gov\.cn\/.+\.xlsx?(?:$|\?)/.test(s.url)))
   }
-  assert.equal(all.filter(r=>r.labelled&&r.supplier.labelledImporter).length,3)
-  assert.equal(all.filter(r=>r.labelled&&noticeRole(r.supplier,r.link)==='标称生产商').length,1657)
+  assert.ok(all.filter(r=>r.labelled&&r.supplier.labelledImporter).length>=3)
+  assert.ok(all.filter(r=>r.labelled&&noticeRole(r.supplier,r.link)==='标称生产商').length>=1657)
 })
 
 test('every result card and every care prompt describes a matching sample',()=>{
   for(const sort of ['earliest','latest'] as const) {
     for(const q of ['黄豆芽 绿豆芽','铅','哈尔滨福润','二氧化硫','维生素','龙岗区','']) {
       const {found,partners}=searchCatalog(q,'',sort)
-      assert.ok(found.every(r=>r.links.length>0 && r.links[0].eventDate===r.event.date))
-      assert.equal(found.reduce((n,r)=>n+r.links.length,0),partners.reduce((n,p)=>n+p.incoming.length,0))
+      assert.ok(found.every(r=>r.links.length>0 ? r.links[0].eventDate===r.event.date : isCaseEvent(r.event)))
+      assert.equal(found.reduce((n,r)=>n+r.links.length,0),partners.reduce((n,p)=>n+p.incoming.filter(e=>!e.supplier.retailOnly).length,0))
     }
   }
   const cross=searchCatalog('黄豆芽 绿豆芽','','latest')
   assert.equal(cross.found.some(r=>r.supplier.name==='洮南凤东豆芽加工部'),false)
   const guided=analyses.filter(a=>a.items.some(adviceFor))
-  assert.equal(guided.length,235)
-  assert.equal(guided.filter(a=>a.items.filter(adviceFor).length>1).length,1)
+  assert.ok(guided.length>=235)
+  assert.ok(guided.filter(a=>a.items.filter(adviceFor).length>1).length>=1)
   assert.equal(readCare(healthHash(sampleOf(lookup('r-05a5dd2b88ca')),undefined,true)),true)
   assert.ok(!readCare('#/health/r-05a5dd2b88ca?care=1&care=1'))
   assert.ok(!readCare('#/health/r-05a5dd2b88ca?care=0'))
@@ -243,9 +253,9 @@ test('every result card and every care prompt describes a matching sample',()=>{
 
 test('multi-result explanations follow published counts, thresholds, units and inequalities',()=>{
   const plans=checks.filter(i=>i.readingNote)
-  assert.equal(plans.length,375)
+  assert.ok(plans.length>=375)
   assert.ok(plans.every(i=>i.refs.includes('microPlan') && !comparison(i.assay)))
-  assert.equal(plans.filter(i=>i.readingNote.startsWith('通报按')).length,13)
+  assert.ok(plans.filter(i=>i.readingNote.startsWith('通报按')).length>=13)
   const note=(id:string)=>assessment(lookup(id)).primary.readingNote
   assert.equal(note('r-b07a1d7ef6a7'),'5 份均超过 100 CFU/mL，最多允许 2 份超过该值。')
   assert.match(note('r-05a5dd2b88ca'),/3 份中有 1 份检出/)

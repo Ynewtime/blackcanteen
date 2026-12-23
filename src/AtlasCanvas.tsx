@@ -5,7 +5,7 @@ import { clamp, contains, identity, labelPositions, levelFor, project, rectangle
   type Box, type Camera, type DrawPoint, type MapLevel, type XY } from './atlasGeometry.ts'
 import { FoodArt } from './ui.tsx'
 import { useApp } from './state.ts'
-import { noticeRole } from './data/schema.ts'
+import { isSampleLink, noticeRole } from './data/schema.ts'
 
 export const pointIcons = {up:Factory, buyer:Truck, store:Store}
 export const colors = {up:'#205442',buyer:'#275d88',store:'#c44317'}
@@ -56,14 +56,16 @@ import { GradeTag, Project } from './health/Health.tsx'
 function Preview({group,row:r}:{group:AreaGroup;row:AtlasItem}) {
   if (!r) return null
   const last=r.points.at(-1)!
+  const tested = isSampleLink(r.link)
   return <>
     <div><strong>{group.name}</strong><span>{group.items.length} 条记录</span></div>
     <b><FoodArt art={r.link?.art??r.supplier.art}/>{r.product}</b>
-    {r.link && <span className="preview-grade"><GradeTag grade={assessment(r.link).primary.grade}/><Project link={r.link}/></span>}
-    <span>{r.supplier.name}</span>
+    {tested && r.link && <span className="preview-grade"><GradeTag grade={assessment(r.link).primary.grade}/><Project link={r.link}/></span>}
+    {!tested && r.incident && <span className="preview-grade">{r.incident.status} · {r.incident.title}</span>}
+    <span>{r.supplier.retailOnly ? last.name : r.supplier.name}</span>
     <small>{r.orders.length && !r.orders[0].sale?<ArrowRight size={13}/>:<Link2 size={13}/>}
-      {r.labelled?(noticeRole(r.supplier,r.link).slice(0,-1)+'关联'):r.link?'同批次记录':'未证实关联问题批次'}</small>
-    <span>{last.name}</span>
+      {r.labelled?(noticeRole(r.supplier,r.link).slice(0,-1)+'关联'):tested?'抽检不合格记录':r.link?r.link.evidence:r.incident&&!r.orders.length?r.incident.status:'未证实关联问题批次'}</small>
+    {r.points.length > 1 && <span>{last.name}</span>}
   </>
 }
 function Canvas({pick,area,groups,chosen,geo,layer,change}:Props & {geo:MapLevel}) {

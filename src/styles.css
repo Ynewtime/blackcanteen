@@ -70,7 +70,7 @@ input::placeholder, textarea::placeholder { color: #75766f; opacity: 1 }
 }
 
 /* Brand and primary navigation */
-.masthead { background: #fff; border-bottom: 1px solid var(--line) }
+.masthead { position: sticky; top: 0; z-index: 30; background: rgba(255,255,255,.94); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-bottom: 1px solid var(--line) }
 .mast-inner, .mast-inner nav, .wordmark, .mast-actions, .about-button, .my-list, .site-foot .container, .site-foot button {
   display: flex; align-items: center;
 }
@@ -168,6 +168,8 @@ input::placeholder, textarea::placeholder { color: #75766f; opacity: 1 }
 .card-top { display: flex; align-items: center; gap: 12px; min-height: 54px }
 .food-art, .outlet-art, .manual-art { display: inline-grid; flex-shrink: 0; place-items: center; width: 53px; height: 53px; vertical-align: middle }
 .food-art { background-repeat: no-repeat; background-image: url('/food.webp'); mix-blend-mode: multiply }
+.food-art.is-produce { background-image: url('/produce.webp') }
+.food-art.is-fresh { background-image: url('/fresh.webp') }
 .outlet-art, .manual-art { color: #97411c; border-radius: 14px; background: #f9eee3 }
 .manual-art { color: var(--muted); background: #f2f2ee }
 .identity { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 5px }
@@ -184,10 +186,14 @@ input::placeholder, textarea::placeholder { color: #75766f; opacity: 1 }
 .catalog-card.marked { border-color: #efb49d }
 .issue, .link-row { display: flex; align-items: center; gap: 9px; min-width: 0 }
 .issue { font-size: .975rem; line-height: 1.55; margin-top: 20px; color: #343530; font-weight: 500 }
-.status { border-radius: 5px; padding: 3px 8px; background: #eeefeb; font-size: .8125rem; color: #565953; font-weight: 550; line-height: 1.45; display: inline-block; flex: none; white-space: nowrap }
+.status { border-radius: 5px; padding: 3px 8px; background: #eeefeb; font-size: .8125rem; color: #565953; font-weight: 580; line-height: 1.45; display: inline-block; flex: none; white-space: nowrap }
+.status.urgent { color: #9b1c1c; background: #fdecec; border: 1px solid #f4c1c1 }
 .status.attention { color: #bd3c15; background: #ffede3 }
+.status.case { color: #1f4f73; background: #e9f2f9 }
 .status.good { color: #246349; background: #e6f4e9 }
 .status.resolved { color: #6d5027; background: #f7eed9 }
+.review-tag { display: inline-flex; align-items: center; gap: 4px; border-radius: 5px; padding: 2px 7px; font-size: .74rem; font-weight: 560; line-height: 1.4; white-space: nowrap; flex: none }
+.review-tag.auto { color: #21574a; background: #edf6f2; border: 1px dashed #9fc3b6 }
 .link-row { margin-block: 14px 19px; gap: 6px; font-size: .875rem }
 .connection { display: inline-flex; flex-shrink: 0; align-items: center; gap: 4px; font-size: .875rem; color: var(--muted); margin-right: 3px }
 .connection svg { transform: rotate(-35deg) }
