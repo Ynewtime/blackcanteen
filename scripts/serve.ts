@@ -5,8 +5,9 @@
 import { resolve, sep } from 'node:path'
 import { parseArgs } from 'node:util'
 
-const { values } = parseArgs({
+const { values, positionals } = parseArgs({
   args: Bun.argv.slice(2),
+  allowPositionals: true,
   options: {
     dev: { type: 'boolean', default: false },
     preview: { type: 'boolean', default: false },
@@ -17,7 +18,7 @@ const { values } = parseArgs({
   strict: false,
 })
 
-const mode = values.preview ? 'preview' : 'dev'
+const mode = values.preview || positionals.includes('preview') ? 'preview' : 'dev'
 const hostname = typeof values.host === 'string' ? values.host : '127.0.0.1'
 const requestedPort = values.port ? Number(values.port) : mode === 'preview' ? 5184 : 5173
 const strictPort = Boolean(values.strictPort)

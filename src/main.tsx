@@ -7,22 +7,11 @@ import { Downstream } from './Downstream.tsx'
 import { Detail } from './Detail.tsx'
 import { Archive, Blacklist } from './Pages.tsx'
 import { OverlayDialog } from './Overlays.tsx'
-import { autoSyncedOn, reviewedOn } from './data/index.ts'
+import { catalogDate } from './data/index.ts'
 import { dotDate, entities } from './catalog.ts'
 import { StateContext, useApp, useAppState } from './state.ts'
 import { Empty, Notice, Wordmark } from './ui.tsx'
-import './styles.css'
-import './panels.css'
-import './responsive.css'
-import './filters.css'
-import './downstream.css'
-import './traces.css'
-import './workbench.css'
-import './sampleNotice.css'
-import './directoryFilters.css'
-import './atlas.css'
-import './health/health.css'
-import './experience.css'
+import './app.css'
 
 function Masthead() {
   const { page, go, setOverlay, entries } = useApp()
@@ -55,6 +44,9 @@ function App() {
   useEffect(() => {
     document.title = title + ' · 黑食堂'
   }, [title])
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'instant' })
+  }, [page])
   return <StateContext.Provider value={state}>
     <a className="skip" href="#main" onClick={e => { e.preventDefault(); document.getElementById('main')?.focus() }}>跳到主要内容</a>
     <Masthead />
@@ -72,7 +64,7 @@ function App() {
         <span>{page === 'downstream' || page === 'map' ? '检验结论仅限所列样品。经手与风险往来记录不能据以认定责任，历史往来不代表仍在供货。' : '涵盖抽检不合格样品、官方督办查处与风险往来线索；结论仅限对应批次或案情，未收录不代表安全。'}</span>
         <button onClick={() => setOverlay({ type: 'about' })}>
           {location.protocol === 'file:' && '离线版 · '}
-          自动同步 {dotDate(autoSyncedOn)} · 人工核查 {dotDate(reviewedOn)}
+          数据更新至 {dotDate(catalogDate)}
           <CircleHelp size={15} />
         </button>
       </div>

@@ -11,6 +11,11 @@ import { Modal, SearchBox } from './ui.tsx'
 
 export type FilterState = Refinements & { category: Category | '' }
 export const initialFilters: FilterState = { category: '', kind: '', proof: '', grade: '', record: '', review: '', region: defaultRegion }
+export function preferredFilterSide(next: FilterState, current: Side): Side {
+  if (next.kind || next.proof || next.review === 'auto') return 'partner'
+  if (next.record === 'cases') return 'supplier'
+  return current
+}
 export const categoryOptions = [{ value: '' as const, label: '全部品类' }, ...categories.map(k => ({ value: k, label: k }))]
 const scopes = [
   { value: 'partner', label: '商户所在地' },
@@ -37,7 +42,7 @@ type Props = {
 export function FilterDialog({ filters, query, side, apply, close }: Props) {
   const [draft, set] = useState(filters)
   const { found, partners } = useMemo(() => searchCatalog(query, draft.category, 'curated', draft), [draft, query])
-  const who = draft.kind || draft.proof ? 'partner' : side
+  const who = preferredFilterSide(draft, side)
   return <Modal title="筛选条件" close={close} footer={<>
     <button className="subtle filter-reset" onClick={() => set({ ...initialFilters, region: draft.region })}>
       <RotateCcw size={15} />重置条件
@@ -65,7 +70,7 @@ export function FilterDialog({ filters, query, side, apply, close }: Props) {
       {draft.kind === 'shops' && '含生鲜门店、零售小店及市场摊位。'}
       {draft.kind === 'fresh' && '含生鲜门店和市场摊位。'}
       {draft.kind === 'stores' && '含小店、摊位、餐饮门店和商超。'}
-      同时涵盖抽检不合格样品、官方挂牌督办/查处案件及已披露的风险往来线索；「机采待复核」为每日从监管官网自动采集入库、待人工复核的记录。
+      同时涵盖抽检不合格样品、官方挂牌督办/查处案件及已披露的风险往来线索；「待人工复核」为每日从监管官网自动采集入库、尚未经人工二次复核的记录。
     </p>
     <p className="sr-only" role="status">符合条件的有 {found.length} 家供应商和 {partners.length} 家商户</p>
   </Modal>

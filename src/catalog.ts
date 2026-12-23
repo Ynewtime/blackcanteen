@@ -186,7 +186,7 @@ export const recordScopes = [
 export const reviewFilters = [
   { value: '', label: '全部核对状态' },
   { value: 'verified', label: '已人工复核' },
-  { value: 'auto', label: '机采待复核' },
+  { value: 'auto', label: '待人工复核' },
 ] as const
 export type Kind = typeof kinds[number]['value']
 export type Proof = typeof proofs[number]['value']

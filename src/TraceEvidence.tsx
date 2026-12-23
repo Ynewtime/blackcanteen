@@ -70,10 +70,11 @@ export function TraceEvidence({ edge, reverse, close, pivot, outside, scope }: P
     const link=trade ? sampleContext(trade).sample : edge.samples[0]
     open({side:'supplier',id:supplier.id,date:link.eventDate,sample:sampleKey(link)})
   }
-  return <section className="trace-evidence" aria-label={sale ? '交易凭据' : trade ? '供货凭据' : '抽检凭据'} key={edge.key}>
+  const sampleEdge = !trade && isSampleLink(edge.samples?.[0])
+  return <section className="trace-evidence" aria-label={sale ? '交易凭据' : trade ? '供货凭据' : sampleEdge ? '抽检凭据' : '往来凭据'} key={edge.key}>
     <header>
       <div className="trace-evidence-top">
-        <b><FileSearch size={17}/>{sale ? '交易依据' : trade ? '供货依据' : '样品依据'}</b>
+        <b><FileSearch size={17}/>{sale ? '交易依据' : trade ? '供货依据' : sampleEdge ? '样品依据' : '往来依据'}</b>
         <EdgeBadge edge={edge} />
       </div>
       <div className="trace-subject">
@@ -90,7 +91,7 @@ export function TraceEvidence({ edge, reverse, close, pivot, outside, scope }: P
     <ol className={'trace-steps' + (sale ? ' reported' : '')}>
       <li><span>{sale ? '披露方' : trade ? '上游' : '关联上游'}</span><strong>{supplier.fullName}</strong></li>
       {edge.via && <li><span>经手方</span><strong>{record?.via || edge.via}</strong></li>}
-      <li><span>{sale ? '财报客户' : trade ? '下游' : '被抽样方'}</span><strong>{target.full}</strong></li>
+      <li><span>{sale ? '财报客户' : trade ? '下游' : sampleEdge ? '被抽样方' : '关联往来方'}</span><strong>{target.full}</strong></li>
     </ol>
     {facts && <dl className="trace-facts">
       {sale ? <>

@@ -8,17 +8,18 @@
 .catalog-card .chip.more { white-space:nowrap }
 .library .merchant-intro { margin-block:-7px 13px }
 .library .merchant-intro .scope-note { display:flex; flex-wrap:wrap; align-items:center; gap:0 11px; color:#5e635a; font-size:.84rem }
-.scope-help { display:inline-flex; align-items:center; gap:5px; color:#41574d; min-height:36px }
+.scope-help { display:inline-flex; align-items:center; flex-wrap:wrap; gap:2px 5px; color:#41574d; min-height:36px; text-align:left }
 .scope-help:hover { color:var(--accent-text) }
 .scope-help svg { color:#537b6d }
-.library .merchant-intro .scope-note span { border-left:1px solid #d2d8d1; padding-left:11px; line-height:1.15 }
+.scope-help .scope-stat { white-space:nowrap; border:0; padding:0; line-height:1.45 }
+.library .merchant-intro .scope-note > span { border-left:1px solid #d2d8d1; padding-left:11px; line-height:1.15 }
 .library .merchant-intro .result-actions { gap:15px; margin-left:auto }
 .library .merchant-intro .subtle { min-height:36px; font-size:.83rem }
 .filter-health { border-bottom:1px solid var(--hairline); margin-bottom:17px; padding-bottom:9px }
 .filter-health .choices button { padding-inline:10px }
 .filter-health .grade-guide { margin-top:2px }
 @media (max-width:760px) {
-  .library .merchant-intro .scope-note span { display:none }
+  .library .merchant-intro .scope-note > span { display:none }
   .library .merchant-intro .scope-note { font-size:.805rem }
   .library .merchant-intro { gap:0 6px; margin-block:-8px 10px }
   .library .merchant-intro .result-actions { gap:11px }
@@ -62,29 +63,29 @@
 .archive .timeline-top small { font-size:.78rem; color:#825419 }
 .archive .timeline-supplier { min-width:0; text-wrap:pretty; overflow-wrap:anywhere; font-size:.9rem }
 .archive .timeline-supplier small { display:block; color:#61685e; margin-top:4px; font-size:.8rem }
-.archive .archive-heading { display:flex; gap:12px; align-items:center; flex-wrap:wrap }
-.archive .archive-heading small { color:var(--muted); font-size:.89rem; font-variant-numeric:tabular-nums }
-.archive .page-title .archive-heading .clear-archive { display:inline-flex; align-items:center; font-size:.8475rem; min-height:36px; gap:5px; color:#295748 }
+.archive-page .archive-heading { display:flex; gap:12px; align-items:baseline; flex-wrap:wrap }
+.archive-page .archive-heading small { color:var(--muted); font-size:.9rem; font-variant-numeric:tabular-nums }
+.archive-page .page-title .archive-heading .clear-archive { display:inline-flex; align-items:center; font-size:.8475rem; min-height:36px; gap:5px; color:#295748 }
 .archive .timeline-card h3 { font-size:.9875rem; font-weight:625 }
 .archive .timeline-card h3 small { margin-left:8px; font-size:.8rem; font-weight:470; color:var(--muted) }
 .archive-issue { min-width:0 }
 .archive-issue .impact-inline { padding:0; margin-top:6px; border:0; background:transparent; width:auto }
 .archive .archive-arrow { color:#72776e }
 .archive .timeline { margin-top:5px }
-.archive .archive-tools .search-box { max-width:100%; min-width:min(228px,100%) }
+.archive-page .archive-tools .search-box { max-width:100%; min-width:min(228px,100%) }
 @media (max-width:955px) {
-  .archive .archive-tools .search-box { flex:0 0 100% }
+  .archive-page .archive-tools .search-box { flex:0 0 100% }
   .archive .timeline-card { grid-template-columns:minmax(0,1fr) minmax(180px,30%); gap:9px 16px }
   .archive .timeline-top { flex-direction:row; align-items:center; gap:12px }
   .archive .timeline-supplier { grid-area:1/2/3; justify-self:auto }
   .archive .archive-arrow { display:none }
 }
 @media (max-width:680px) {
-  .archive .archive-tools { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px }
-  .archive .archive-tools .search-box { grid-column:1/-1 }
-  .archive .archive-tools .select-control { gap:5px; min-height:39px; font-size:.86rem }
-  .archive .archive-tools .select-control svg:first-child { display:none }
-  .archive .archive-tools .select-control svg:last-child { margin-left:auto }
+  .archive-page .archive-tools { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px }
+  .archive-page .archive-tools .search-box { grid-column:1/-1 }
+  .archive-page .archive-tools .select-control { gap:5px; min-height:39px; font-size:.86rem }
+  .archive-page .archive-tools .select-control svg:first-child { display:none }
+  .archive-page .archive-tools .select-control svg:last-child { margin-left:auto }
   .archive .timeline-card { display:flex; flex-direction:column; align-items:stretch; padding:15px 17px; gap:9px }
   .archive .timeline-card h3 { width:100% }
   .archive .timeline-supplier { font-size:.83rem; padding-top:11px; border-top:1px solid var(--hairline); margin:0 }
@@ -102,8 +103,8 @@
 .project-name { font-size:.94em; font-weight:520; color:#38584e }
 .project-hit { background:#fdf0cf; color:#65450c; border-radius:3px; padding-inline:2px }
 @media(max-width:620px) {
-  .archive .page-title>div { width:100% }
-  .archive .archive-heading .clear-archive { margin-left:auto }
+  .archive-page .page-title>div { width:100% }
+  .archive-page .archive-heading .clear-archive { margin-left:auto }
 }
 .record-published { display:inline-flex; color:var(--muted); font-size:.82rem; padding:4px 0 }
 .lookup-title { display:flex; align-items:center; gap:16px; flex-wrap:wrap }
@@ -243,50 +244,68 @@
   .sample-chooser li { padding:12px }
 }
 
-/* ==========================================================================
-   Broadened risk tiers, live freshness strip, unified banners & visual craft
-   ========================================================================== */
+/* Compact Hero during active search to pull results above the fold */
+.hero.is-searching .hero-inner { padding: 20px 0 18px; gap: clamp(20px, 3vw, 44px) }
+.hero.is-searching h1 { font-size: clamp(1.65rem, 2.3vw, 2.15rem) }
+.hero.is-searching .hero-copy > p { display: none }
+.hero.is-searching .hero-search { margin-top: 12px; height: 52px }
+.hero.is-searching .hero-art { max-height: 112px; width: auto; justify-self: end; margin: 0 }
+
+/* Broadened risk tiers, live freshness strip, unified banners & visual craft */
 .freshness-strip {
-  background: rgba(255,255,255,.88);
+  background: #fff;
   border-top: 1px solid #ecebe3;
 }
 .freshness-inner {
-  display: flex; align-items: center; justify-content: space-between; gap: 14px;
-  padding-block: 11px; flex-wrap: wrap;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding-block: 9px; flex-wrap: wrap;
 }
 .freshness-status {
-  display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap;
-  font-size: .825rem; color: #545952; min-height: 30px; text-align: left;
+  display: inline-flex; align-items: center; gap: 7px; flex-wrap: wrap;
+  font-size: .82rem; color: #545952; min-height: 30px; text-align: left;
 }
-.freshness-status b { color: #1f2923; font-weight: 640; font-variant-numeric: tabular-nums }
+.freshness-status b { color: #1f2923; font-weight: 620; font-variant-numeric: tabular-nums }
 .freshness-status:hover { color: var(--accent-text) }
 .live-dot {
-  width: 8px; height: 8px; border-radius: 50%; background: #1e8f5a; flex: none;
-  box-shadow: 0 0 0 3px rgba(30,143,90,.18);
+  width: 7px; height: 7px; border-radius: 50%; background: #1e8f5a; flex: none;
+  box-shadow: 0 0 0 3px rgba(30,143,90,.16);
 }
-.freshness-sep { width: 1px; height: 11px; background: #d4d7cf }
-.freshness-feeds { color: #525a52 }
 .freshness-pills {
   display: flex; align-items: center; gap: 7px; flex-wrap: wrap;
 }
 .freshness-pills button {
-  display: inline-flex; align-items: center; gap: 5px; height: 31px; padding: 0 11px;
-  border-radius: 999px; font-size: .8125rem; font-weight: 550; color: #4d534b;
+  display: inline-flex; align-items: center; gap: 5px; height: 32px; padding: 0 12px;
+  border-radius: 999px; font-size: .8125rem; font-weight: 560; color: #464d45;
   background: #f3f4ef; border: 1px solid #e1e3db; white-space: nowrap;
 }
-.freshness-pills button b { font-weight: 650; font-variant-numeric: tabular-nums; color: #2b332d }
 .freshness-pills button[aria-pressed="true"] {
   background: #1f3d33; border-color: #1f3d33; color: #fff;
-}
-.freshness-pills button[aria-pressed="true"] b { color: #d6f0e5 }
-.freshness-pills button.auto-pill[aria-pressed="false"] {
-  background: #eef6f2; border-color: #c5ddd3; color: #205748;
 }
 @media (hover:hover) {
   .freshness-pills button:hover:not([aria-pressed="true"]) {
     border-color: #b7beb5; background: #eaede7; color: #1f2621;
   }
 }
+.indirect-match-note {
+  display: inline-block; margin-left: 7px; padding: 1px 6px; border-radius: 4px;
+  font-size: .74rem; font-weight: 520; background: #f2f3ee; color: #535c54; vertical-align: 1px;
+}
+.incident-summary-expanded.is-clamped {
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+}
+.summary-toggle {
+  display: inline-flex; align-items: center; gap: 4px; margin-top: 6px;
+  font-size: .82rem; font-weight: 580; color: #1f5c4b; min-height: 28px;
+}
+.summary-toggle:hover { text-decoration: underline; text-underline-offset: 2px }
+.batch-group-title {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+  margin: 12px 0 5px; padding: 4px 2px; font-size: .79rem; font-weight: 640;
+  color: #465047; border-bottom: 1px solid var(--hairline);
+}
+.batch-group-title:first-child { margin-top: 2px }
+.batch-group-title small { font-weight: 450; color: var(--muted) }
+.compact-product .review-tag { flex: none }
 
 /* Improved card hierarchy & incident callouts */
 .catalog .identity p { flex-wrap: wrap }
@@ -409,10 +428,12 @@
   .hero-copy > p { max-width: 60% }
 }
 @media (max-width: 760px) {
-  .freshness-inner { padding-block: 10px; gap: 9px }
-  .freshness-feeds { display: none }
-  .freshness-pills { width: 100%; overflow-x: auto; flex-wrap: nowrap; padding-bottom: 2px; scrollbar-width: none }
-  .freshness-pills::-webkit-scrollbar { display: none }
+  :root { --header-h: 64px }
+  .hero.is-searching .hero-art { display: none }
+  .hero.is-searching .hero-inner { padding: 14px 0 14px }
+  .freshness-inner { padding-block: 8px; gap: 7px }
+  .freshness-pills { width: 100%; flex-wrap: wrap; gap: 6px }
+  .freshness-pills button { height: 32px; padding: 0 10px; font-size: .79rem }
   .page-banner .sub-page-inner { padding-top: 22px }
   .page-banner .page-title { padding-bottom: 14px; flex-direction: column; align-items: flex-start }
 }

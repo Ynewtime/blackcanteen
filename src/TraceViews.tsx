@@ -103,8 +103,9 @@ export function TraceViews({mode,rows,focus,pivot,onSelect,scope}: Props) {
   const outside = full > inScope ? full : 0
 
   const list = mode === 'columns'
+  const allSamples = !trade && rows.every(e => isSampleLink(e.samples?.[0]))
   const upName = trade ? '供应商' : '关联上游'
-  const downName = trade ? '下游主体' : '被抽样商户'
+  const downName = trade ? '下游主体' : allSamples ? '被抽样商户' : '关联商户'
   const primary = reverse ? downName : upName
   const secondary = reverse ? upName : downName
   const options = groups.map(([item],i) => ({value: String(i),
@@ -116,7 +117,7 @@ export function TraceViews({mode,rows,focus,pivot,onSelect,scope}: Props) {
   const selector = groups.length > 1 ? {
     label:'切换' + primary, value:String(index), options, onChange:(n:string) => choose(groups[Number(n)][0]),
   } : undefined
-  const title = trade ? '供货' : '抽检'
+  const title = trade ? '供货' : allSamples ? '抽检' : '溯源'
   const salesOnly = trade && current.every(edge=>!!edge.record?.sale)
   return <section className={'trace-stage ' + (list ? 'split-stage' : 'graph-stage')} aria-label={title + (list ? '分栏对照' : '关系图')}>
     <div className="trace-browser">

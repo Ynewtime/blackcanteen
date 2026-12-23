@@ -96,7 +96,7 @@ function Explorer({f}:{f:AtlasFilter}) {
     <div className="map-intro">
       <div className="container atlas-wrap">
         <div>
-          <h1>溯源地图<span className="period"/></h1>
+          <h1>溯源地图</h1>
           <p aria-live="polite">{labels} · {rows.length.toLocaleString('zh-CN')} 条{other?'普通往来':f.range==='failed'?'不合格样品记录':'风险溯源记录'}
             {!f.area && !f.pick.length && branchCount>0?' · 涉及 '+branchCount+' 个省级地区':''}</p>
         </div>
@@ -115,7 +115,7 @@ function Explorer({f}:{f:AtlasFilter}) {
           {choices.map(role=>{
             const Icon=role==='any'?undefined:pointIcons[role]
             return <button key={role} title={layers[role]+' · '+counts[role]+' 条记录，按角色分别统计'} className={role} aria-pressed={f.layer===role} disabled={role==='store' && other} onClick={()=>change({layer:role})}>
-              {Icon && <Icon size={16}/>}<span>{layers[role]}</span><small>{counts[role]}<span> 条</span></small></button>
+              {Icon && <Icon size={16}/>}<span>{layers[role]}</span>{role!=='any' && <small>{counts[role]}<span> 条</span></small>}</button>
           })}
         </div>
         <div className="map-utilities">

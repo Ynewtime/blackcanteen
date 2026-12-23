@@ -37,7 +37,8 @@
 .picked-areas button:not(:last-child) { padding-inline:10px; background:#fff; border:1px solid var(--map-line); border-radius:8px; min-height:30px }
 .map-warning { padding:10px 14px; border-radius:9px; background:#fff2e6; color:#843818; font-size:.875rem; margin:0 0 16px }
 .map-compact, .compact-product, .compact-trade { display:none }
-.map-layout { display:grid; grid-template-columns:minmax(0,1fr) clamp(358px,29%,412px); gap:22px; scroll-margin-top:12px; align-items:start }
+.map-layout { display:grid; grid-template-columns:minmax(0,1fr) clamp(358px,29%,412px); gap:22px; scroll-margin-top:calc(var(--header-h, 74px) + 12px); align-items:stretch }
+.map-panel { display:flex; flex-direction:column }
 .map-panel, .map-record, .map-table { background:white; border:1px solid var(--map-line); border-radius:var(--round); box-shadow:0 3px 6px #162a1203; min-width:0; overflow:hidden }
 .map-record>header, .map-table>header, .map-regions { padding:12px 21px; min-height:62px; border-bottom:1px solid #e7eae4 }
 .map-regions { gap:7px; flex-wrap:wrap; font-size:.905rem; font-weight:600; color:var(--pine) }
@@ -49,7 +50,7 @@
 .region-control .select-control span { overflow:hidden; text-overflow:ellipsis }
 .region-control .select-control svg:last-of-type { margin:0 }
 .map-regions .map-up { margin-left:auto; font-size:.81rem; font-weight:550 }
-.atlas-stage { position:relative; height:clamp(420px,min(35vw,53vh),560px); user-select:none; -webkit-user-select:none; isolation:isolate; overflow:hidden; background:radial-gradient(#e0e5dc .72px,transparent .9px) 0 0 / 15px 15px,#fafbf8 }
+.atlas-stage { position:relative; flex:1; min-height:clamp(430px,min(36vw,54vh),560px); user-select:none; -webkit-user-select:none; isolation:isolate; overflow:hidden; background:radial-gradient(#e0e5dc .72px,transparent .9px) 0 0 / 15px 15px,#fafbf8 }
 .atlas-loading { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; color:var(--cool); font-size:.875rem }
 .atlas-drawing { width:100%; height:100%; overflow:hidden; touch-action:pan-y }
 .pannable .atlas-drawing { cursor:grab; touch-action:none }
@@ -93,13 +94,13 @@
 .map-legend { min-height:45px; justify-content:space-between; gap:10px; padding:9px 18px; color:var(--cool); font-size:.76rem; border-top:1px solid #e7eae4; flex-wrap:wrap }
 .map-legend>div { gap:7px }
 .map-legend i { display:block; width:76px; height:8px; border-radius:2px; background:linear-gradient(to right,#dce9da 20%,#b8d2be 20% 40%,#97b9a5 40% 60%,#65947e 60% 80%,#386957 80%) }
-.map-record { display:flex; flex-direction:column; min-height:100% }
+.map-record { display:flex; flex-direction:column; height:0; min-height:100% }
 .map-record>header,.map-table>header { justify-content:space-between; gap:8px }
 .map-record h2,.map-table h2 { gap:8px; font-size:1.04rem; font-weight:680 }
 .map-record h2 svg { color:var(--pine) }
 .map-stepper { gap:6px; font-size:.82rem; color:var(--cool); font-variant-numeric:tabular-nums }
 .map-stepper button { border-radius:7px; height:32px; width:27px; color:#274539 }
-.record-body { flex:1; padding:20px 22px; overflow-wrap:anywhere }
+.record-body { flex:1; min-height:0; overflow-y:auto; padding:20px 22px; overflow-wrap:anywhere }
 .map-product { gap:14px }
 .map-product .food-art { width:56px; height:56px }
 .map-product h3 { font-size:1.16rem; line-height:1.4; font-weight:680 }
@@ -197,10 +198,11 @@
   .mast-inner nav { margin-left:28px; gap:20px }
   .mast-actions { gap:15px }
   .about-button span { display:none }
-  .map-layout { grid-template-columns:1fr }
-  .atlas-stage { height:clamp(408px,60vw,528px) }
+  .map-layout { grid-template-columns:1fr; align-items:start }
+  .atlas-stage { height:clamp(408px,60vw,528px); min-height:0; flex:none }
   .map-layout { gap:12px }
-  .map-record { min-height:0; scroll-margin-top:10px }
+  .map-record { height:auto; min-height:0; scroll-margin-top:calc(var(--header-h, 64px) + 10px) }
+  .record-body { overflow-y:visible }
   .map-record>header { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:6px 9px }
   .map-record>header h2 { display:none }
   .compact-product { display:flex; gap:9px; align-items:center; min-width:0; overflow-wrap:anywhere }

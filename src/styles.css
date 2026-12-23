@@ -16,6 +16,7 @@
   --round: 15px;
   --shadow: 0 2px 4px rgba(26,27,20,.025);
   --container: 1184px;
+  --header-h: 74px;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
@@ -25,7 +26,7 @@
 * { box-sizing: border-box }
 body, h1, h2, h3, h4, p, ul, ol, figure { margin: 0 }
 body { min-width: 320px; line-height: 1.55 }
-html { scroll-padding-block: 18px }
+html { scroll-padding-block: calc(var(--header-h) + 16px) 18px }
 html:has(dialog[open]) { overflow: hidden }
 #root { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column }
 main { flex: 1 }
@@ -62,7 +63,6 @@ input::placeholder, textarea::placeholder { color: #75766f; opacity: 1 }
 .muted, .helper, .date { color: var(--muted) }
 .date { white-space: nowrap; font-variant-numeric: tabular-nums }
 .helper { font-size: .875rem; line-height: 1.75 }
-.period { display: inline-block; width: .205em; height: .205em; border-radius: 50%; margin: 0 0 .045em .10em; background: var(--accent) }
 @media (hover:hover) {
   .primary:hover:not(:disabled) { background: #c43509 }
   .secondary:hover:not(:disabled), .icon-button:hover { background: #f4f4f0; border-color: #c5c5be }
@@ -70,7 +70,7 @@ input::placeholder, textarea::placeholder { color: #75766f; opacity: 1 }
 }
 
 /* Brand and primary navigation */
-.masthead { position: sticky; top: 0; z-index: 30; background: rgba(255,255,255,.94); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-bottom: 1px solid var(--line) }
+.masthead { position: sticky; top: 0; z-index: 30; background: var(--paper); border-bottom: 1px solid var(--line) }
 .mast-inner, .mast-inner nav, .wordmark, .mast-actions, .about-button, .my-list, .site-foot .container, .site-foot button {
   display: flex; align-items: center;
 }

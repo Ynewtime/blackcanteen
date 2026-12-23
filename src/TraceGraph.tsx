@@ -1,5 +1,6 @@
 import { type CSSProperties, useId, useLayoutEffect, useRef, useState } from 'react'
 import { ChevronDown, Handshake, Layers3, Package, Store } from 'lucide-react'
+import { isSampleLink } from './data/schema.ts'
 import { roleLabel, sampleRole } from './sampleContext.ts'
 import { placeName } from './regions.ts'
 import { connected, explainEdge, graphPages, productLabel, type Branch, type TraceEdge } from './tracing.ts'
@@ -81,8 +82,9 @@ function Middle({ branch, active, pick, style }: {
   const report = first.record?.timing === 'report'
   const Via = first.via ? Handshake : report ? Layers3 : Package
   const className = 'map-group' + (report ? ' reported' : '') + (connected(branch,active) ? ' chosen' : '')
+  const sampleBranch = !first.trade && branch.leaves.every(e => isSampleLink(e.samples?.[0]))
   const inner = <>
-    <span><Via size={15} />{first.via ? '经手方' : report ? '财报客户' : first.record?.sample && branch.leaves.every(e=>e.record?.sample) ? '抽检商品' : first.trade ? '商品' : '抽检样品'}</span>
+    <span><Via size={15} />{first.via ? '经手方' : report ? '财报客户' : first.record?.sample && branch.leaves.every(e=>e.record?.sample) ? '抽检商品' : first.trade ? '商品' : sampleBranch ? '抽检样品' : '涉及商品'}</span>
     <strong>{first.via || productLabel(first)}</strong>
     {first.via && <small>{productLabel(first)}</small>}
   </>
@@ -122,7 +124,7 @@ export function TraceGraph({rows, active, reverse, pick, select, selector}: Prop
     <span className="root-art">{reverse ? <Store size={29}/> : <FoodArt art={active.art}/>}</span>
     <small className={selector ? 'root-chooser' : ''}>{selector ? <>
       {reverse ? '切换下游' : '切换供应商'} {Number(selector.value)+1}/{selector.options.length}<ChevronDown size={14}/>
-    </> : reverse ? trade ? '下游主体' : '被抽样商户' : trade ? '供应商' : '关联上游'}</small>
+    </> : reverse ? trade ? '下游主体' : isSampleLink(active.samples?.[0]) ? '被抽样商户' : '关联往来方' : trade ? '供应商' : '关联上游'}</small>
     <strong>{reverse ? title : supplier.name}</strong>
     <span className="root-area">{reverse ? active.record?.sale ? '财报客户' : target.role : placeName(supplier.place, true)}</span>
     {selector && <select aria-label={selector.label} value={selector.value} onChange={e => selector.onChange(e.currentTarget.value)}>

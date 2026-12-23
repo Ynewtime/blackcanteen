@@ -21,12 +21,17 @@ function sourceLabel(s: Source) {
   return publisher + (/\.pdf(?:[?#]|$)/i.test(s.url) ? ' · PDF' : '')
 }
 
-function Citations({ refs }: { refs: Source[] }) {
+function Citations({ refs, max }: { refs: Source[]; max?: number }) {
+  const [all, setAll] = useState(false)
+  const shown = max && !all && refs.length > max ? refs.slice(0, max) : refs
   return <div className="inline-citations">
-    {refs.map(s => <a key={s.url} href={s.url} target="_blank" rel="noopener noreferrer"
+    {shown.map(s => <a key={s.url} href={s.url} target="_blank" rel="noopener noreferrer"
       title={s.title} aria-label={sourceLabel(s) + ' · ' + s.title}>
       {sourceLabel(s)} <ExternalLink size={12} />
     </a>)}
+    {max && !all && refs.length > max && <button type="button" className="summary-toggle" onClick={() => setAll(true)}>
+      展开其余 {refs.length - max} 个来源
+    </button>}
   </div>
 }
 
@@ -60,7 +65,9 @@ function recordKey(l: Link) {
   return l.rowId ?? l.sampleId ?? [l.target.id, l.period, l.item, l.locator].join('/')
 }
 
-export function RecordDetails({ link, supplier, upstream = false }: { link: Link; supplier: Supplier; upstream?: boolean }) {
+export function RecordDetails({ link, supplier, upstream = false, hideRiskNote = false }: {
+  link: Link; supplier: Supplier; upstream?: boolean; hideRiskNote?: boolean
+}) {
   const { showMap } = useApp()
   const event = incidentFor(supplier,link)
   const tested = isSampleLink(link)
@@ -78,7 +85,7 @@ export function RecordDetails({ link, supplier, upstream = false }: { link: Link
     {auto && <p className="auto-review-banner"><Info size={14} />本条由官方市场监管通告自动采集入库，尚未经人工二次复核，请对照下方原文核实。</p>}
     <p className="record-food">{link.item} {tested && <span className="project-name"><Project link={link}/></span>}{link.mark && <small>商标 · {link.mark}</small>}</p>
     {tested && <ImpactButton link={link}/>}
-    {!tested && <p className="risk-boundary-note">本条属于涉案往来或关联披露（{link.evidence}），不等同于该商户单独抽检不合格。</p>}
+    {!tested && !hideRiskNote && <p className="risk-boundary-note">本条属于涉案往来或关联披露（{link.evidence}），不等同于该商户单独抽检不合格。</p>}
     <p className="relation-note">{text}</p>
     <SupplyPath link={link} supplier={supplier} expanded={upstream} />
     {(link.locator || link.sampleId) && <p className="record-id">
@@ -96,7 +103,7 @@ export function RecordDetails({ link, supplier, upstream = false }: { link: Link
   </div>
 }
 
-function Connection({ links, supplier }: { links: Link[]; supplier: Supplier }) {
+function Connection({ links, supplier, hideRiskNote }: { links: Link[]; supplier: Supplier; hideRiskNote?: boolean }) {
   const { open } = useApp()
   const { target } = links[0]
   return <li className="connection-row">
@@ -111,7 +118,7 @@ function Connection({ links, supplier }: { links: Link[]; supplier: Supplier }) 
       {links.length > 1 && <span>共 {links.length} 条</span>}
     </div>
     {target.place?.site && <p className="site-address">{target.place.site}</p>}
-    {links.map(link => <RecordDetails key={recordKey(link)} link={link} supplier={supplier} />)}
+    {links.map(link => <RecordDetails key={recordKey(link)} link={link} supplier={supplier} hideRiskNote={hideRiskNote} />)}
   </li>
 }
 
@@ -125,23 +132,25 @@ function Connections({ item, date }: { item: Supplier; date:string }) {
   const {focus}=useApp()
   const groups = byMerchant(prioritize(records.sort(newestRecord),focus?.sample))
   const hasSamples = links.some(isSampleLink)
+  const hasRiskOnly = links.some(l => !isSampleLink(l))
   const currentEvent = item.events.find(e => e.date === date) ?? item.events[0]
   return <>
     <div className="detail-subhead">
-      <h4><Link2 size={18} />{hasSamples ? '被抽样商户' : '关联下游与往来方'} <span>{groups.length} 家</span></h4>
-      <small role="status">{records.length} 条记录</small>
+      <h4><Link2 size={18} />{hasSamples ? '被抽样商户' : '关联往来方'} <span>{groups.length} 家</span></h4>
+      {records.length !== groups.length && <small role="status">{records.length} 条记录</small>}
     </div>
     {multiple && <div className="connection-period" role="group" aria-label="商户记录范围">
       <button aria-pressed={!allDates} onClick={()=>{setAllDates(false); setQuery(''); choose('')}}>本次通报</button>
       <button aria-pressed={allDates} onClick={()=>setAllDates(true)}>全部通报（{item.events.length}）</button>
     </div>}
-    {item.scope && <p className="helper">{item.scope}</p>}
-    {links.length >= 4 && <div className="connection-tools">
+    {hasRiskOnly && !hasSamples && <p className="risk-boundary-note">以下均为公开披露的关联往来方，尚未证实收到具体问题批次，不等同于商户单独抽检不合格。</p>}
+    {item.scope && !hasRiskOnly && <p className="helper">{item.scope}</p>}
+    {links.length >= 6 && <div className="connection-tools">
       <SearchBox query={query} update={setQuery} placeholder="查商户、地区或商品" />
       <SelectControl label="筛选关联依据" value={proof} options={proofs} onChange={choose} />
     </div>}
     <HealthSearch value={query}><ul className="connections">
-      {groups.map(links => <Connection key={links[0].target.id} links={links} supplier={item} />)}
+      {groups.map(group => <Connection key={group[0].target.id} links={group} supplier={item} hideRiskNote={hasRiskOnly && !hasSamples} />)}
     </ul></HealthSearch>
     {!links.length ? <p className="helper">
       {isCaseEvent(currentEvent) ? '官方通报尚未分列该企业涉案产品或肉品的具体下游流向；历史抽检合格记录未计入风险名单。' : '暂无可展示的关联商户记录。'}
@@ -154,6 +163,7 @@ function Connections({ item, date }: { item: Supplier; date:string }) {
 
 function SupplierDetail({ item, date }: { item: Supplier; date?: string }) {
   const event = item.events.find(e => e.date === date) ?? item.events[0]
+  const [expanded, setExpanded] = useState(false)
   const { selected, open, go, directory, focus } = useApp()
   const scope = parseDirectory(directory ?? '')?.scope ?? defaultScope
   const buyers = supplierRows(item.id,scope)
@@ -170,6 +180,8 @@ function SupplierDetail({ item, date }: { item: Supplier; date?: string }) {
   const heading=eventLinks[0]
   const supplierLabel=noticeRole(item,eventLinks.length && eventLinks.every(l=>l.origin==='label')?heading:undefined) || '上游主体'
   const incoming = outlets.get(item.id)
+  const longSummary = caseEvent && event.summary.length > 105
+  const showHeadingRow = item.events.length <= 1 || (hasFailedOnEvent && caseEvent)
   return <>
     <div className="profile">
       <FoodArt art={eventLinks[0]?.art ?? item.art} />
@@ -181,23 +193,28 @@ function SupplierDetail({ item, date }: { item: Supplier; date?: string }) {
     </div>
     <section className={'incident' + (caseEvent ? ' incident-case' : '')}>
       {item.events.length > 1 && <div className="incident-choices" aria-label="切换事件">
-        {item.events.map(e => <button key={e.date} onClick={() =>
-          open({ side: 'supplier', id: item.id, date: e.date })} aria-pressed={event === e}>
+        {item.events.map(e => <button key={e.date} onClick={() => {
+          setExpanded(false)
+          open({ side: 'supplier', id: item.id, date: e.date })
+        }} aria-pressed={event === e}>
           <span>{dotDate(e.date)}</span>
           <small>{e.status === '抽检不合格' ? '抽检不合格' : e.status}</small>
         </button>)}
       </div>}
-      <div className="incident-heading">
+      {showHeadingRow && <div className="incident-heading">
         {hasFailedOnEvent && <Status>抽检不合格</Status>}
         {(caseEvent || !hasFailedOnEvent) && <Status>{incidentStatus(item, event)}</Status>}
         <span className="published-date"><DateText value={event.date} /> 披露</span>
-      </div>
+      </div>}
       {(caseEvent || legacy) && <h4>{event.title}</h4>}
       {caseEvent ? <>
-        <p className="incident-summary-expanded">{event.summary}</p>
-        <Citations refs={event.sources} />
+        <p className={'incident-summary-expanded' + (longSummary && !expanded ? ' is-clamped' : '')}>{event.summary}</p>
+        {longSummary && <button type="button" className="summary-toggle" onClick={() => setExpanded(v => !v)}>
+          {expanded ? '收起案情经过' : '展开案情经过'}
+        </button>}
+        <Citations refs={event.sources} max={3} />
       </> : legacy && <details className="notice-context" open><summary>通报背景</summary><p>{event.summary}</p></details>}
-      {heading && eventLinks.length>1 && <p className="notice-first">共 {eventLinks.length} 条记录，先列出{focus?.sample?'所选':'第一条'} · {heading.item}</p>}
+      {heading && focus?.sample && eventLinks.length>1 && <p className="notice-first">已定位所选记录 · {heading.item}</p>}
     </section>
     {incoming && <button className="upstream-link" onClick={() => open({ side: 'partner', id: item.id })}>
       <Network size={16} />查看上游供应商（{bySupplier(incoming.incoming).length}）
@@ -287,7 +304,7 @@ export function Detail({ focus }: { focus: Focus }) {
     footer={<>
       <BlockButton item={item} wide />
       {supplier && !!supplier.links.length &&
-        <button className="primary" onClick={() => setOverlay({ type: 'batch', supplier })}>
+        <button className="secondary" onClick={() => setOverlay({ type: 'batch', supplier })}>
           <Network size={17} />批量拉黑
         </button>}
     </>}>

@@ -50,7 +50,7 @@ function About({grades}:{grades?:boolean}) {
           <RefreshCw size={14} />
           <span>
             最近全国巡检连通 <b>{syncMeta.feedsRead}/{syncMeta.feedsTotal}</b> 个监管栏目，
-            当前含 <b>{autoRecordCount}</b> 条「机采待核」记录
+            当前含 <b>{autoRecordCount}</b> 条「待人工复核」记录
             {syncMeta.pendingManualCount > 0 ? `、${syncMeta.pendingManualCount} 条异常/缺项待人工排查` : ''}。
           </span>
           <a href={syncMeta.lastRunUrl} target="_blank" rel="noopener noreferrer">巡检记录 <ExternalLink size={12} /></a>
@@ -75,8 +75,8 @@ function About({grades}:{grades?:boolean}) {
         <p>抽检表格经程序提取、去重和抽查；公开资料没有覆盖全部公告，未收录不代表安全。</p>
       </details>
       <details className="topic">
-        <summary>每日自动同步与「机采待核」是什么？<ChevronDown size={16}/></summary>
-        <p>GitHub Actions 每天北京时间 06:23 自动巡检全国 {syncMeta.feedsTotal} 个官方政府监管栏目。满足高确定性门槛（官方 .gov.cn 原文、无更正撤回、无异议/公式冲突、无个人隐私字段）的新增不合格记录会自动入库，并标记为<b>「机采待核」</b>。</p>
+        <summary>每日自动同步与「待人工复核」是什么？<ChevronDown size={16}/></summary>
+        <p>GitHub Actions 每天北京时间 06:23 自动巡检全国 {syncMeta.feedsTotal} 个官方政府监管栏目。满足高确定性门槛（官方 .gov.cn 原文、无更正撤回、无异议/公式冲突、无个人隐私字段）的新增不合格记录会自动入库，并标记为<b>「待人工复核」</b>。</p>
         <p>含扫描件、正文表缺失、复检争议或主体歧义的记录不会自动入库，继续保留在待核队列等待人工核查。人工或 AI 复核确认后，记录会转为「已人工复核」并更新人工核查日期。</p>
       </details>
       <details className="topic">
@@ -129,11 +129,22 @@ function Batch(props: { supplier: Supplier } | { partners: Outlet[] }) {
   const candidates = choices.filter(c => !selected.has(c.item.id))
   const [checked, setChecked] = useState(() => new Set(candidates.filter(c => c.defaultCheck).map(c => c.item.id)))
   const picked = candidates.filter(c => checked.has(c.item.id))
+  const confirmedGroup = choices.filter(c => c.defaultCheck)
+  const riskLeadGroup = choices.filter(c => !c.defaultCheck)
+  const splitGroups = !!supplier && confirmedGroup.length > 0 && riskLeadGroup.length > 0
   function mark(id: string) {
     const next = new Set(checked)
     if (next.has(id)) next.delete(id)
     else next.add(id)
     setChecked(next)
+  }
+  const renderChoice = ({ item, info, evidence, location }: typeof choices[number]) => {
+    const existing = selected.has(item.id)
+    return <label key={item.id} className={existing ? 'disabled' : ''}>
+      <input type="checkbox" checked={existing || checked.has(item.id)} disabled={existing} onChange={() => mark(item.id)} />
+      <span><b>{item.name}</b>{location && <small>{location}</small>}<small>{info}</small></span>
+      {existing ? <Status>已拉黑</Status> : evidence && <Status>{evidence}</Status>}
+    </label>
   }
   return <Modal title="批量拉黑" close={close} footer={<>
     <button className="secondary" onClick={close}>取消</button>
@@ -142,7 +153,9 @@ function Batch(props: { supplier: Supplier } | { partners: Outlet[] }) {
     }}><Ban size={16} />确认拉黑 {picked.length} 项</button>
   </>}>
     <p className="batch-warning"><AlertCircle size={18} />{supplier ?
-      '包含该供应商及历年有对应不合格样品的被抽样商户。请核对后勾选。' :
+      (splitGroups
+        ? '默认只勾选上游主体及有不合格样品的受检商户；其余仅有往来披露的商户默认不勾选，可按需手动选择。'
+        : '包含该供应商及历年有对应不合格样品的被抽样商户。请核对后勾选。') :
       '仅选择本次筛选出的被抽样商户，不含上游。结论只对应所列样品。'}</p>
     <div className="batch-head"><b>{supplier ? supplier.name + '及关联商户' : '筛选结果 · ' + choices.length + ' 家'}</b>
       {candidates.length > 0 && <button className="subtle" onClick={() =>
@@ -151,14 +164,12 @@ function Batch(props: { supplier: Supplier } | { partners: Outlet[] }) {
       </button>}
     </div>
     <div className="batch-list">
-      {choices.map(({ item, info, evidence, location }) => {
-        const existing = selected.has(item.id)
-        return <label key={item.id} className={existing ? 'disabled' : ''}>
-          <input type="checkbox" checked={existing || checked.has(item.id)} disabled={existing} onChange={() => mark(item.id)} />
-          <span><b>{item.name}</b>{location && <small>{location}</small>}<small>{info}</small></span>
-          {existing ? <Status>已拉黑</Status> : evidence && <Status>{evidence}</Status>}
-        </label>
-      })}
+      {splitGroups ? <>
+        <p className="batch-group-title">涉案主体与不合格受检方<small>默认勾选</small></p>
+        {confirmedGroup.map(renderChoice)}
+        <p className="batch-group-title">关联往来线索<small>未证实收到问题批次，按需自选</small></p>
+        {riskLeadGroup.map(renderChoice)}
+      </> : choices.map(renderChoice)}
     </div>
     {!candidates.length && <p className="helper">以上条目都已在黑名单中。</p>}
   </Modal>

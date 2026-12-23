@@ -305,3 +305,31 @@ test('separate disclosure time from supply dates, retain both on refresh and pre
   await expect(year).toHaveValue('')
   await expect(chosen(page)).toHaveText('1 / '+defaultMapCount)
 })
+
+test('desktop map and record card align bottoms cleanly and link unlinked case trade records',async({page},info)=>{
+  test.skip(info.project.name!=='desktop','desktop split layout only')
+  await page.setViewportSize({width:1440,height:900})
+  await page.goto('/#/map?q=哈尔滨福润')
+  await mapReady(page)
+  const diff=()=>page.evaluate(()=>{
+    const p=document.querySelector('.map-panel')!.getBoundingClientRect()
+    const r=document.querySelector('.map-record')!.getBoundingClientRect()
+    return {
+      bottomDiff:Math.abs(p.bottom-r.bottom),
+      topDiff:Math.abs(p.top-r.top),
+      panelHeight:p.height,
+      recordHeight:r.height,
+    }
+  })
+  const collapsed=await diff()
+  expect(collapsed.topDiff).toBeLessThanOrEqual(2)
+  expect(collapsed.bottomDiff).toBeLessThanOrEqual(2)
+  const details=box(page).locator('details')
+  await expect(details).not.toHaveAttribute('open','')
+  await details.locator('summary').click()
+  await expect(details).toHaveAttribute('open','')
+  const expanded=await diff()
+  expect(expanded.bottomDiff).toBeLessThanOrEqual(2)
+  expect(Math.abs(expanded.panelHeight-collapsed.panelHeight)).toBeLessThanOrEqual(2)
+  await expect(box(page).getByRole('button',{name:/往来记录 \(4\)/})).toBeVisible()
+})

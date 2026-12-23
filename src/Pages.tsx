@@ -1,7 +1,7 @@
 import { useWindow } from './useWindow.tsx'
 import { useLayoutEffect, useRef, useState, type ChangeEvent } from 'react'
 import {
-  Ban, BookOpen, Download, ChevronRight, ListFilter, Pencil, Plus, RotateCcw, Upload,
+  Ban, Download, ChevronRight, ListFilter, Pencil, Plus, RotateCcw, Upload,
 } from 'lucide-react'
 import { FindingTitle, GradeFilter, HealthSearch, ImpactButton } from './health/Health.tsx'
 import { asGrade, type Grade } from './health/profiles.ts'
@@ -15,7 +15,7 @@ import { useApp } from './state.ts'
 import { DateText, Empty, FoodArt, OutletArt, ReviewTag, SearchBox, SelectControl, Status } from './ui.tsx'
 
 export function Archive() {
-  const { open, setOverlay, focus } = useApp()
+  const { open, focus } = useApp()
   const [query, setQuery] = useState<string>(()=>history.state?.archive?.query ?? '')
   const [grade,setGrade]=useState<Grade|''>(()=>asGrade(history.state?.archive?.grade))
   const [status, setStatus] = useState<string>(()=>history.state?.archive?.status ?? '')
@@ -29,7 +29,7 @@ export function Archive() {
   const results = findReports(query, status, year, '', grade, review)
   const {limit,more}=useWindow(JSON.stringify([query,status,review,year,order,grade]),results.length)
   if (order === 'earliest') results.reverse()
-  const options = [{ value: '', label: '事件状态' }, { value: '抽检不合格', label: '抽检不合格' }, ...statuses.map(s => ({ value: s, label: s === '已处罚' ? '含处罚信息' : s }))]
+  const options = [{ value: '', label: '全部事件状态' }, { value: '抽检不合格', label: '抽检不合格' }, ...statuses.map(s => ({ value: s, label: s === '已处罚' ? '含处罚信息' : s }))]
   const filtered=!!(query || status || review || year || grade || order!=='latest')
   function reset() { setQuery(''); setStatus(''); setReview(''); setYear(''); setGrade(''); setOrder('latest') }
   return <HealthSearch value={query}><section className="archive-page">
@@ -38,13 +38,12 @@ export function Archive() {
         <div className="page-title">
           <div>
             <div className="archive-heading">
-              <h1>事件档案<span className="period" /></h1>
+              <h1>事件档案</h1>
               <small role="status">{results.length.toLocaleString('zh-CN')} 条</small>
               {filtered && <button className="subtle clear-archive" onClick={reset}><RotateCcw size={14}/>重置</button>}
             </div>
             <p>按披露日汇集重大食安督办、查处案件与官方不合格抽检通报。</p>
           </div>
-          <button className="subtle" onClick={() => setOverlay({ type: 'about' })}><BookOpen size={16} />收录说明</button>
         </div>
         <div className="archive-tools">
           <SearchBox query={query} update={setQuery} placeholder="搜索企业、商户、商品、案情或检验项目" />
@@ -156,7 +155,7 @@ export function Blacklist() {
           <div className="list-actions">
             <input type="file" accept=".json,application/json" hidden ref={inputFile} onChange={importFromFile} />
             <button className="secondary" onClick={() => inputFile.current?.click()}><Upload size={16} />导入</button>
-            <button className="secondary" onClick={exportFile} disabled={!entries.length}><Download size={16} />导出</button>
+            {entries.length > 0 && <button className="secondary" onClick={exportFile}><Download size={16} />导出</button>}
             <button className="primary" onClick={add}><Plus size={17} />手动添加</button>
           </div>
         </div>
@@ -197,7 +196,7 @@ export function Blacklist() {
         {!filtered.length && <Empty title="黑名单里没有匹配的条目" hint="试试其他名字，或手动添加一条记录。"
           actions={<button className="secondary" onClick={reset}>清除筛选</button>} />}
       </> : <Empty icon={Ban} title="还没有拉黑任何商户" hint="查询供应商或品牌后，点「拉黑」即可保存。也可以手动记下一家店。"
-        actions={<button className="secondary" onClick={() => go('home')}>去查询</button>} />}
+        actions={<button className="primary" onClick={() => go('home')}>去查询</button>} />}
       <p className="personal-footnote">个人标记仅保留在你的清单中，不代表有抽检不合格记录。公开资料更新至 {catalogDate}。</p>
     </div>
   </section>

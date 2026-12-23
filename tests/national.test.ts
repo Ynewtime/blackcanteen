@@ -263,3 +263,27 @@ test('the December review keeps every accepted row at its original source, role 
   assert.match(all.find(x=>x.id==='r-48a434aab349')!.link!.note,/复检仍不合格/)
   assert.match(all.find(x=>x.id==='r-c43cec6b7064')!.link!.note,/标称委托方为西安黄家食品/)
 })
+
+test('map endpoints and CSV never duplicate single-point records across upstream and downstream columns', async()=>{
+  const {mapEndpoints,mapCsv}=await import('../src/mapExport.ts')
+  const {preferredFilterSide,initialFilters}=await import('../src/Filters.tsx')
+  const retailOnly=all.find(r=>r.supplier.retailOnly && r.points.length===1)!
+  assert.ok(retailOnly)
+  const retailEp=mapEndpoints(retailOnly)
+  assert.equal(retailEp.up,undefined)
+  assert.equal(retailEp.down?.name,retailOnly.link!.target.name)
+  const retailCsv=mapCsv([retailOnly]).split('\r\n')[1]
+  assert.ok(retailCsv.includes('未另列上游'))
+
+  const standaloneCase=all.find(r=>r.supplier.id==='huakang' && !r.link)!
+  assert.ok(standaloneCase)
+  const caseEp=mapEndpoints(standaloneCase)
+  assert.equal(caseEp.up?.name,'哈尔滨华康肉制品')
+  assert.equal(caseEp.down,undefined)
+  const caseCsv=mapCsv([standaloneCase]).split('\r\n')[1]
+  assert.ok(caseCsv.includes('暂未披露具体下游'))
+
+  assert.equal(preferredFilterSide({...initialFilters,review:'auto'},'supplier'),'partner')
+  assert.equal(preferredFilterSide({...initialFilters,record:'cases'},'partner'),'supplier')
+  assert.equal(preferredFilterSide(initialFilters,'supplier'),'supplier')
+})

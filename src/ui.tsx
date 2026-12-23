@@ -79,7 +79,7 @@ export function Status({ children }: { children: string }) {
 
 export function ReviewTag({ status }: { status?: 'verified' | 'auto' }) {
   if (status !== 'auto') return null
-  return <span className="review-tag auto" title="由官方市场监管通告自动采集入库，尚未经人工二次复核，请以官方原文为准">机采待核</span>
+  return <span className="review-tag auto" title="由官方市场监管通告自动采集入库，尚未经人工二次复核，请以官方原文为准">待人工复核</span>
 }
 
 export function Area({ children }: { children: string }) {

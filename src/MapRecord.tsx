@@ -5,12 +5,12 @@ import { dotDate } from './catalog.ts'
 import { assessment } from './health/impact.ts'
 import { sampleKey } from './health/assays.ts'
 import { GradeTag, ImpactButton, Project, useMatchedItem } from './health/Health.tsx'
-import { mapBadge, mapCsv } from './mapExport.ts'
+import { mapBadge, mapCsv, mapEndpoints } from './mapExport.ts'
 import { downloadCsv } from './merchantCsv.ts'
 import { catalogDate, intermediaries } from './data/index.ts'
 import { mapDirectory, type AtlasFilter, type AtlasItem, type AreaPoint } from './atlas.ts'
 import { pointIcons } from './AtlasCanvas.tsx'
-import { statusLabel, whenLabel } from './downstream.ts'
+import { statusLabel, supplierRows, whenLabel } from './downstream.ts'
 import { useApp } from './state.ts'
 import { FoodArt, ReviewTag, SelectControl, Status } from './ui.tsx'
 
@@ -42,7 +42,7 @@ function Chain({row}:{row:AtlasItem}) {
     {handled.map(p=><ChainNode key={p.fullName} point={p} role={p.supply?.basis==='经销'?'经销企业':'该批经手方'}/>)}
     {!handled.length && l?.via?.map(id=><li key={id} className="buyer unnamed"><div><Waypoints size={16}/></div>
       <section><b>{intermediaries[id].name}</b></section></li>)}
-    {l ? <ChainNode point={shop} role={received?'下游受检单位':tested?'受检单位':'关联下游'}
+    {l ? <ChainNode point={shop} role={received?'下游受检单位':tested?'受检单位':'往来方'}
       action={()=>open({side:'partner',id:l.target.id,sample:tested ? sampleKey(l) : undefined})} extra={received?.closed?<em>公告载明该店已闭店</em>:null}/>
       : orders[0] ? <ChainNode point={shop} role={orders[0].sale?'财报列名客户':'下游客户'}/> : null}
   </ol>
@@ -69,6 +69,7 @@ export function MapRecord({rows,pos,choose,showAll}:{showAll?:(r:AtlasItem)=>voi
   const sources=l?.sources ?? order?.refs ?? incident?.sources ?? s.events[0].sources
   const [first,...rest]=sources
   const directory=mapDirectory(row)
+  const unlinkedCount = !directory && !s.retailOnly ? supplierRows(s.id, 'unlinked').length : 0
   const edge = tested ? (s.retailOnly ? '通告未另列标称上游，仅定位至受检单位所在行政区。' : labelled ? '同一抽检记录列出两方，未证实直接购销。' :
     orders.length ? '' : '仅记录同一份样品，未确认直接供货。')
     : l ? '涉案往来或关联披露，未证实该商户收到具体问题批次。'
@@ -76,7 +77,7 @@ export function MapRecord({rows,pos,choose,showAll}:{showAll?:(r:AtlasItem)=>voi
     : '仅有商业往来证据，未证实客户收到过不合格样品。'
   return <aside className="map-record" data-row={row.id} aria-label="选中记录">
     <header><h2><Waypoints size={18}/>{tested?'样品关联':l || incident?'涉案与风险线索':'普通往来'}</h2>
-      <div className="compact-product" aria-live="polite"><FoodArt art={l?.art??s.art}/><strong>{product}</strong></div>
+      <div className="compact-product" aria-live="polite"><FoodArt art={l?.art??s.art}/><strong>{product}</strong><ReviewTag status={l?.reviewStatus} /></div>
       <Stepper rows={rows} pos={pos} choose={choose}/>
       {tested && l && primary ? <button className="map-compact" title="查看健康影响与实测" aria-haspopup="dialog"
         onClick={()=>showHealth(l,match?.assay[0])}>
@@ -110,7 +111,7 @@ export function MapRecord({rows,pos,choose,showAll}:{showAll?:(r:AtlasItem)=>voi
           title={ref.title}>{/\.xlsx?(?:#|$)/i.test(ref.url)?'抽检表格':/\.pdf(?:#|$)/i.test(ref.url)?'抽检明细 PDF':'补充来源 '+(i+1)}
           <ExternalLink size={12}/></a>)}
         {(l?.locator||l?.sampleId||order?.refs[0]?.locator) && <small>{l ? [l.locator,l.sampleId&&'抽样编号 '+l.sampleId].filter(Boolean).join(' · ') : order?.refs[0].locator}</small>}
-        <details open={!tested && !!incident}><summary>查看依据与说明</summary>
+        <details><summary>查看依据与说明</summary>
           <p>{l?.note ?? order?.note ?? incident?.summary}</p><p>{first.title}</p>
           {orders.length>1 && orders.map(o=><p key={o.full}>{o.full} · {o.basis} · {whenLabel(o)}</p>)}
         </details>
@@ -118,7 +119,8 @@ export function MapRecord({rows,pos,choose,showAll}:{showAll?:(r:AtlasItem)=>voi
     </div>
     <footer>
       {(l || incident) && <button onClick={()=>goDetails()}><FileSearch size={15}/>{tested ? '抽检档案' : '案件档案'}</button>}
-      {directory && <button onClick={()=>go('downstream',directory)}>下游关系<ArrowUpRight size={14}/></button>}
+      {directory ? <button onClick={()=>go('downstream',directory)}>下游关系<ArrowUpRight size={14}/></button>
+        : unlinkedCount > 0 && <button onClick={()=>go('downstream',{scope:'unlinked',supplier:s.id})}>往来记录 ({unlinkedCount})<ArrowUpRight size={14}/></button>}
       {showAll && <button onClick={()=>showAll(row)}><MapPin size={14}/>全国定位</button>}
     </footer>
   </aside>
@@ -145,14 +147,14 @@ export function MapResults({rows,pos,choose,sort,sortBy}:ResultsProps) {
     </div>
     <ol>
       {rows.slice(start,start+perPage).map((r,i)=>{
-        const last=r.points.at(-1)!
+        const { up, down } = mapEndpoints(r)
         const tested = isSampleLink(r.link)
         return <li key={r.id}>
           <button className="map-columns" aria-pressed={i+start===pos} onClick={()=>choose(i+start)}>
             <span className="table-product"><FoodArt art={r.link?.art??r.supplier.art}/>
-              <span><b>{r.product} <ReviewTag status={r.link?.reviewStatus} /></b><small>{tested && r.link ? <><GradeTag grade={assessment(r.link).primary.grade}/><Project link={r.link}/></> : mapBadge(r)}</small></span></span>
-            <span className="table-up"><b>{r.supplier.retailOnly ? '受检直抽' : r.supplier.name}</b><small>{(r.link || r.incident) && mapBadge(r)+' · '}{r.points[0].path.join(' · ')||'地区未披露'}</small></span>
-            <span className="table-end"><b>{last.name}</b><small>{last.path.join(' · ')||'地区未披露'}</small></span>
+              <span><b>{r.product}<ReviewTag status={r.link?.reviewStatus} /></b><small>{tested && r.link ? <><GradeTag grade={assessment(r.link).primary.grade}/><Project link={r.link}/></> : mapBadge(r)}</small></span></span>
+            <span className="table-up"><b>{up ? up.name : '未另列上游'}</b><small>{(r.link || r.incident) && mapBadge(r)+' · '}{up ? (up.path.join(' · ')||'地区未披露') : '受检单位直抽'}</small></span>
+            <span className="table-end"><b>{down ? down.name : '暂未披露下游'}</b><small>{down ? (down.path.join(' · ')||'地区未披露') : '官方尚未分列流向'}</small></span>
             <span className="table-date">{dotDate(r.date) || '日期未披露'}</span>
             <ChevronRight size={16}/>
           </button>

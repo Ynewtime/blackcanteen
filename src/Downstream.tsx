@@ -270,7 +270,7 @@ function DirectoryContent({ f }: { f: DirectoryFilter }) {
       <div className="trace-wide lookup-inner">
         <div className="lookup-heading">
           <div className="lookup-title">
-            <h1>{isReview ? '供应商核查' : '下游企业名单'}<span className="period" /></h1>
+            <h1>{isReview ? '供应商核查' : '下游企业名单'}</h1>
             {!isReview && <button className="subtle audit-link" onClick={() => go('downstream', { view:'reviews', scope:f.scope })}>
               <BookOpenCheck size={16}/>逐家核查</button>}
           </div>

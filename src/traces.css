@@ -1,6 +1,6 @@
 /* Shared view controls. Keep the archive and the supply directory distinct. */
 .trace-wide { --container: 1344px; width: min(var(--container), calc(100% - clamp(56px, 8vw, 144px))) }
-:root:has(.trace-wide) .mast-inner, :root:has(.trace-wide) .site-foot .container, .trace-hero .hero-inner {
+:root:has(.trace-wide) .site-foot .container, .trace-hero .hero-inner {
   width: min(1344px, calc(100% - clamp(56px, 8vw, 144px)))
 }
 .trace-hero .hero-inner { display: block; padding-block: 24px }
@@ -122,7 +122,7 @@ button.map-group:focus-visible, button.map-group:hover { border-color: #d44e24 }
 
 /* C. Actual transaction / sales period and disclosure timelines. */
 .chronology { display: grid; grid-template-columns: 207px minmax(0,1fr); gap: 32px; align-items: start; --track: clamp(128px,14vw,196px) }
-.chronology > aside { position: sticky; top: 16px; background: white; border: 1px solid var(--edge); border-radius: var(--ui-radius); overflow: clip }
+.chronology > aside { position: sticky; top: calc(var(--header-h, 74px) + 16px); background: white; border: 1px solid var(--edge); border-radius: var(--ui-radius); overflow: clip }
 .chron-overview { display: grid; gap: 5px; background: #20372f; color: #fff; padding: 18px 16px }
 .chron-overview span, .chron-years button, .chron-tools, .chron-block h3, .chron-name, .chron-mid, .chron-sub, .chron-sub a { display: flex; align-items: center }
 .chron-overview span { gap: 8px; font-size: 1rem }

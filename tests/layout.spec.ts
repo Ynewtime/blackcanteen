@@ -115,3 +115,12 @@ test('layout does not overflow at mobile, tablet and desktop breakpoints', async
   await page.getByRole('button', { name: /我的黑名单/ }).click()
   await widthsCheck('list', [320, 350, 390, 490, 700, 875, 900, 1200])
 })
+
+test('global chrome removes decorative heading dots and keeps masthead opaque', async ({ page }) => {
+  for (const hash of ['/#/', '/#/downstream', '/#/map', '/#/events', '/#/list']) {
+    await page.goto(hash)
+    await expect(page.locator('.period')).toHaveCount(0)
+    const mastBg = await page.locator('.masthead').evaluate(el => getComputedStyle(el).backgroundColor)
+    expect(mastBg, hash).toMatch(/^rgb\(\d+,\s*\d+,\s*\d+\)$/)
+  }
+})
