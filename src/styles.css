@@ -167,9 +167,9 @@ input::placeholder, textarea::placeholder { color: #75766f; opacity: 1 }
 }
 .card-top { display: flex; align-items: center; gap: 12px; min-height: 54px }
 .food-art, .outlet-art, .manual-art { display: inline-grid; flex-shrink: 0; place-items: center; width: 53px; height: 53px; vertical-align: middle }
-.food-art { background-repeat: no-repeat; background-image: url('/food.webp'); mix-blend-mode: multiply }
-.food-art.is-produce { background-image: url('/produce.webp') }
-.food-art.is-fresh { background-image: url('/fresh.webp') }
+.food-art { background-repeat: no-repeat; background-image: url('../public/food.webp'); mix-blend-mode: multiply }
+.food-art.is-produce { background-image: url('../public/produce.webp') }
+.food-art.is-fresh { background-image: url('../public/fresh.webp') }
 .outlet-art, .manual-art { color: #97411c; border-radius: 14px; background: #f9eee3 }
 .manual-art { color: var(--muted); background: #f2f2ee }
 .identity { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 5px }

@@ -29,7 +29,7 @@ PARSER = hash_values(
 
 
 def load_catalog():
-    data = subprocess.check_output(["node", "scripts/data/audit.mjs", "--snapshot"], cwd=ROOT)
+    data = subprocess.check_output(["bun", "scripts/data/audit.ts", "--snapshot"], cwd=ROOT)
     return Catalog(json.loads(data))
 
 

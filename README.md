@@ -49,7 +49,7 @@
 - [GitHub Actions 每日巡检](https://github.com/Ynewtime/blackcanteen/actions/workflows/national.yml) 于每天北京时间 06:23 扫描全国 156 个官方监管栏目（含新接入的哈尔滨市、临沂市栏目）。
 - 满足高确定性门槛（`.gov.cn` 官方原文与附件、无更正/撤回/异议/公式冲突、主体与日期可核实、无个人隐私字段）的新增抽检不合格行会自动入库至 `src/data/national.json` 和 `src/data/assays.json`，并在记录上标注 **`reviewStatus: 'auto'`（「机采待核」）**。
 - 含扫描件、正文缺表、复检异议或主体歧义的行不会自动入库，继续保留在待人工排查队列。
-- 自动入库通过全部单元测试、`data:audit` 与生产构建校验后自动提交到 `main` 并触发 [GitHub Pages 部署](https://github.com/Ynewtime/blackcanteen/actions/workflows/pages.yml)。人工或 AI 复核确认后，可执行 `npm run data:verify-auto` 将对应记录转为「已人工复核」并更新 `src/data/meta.json`。
+- 自动入库通过全部单元测试、`data:audit` 与生产构建校验后自动提交到 `main` 并触发 [GitHub Pages 部署](https://github.com/Ynewtime/blackcanteen/actions/workflows/pages.yml)。人工或 AI 复核确认后，可执行 `bun run data:verify-auto` 将对应记录转为「已人工复核」并更新 `src/data/meta.json`。
 
 截至 2026 年 12 月 23 日，共收录 2,498 份不合格样品（含 2,243 份已人工复核 + 255 份机采待核）及 38 起督办/涉案通报，涉及 1,951 个上游与涉案主体、2,260 个受检及关联商户，覆盖大陆 31 个省级行政区。资料选录不均，不能据此比较不同地区的风险。见[资料范围与地图口径](docs/national.md)。
 
@@ -77,40 +77,41 @@
 
 ## 本机开发
 
-使用 Node.js 22.18 或更新版本及 npm，在本目录运行以下命令。
+使用 [Bun](https://bun.sh) 1.3 或更新版本（本项目锁定 1.5.0），在本目录运行以下命令。
 
 ```sh
-npm ci
-npm run dev
+bun install
+bun run dev
 ```
 
-生产版是静态网页，使用 React、TypeScript 和 Vite。构建后可将整个 `dist/` 部署至站点根目录。在线版通过 URL 片段定位档案。抽检主页普通输入不更新地址，地图及下游页将筛选写入地址的片段，方便刷新、后退与分享。分享链接可包含查询词、地区、分类、排序和显示模式。链接和各项公开 CSV 均不包含个人黑名单和备注。另有不依赖服务器的单文件版。
+生产版是静态网页，使用 React、TypeScript 与 Bun 原生打包器（`Bun.build` + `Bun.serve`，零 Vite/Node 运行时依赖）。构建后可将整个 `dist/` 部署至站点根目录。在线版通过 URL 片段定位档案。抽检主页普通输入不更新地址，地图及下游页将筛选写入地址的片段，方便刷新、后退与分享。分享链接可包含查询词、地区、分类、排序和显示模式。链接和各项公开 CSV 均不包含个人黑名单和备注。另有不依赖服务器的单文件离线版 `dist/blackcanteen.html`。
 
 ```sh
-npm run verify
-npm run data:audit -- --csv
-npm run data:export -- var/exports-2026-12-18
-npm run preview
+bun run verify
+bun run data:audit -- --csv
+bun run data:export -- var/exports-2026-12-23
+bun run preview
 ```
 
 如需采集新资料，请另装 uv、Python 和 curl，按[刷新手册](docs/refresh.md)检查栏目、复检结果和证据。只开发网页不需要这些采集依赖。
 
 ```sh
-npm run data:test
-npm run data:refresh
+bun run data:test
+bun run data:refresh
 ```
 
 ## 验证
 
-端到端测试读取最新构建，先执行 `npm run build`，并保持本地端口 5184 空闲。两种浏览器测试分开运行。
+端到端测试读取最新构建，先执行 `bun run build`，并保持本地端口 5184 空闲。两种浏览器测试分开运行。
 
 ```sh
-npx playwright install chromium webkit
-npm run test:e2e
-PW_WEBKIT=1 npm run test:e2e
+bunx playwright install chromium webkit
+bun test
+bun run test:e2e
+PW_WEBKIT=1 bun run test:e2e
 ```
 
-测试覆盖全国新收录样品、地图下钻、框选、图层和导出、正反向查询、多段路径、年份切换、跨标签页同步、批量选择和撤销、导入导出、离线重载、不同屏宽以及 axe 无障碍扫描。可另外运行 `npm run check:links` 用 curl 检查抽检档案、供货记录与逐家核查引用的来源链接和 PDF 类型。这一步需要联网，响应成功仍须人工核对正文与批次。
+测试覆盖全国新收录样品、地图下钻、框选、图层和导出、正反向查询、多段路径、年份切换、跨标签页同步、批量选择和撤销、导入导出、离线重载、不同屏宽以及 axe 无障碍扫描。可另外运行 `bun run check:links` 用 curl 检查抽检档案、供货记录与逐家核查引用的来源链接和 PDF 类型。这一步需要联网，响应成功仍须人工核对正文与批次。
 
 ## 维护公开记录
 
@@ -123,6 +124,6 @@ PW_WEBKIT=1 npm run test:e2e
 5. 下游名单单独维护[核查说明](src/data/downstream/reviews.ts)及[供货记录](src/data/downstream/index.ts)。上游有抽检档案但未核实具体买家的，保留查证说明，不能补造供货关系。对照同一来源中的受检单位和经手方后，才可用 `sample` 指向具体样品。更新时按[时间与来源规则](docs/downstream.md)核对。
 6. 旧版源选录由 [legacy.ts](src/data/legacy.ts) 统一筛选。新收录记录维护 [national.json](src/data/national.json)，按 [national.ts](src/data/national.ts) 原样映射到抽检、下游和地图。在[目录入口](src/data/index.ts)复核 `reviewedOn`，运行测试、构建和链接检查。核对具体页面与 [检索及关联规则](src/catalog.ts) 的结果。
 
-[公开目录](src/data/index.ts) 只保留有明确对应不合格样品的通报。构建时 [Vite](vite.config.ts) 将筛选后的历史数据及全国补录写入在线和离线版，旧条目保留 ID 以兼容个人清单。
+构建时 [scripts/build.ts](scripts/build.ts) 通过 `Bun.build` 插件将筛选后的公开目录及全国补录写入在线与离线版，旧条目保留 ID 以兼容个人清单。
 
 [插画资源与生成提示词](docs/illustrations.md)

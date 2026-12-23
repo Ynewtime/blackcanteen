@@ -63,10 +63,9 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          node-version-file: .nvmrc
-          package-manager-cache: false
+          bun-version-file: .bun-version
 
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
@@ -75,7 +74,7 @@ jobs:
 
       - name: 在 Ubuntu 读取有互补效果的栏目
         id: assist
-        run: npm run data:national -- --offer --days "$DAYS" --pages "$PAGES" --limit "$LIMIT"
+        run: bun run data:national -- --offer --days "$DAYS" --pages "$PAGES" --limit "$LIMIT"
 
   backup:
     needs: assist
@@ -103,10 +102,9 @@ jobs:
         with:
           persist-credentials: true
 
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          node-version-file: .nvmrc
-          package-manager-cache: false
+          bun-version-file: .bun-version
 
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
@@ -114,7 +112,7 @@ jobs:
           enable-cache: false
 
       - name: 按锁文件安装并测试采集器
-        run: npm run data:test
+        run: bun run data:test
 
       - name: 读取上次成功运行的公开索引
         env:
@@ -142,15 +140,15 @@ jobs:
           if [[ -f "$RUNNER_TEMP/prior/coverage.json" ]]; then
             args+=(--baseline "$RUNNER_TEMP/prior/coverage.json")
           fi
-          npm run data:national -- --days "$DAYS" --pages "$PAGES" --limit "$LIMIT" --auto-ingest "${args[@]}"
+          bun run data:national -- --days "$DAYS" --pages "$PAGES" --limit "$LIMIT" --auto-ingest "${args[@]}"
 
       - name: 安装前端依赖并校验自动入库数据
         if: github.ref == 'refs/heads/main'
         run: |
-          npm ci
-          npm test
-          npm run data:audit
-          VITE_BASE=/blackcanteen/ npm run build
+          bun install --frozen-lockfile
+          bun test
+          bun run data:audit
+          BASE_URL=/blackcanteen/ bun run build
 
       - name: 提交自动同步结果到主分支
         id: commit
@@ -162,8 +160,8 @@ jobs:
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          day=$(node -e 'console.log(require("./src/data/meta.json").autoSyncedOn)')
-          added=$(node -e 'console.log(require("./src/data/meta.json").lastAddedCount || 0)')
+          day=$(bun -e 'console.log((await Bun.file("./src/data/meta.json").json()).autoSyncedOn)')
+          added=$(bun -e 'console.log((await Bun.file("./src/data/meta.json").json()).lastAddedCount || 0)')
           git add src/data/national.json src/data/assays.json src/data/meta.json
           git commit -m "自动同步全国食品抽检通报（${day}，新增 ${added} 条机采待核）"
           git pull --rebase origin main
@@ -174,7 +172,7 @@ jobs:
         if: always() && hashFiles('var/national/public/summary.md') != ''
         run: |
           cat var/national/public/summary.md >> "$GITHUB_STEP_SUMMARY"
-          node -e 'const c = require("./var/national/public/coverage.json").counts
+          bun -e 'const c = (await Bun.file("./var/national/public/coverage.json").json()).counts
             if (c.supplement_errors) console.log("::warning::补充数据集需要复查，请查看运行摘要。")
             if (c.unmatched || c.reopened || c.corrections) console.log("::notice::未匹配 " + c.unmatched + " 行，重核 " + c.reopened + " 行，更正或撤回线索 " + c.corrections + " 篇。")
             if (c.errors || c.skipped || c.stale) console.log("::warning::访问或解析异常 " + c.errors + " 项，达到上限未取 " + c.skipped + " 篇，可能过旧 " + c.stale + " 栏。详见运行摘要。")'

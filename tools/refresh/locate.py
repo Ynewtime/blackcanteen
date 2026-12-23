@@ -78,7 +78,7 @@ def main():
         runs = list(base.glob("*/run.json"))
         if not runs:
             parser.error(
-                "请先运行 npm run data:national" if args.national else "请先运行 npm run data:refresh"
+                "请先运行 bun run data:national" if args.national else "请先运行 bun run data:refresh"
             )
         path = (
             (base / args.target / "run.json").resolve()

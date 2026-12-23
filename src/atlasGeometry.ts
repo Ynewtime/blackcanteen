@@ -1,4 +1,5 @@
 import { keyOf, splitArea, type AreaGroup, type AtlasItem } from './atlas.ts'
+import { BASE_URL } from './env.ts'
 
 export type Feature = [code:string, label:string, x:number, y:number, path:string, area:string]
 export type Panel = {
@@ -14,7 +15,7 @@ function file(key:string):Promise<Bundle> {
   const work = (async()=>{
     const embedded = document.getElementById('atlas-'+key)
     if (embedded?.textContent) return JSON.parse(embedded.textContent) as Bundle
-    const data=await fetch(import.meta.env.BASE_URL + 'atlas/' + key + '.json')
+    const data=await fetch(BASE_URL + 'atlas/' + key + '.json')
     if (!data.ok) throw Error('地图 '+key+' 加载异常')
     return await data.json() as Bundle
   })()

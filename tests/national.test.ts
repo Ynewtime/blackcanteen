@@ -1,4 +1,4 @@
-import test from 'node:test'
+import { test } from 'bun:test'
 import assert from 'node:assert/strict'
 import { additionalSuppliers, additionalSupplies } from '../src/data/national.ts'
 import { catalogDate, suppliers } from '../src/data/index.ts'
@@ -206,16 +206,15 @@ test('disclosure windows and dated transactions are independent, including confl
 })
 
 test('every pictured location resolves through its own hierarchy, with explicit exceptions for development zones',async()=>{
-  const {readFileSync}=await import('node:fs')
   type Bundle=Record<string,import('../src/atlasGeometry.ts').Panel>
   const files=new Map<string,Bundle>()
-  const load=(code:string)=>{
-    if(!files.has(code)) files.set(code,JSON.parse(readFileSync(new URL('../public/atlas/'+code+'.json',import.meta.url),'utf8')))
+  const load=async(code:string)=>{
+    if(!files.has(code)) files.set(code,await Bun.file(new URL('../public/atlas/'+code+'.json',import.meta.url)).json())
     return files.get(code)!
   }
   const missing=new Set<string>()
   for(const r of all) for(const {path} of r.points) {
-    let panel=load('cn')['100000']
+    let panel=(await load('cn'))['100000']
     let detail:Bundle={}
     for(const [i,name] of path.entries()){
       const shape=panel?.regions.find(t=>t[5]===name)
@@ -223,7 +222,7 @@ test('every pictured location resolves through its own hierarchy, with explicit 
       const [code,,x,y,d]=shape
       assert.ok(d.startsWith('M') && !/NaN|Infinity/.test(d),path.join('/'))
       assert.ok(Number.isFinite(x)&&Number.isFinite(y)&&x>=0&&y>=0&&x<=panel.w&&y<=panel.h)
-      if(!i) detail=load(code.slice(0,2))
+      if(!i) detail=await load(code.slice(0,2))
       panel=detail[code]
     }
   }

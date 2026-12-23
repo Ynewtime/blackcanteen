@@ -105,7 +105,7 @@ func scan(_ sha: String) throws {
 }
 
 let args = CommandLine.arguments.dropFirst(useNational ? 2 : 1)
-guard (1...128).contains(args.count) else { stopScan("请使用 npm run data:locate 指定报告目录或附件摘要。") }
+guard (1...128).contains(args.count) else { stopScan("请使用 bun run data:locate 指定报告目录或附件摘要。") }
 try FileManager.default.createDirectory(at: result, withIntermediateDirectories: true)
 var failed = 0
 for (ordinal, sha) in args.enumerated() {

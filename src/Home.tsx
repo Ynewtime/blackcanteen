@@ -1,4 +1,5 @@
 import { isAutoLink, isCaseEvent, isSampleLink, noticeRole, type Incident, type Link, type Supplier } from './data/schema.ts'
+import traceWebp from '../public/trace.webp'
 import { autoSyncedOn, reviewedOn, syncMeta } from './data/index.ts'
 import { useWindow } from './useWindow.tsx'
 import { TraceViews, TraceSwitch } from './TraceViews.tsx'
@@ -308,7 +309,7 @@ export function Home() {
               onClick={() => { userTab.current = false; setFilters(initialFilters); changeSearch(q); jump() }}>{q}</button>)}
           </div>
         </div>
-        <img className="hero-art" src={import.meta.env.BASE_URL + 'trace.webp'} alt="" width="1440" height="553" />
+        <img className="hero-art" src={traceWebp} alt="" width="1440" height="553" />
       </div>
       {!visual && <div className="freshness-strip">
         <div className="container freshness-inner">

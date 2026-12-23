@@ -1,4 +1,4 @@
-import test from 'node:test'
+import { test } from 'bun:test'
 import assert from 'node:assert/strict'
 import { catalogDate, intermediaries, retiredIds, suppliers } from '../src/data/index.ts'
 import { isAutoLink, isCaseEvent, isSampleLink } from '../src/data/schema.ts'

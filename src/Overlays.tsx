@@ -7,6 +7,7 @@ import { isSampleLink, type Link, type Subject, type Supplier } from './data/sch
 import { newEntry, type Entry } from './personal.ts'
 import { useApp, type Overlay } from './state.ts'
 import { atlasItems } from './atlas.ts'
+import { BASE_URL, IS_PROD } from './env.ts'
 import { csvText, downloadCsv } from './merchantCsv.ts'
 import { projectRows } from './health/exports.ts'
 import { assaysFor } from './health/assays.ts'
@@ -28,8 +29,8 @@ function About({grades}:{grades?:boolean}) {
   },[rows])
   const download=()=>downloadCsv(csvText(projectRows(rows)), '黑食堂-逐项检验结果与健康影响-'+catalogDate+'.csv')
   return <Modal className="data-notes" title="数据说明与同步状态" close={close} footer={<>
-    {import.meta.env.PROD && location.protocol !== 'file:' &&
-      <a className="secondary offline-button" href={import.meta.env.BASE_URL + 'blackcanteen.html'} download="黑食堂.html"><Download size={16} />下载离线版</a>}
+    {IS_PROD && location.protocol !== 'file:' &&
+      <a className="secondary offline-button" href={BASE_URL + 'blackcanteen.html'} download="黑食堂.html"><Download size={16} />下载离线版</a>}
     <button className="secondary" onClick={close}>知道了</button>
   </>}>
     <div className="about-intro">

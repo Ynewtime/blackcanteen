@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import test from 'node:test'
+import { test } from 'bun:test'
 import { isAutoLink, isCaseEvent, isSampleLink, noticeRole } from '../src/data/schema.ts'
 import { suppliers } from '../src/data/index.ts'
 import { supplies } from '../src/data/downstream/index.ts'

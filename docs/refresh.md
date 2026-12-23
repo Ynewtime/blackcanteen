@@ -4,11 +4,11 @@
 
 ## 全国采集与自动入库
 
-[GitHub Actions](https://github.com/Ynewtime/blackcanteen/actions/workflows/national.yml) 在默认分支 `main` 上按北京时间每天 06:23 核对最近 15 天的通报，每栏最多 2 页和 24 篇，并对高确定性不合格行执行 `--auto-ingest` 自动入库；在通过 `npm test`、`npm run data:audit` 和生产构建门禁后自动提交变更并触发 `pages.yml` 重新部署 GitHub Pages。本机也可执行 `npm run data:ingest` 单独入库或 `npm run data:verify-auto -- --all` 将已复核记录晋升为人工已核。运行摘要会列出省级行政区、已读栏目和公告数、访问异常、过旧栏目和达到上限未读的篇数。这里按发布机关统计，与抽检样品所在地是两种口径。读到一个市县的栏目不能说明全省的公告均已覆盖。
+[GitHub Actions](https://github.com/Ynewtime/blackcanteen/actions/workflows/national.yml) 在默认分支 `main` 上按北京时间每天 06:23 核对最近 15 天的通报，每栏最多 2 页和 24 篇，并对高确定性不合格行执行 `--auto-ingest` 自动入库；在通过 `bun test`、`bun run data:audit` 和生产构建门禁后自动提交变更并触发 `pages.yml` 重新部署 GitHub Pages。本机也可执行 `bun run data:ingest` 单独入库或 `bun run data:verify-auto -- --all` 将已复核记录晋升为人工已核。运行摘要会列出省级行政区、已读栏目和公告数、访问异常、过旧栏目和达到上限未读的篇数。这里按发布机关统计，与抽检样品所在地是两种口径。读到一个市县的栏目不能说明全省的公告均已覆盖。
 
 1. 查看[定时运行记录](https://github.com/Ynewtime/blackcanteen/actions/workflows/national.yml?query=event%3Aschedule)。如需立即核对，在 Actions 的「全国食品抽检通报核对」页面中选择 Run workflow 和 `main`。手动运行可选 7、15、30 或 60 天。默认使用 macOS 主任务和两种 Ubuntu 托管环境。手动选择 Ubuntu 时仅使用一台 Ubuntu x64，便于单独对照。
-2. 在仓库根目录执行 `npm run data:gaps`。这一步需要已登录的 [GitHub CLI](https://cli.github.com/)，会下载本仓库主分支最近一次成功的全国报告，核对工作流、分支、压缩包 SHA-256 和栏目编号，仅补查未读到或有异常的栏目。用 `npm run data:gaps -- 50289803126` 可指定运行编号。补查前后按栏目去重的结果保存在 `var/national/gap-report/combined.md`。
-3. 需要完整明细时，执行 `npm run data:national -- --from-actions`，按同一时间范围和全部栏目在本机重新采集。也可以从运行页下载 `public-coverage` 并解压，执行 `npm run data:national -- --replay /路径/coverage.json`。加 `--gaps` 只做补查。请求目标取自本地清单。两次采集可能因网络或网站更新而不同。
+2. 在仓库根目录执行 `bun run data:gaps`。这一步需要已登录的 [GitHub CLI](https://cli.github.com/)，会下载本仓库主分支最近一次成功的全国报告，核对工作流、分支、压缩包 SHA-256 和栏目编号，仅补查未读到或有异常的栏目。用 `bun run data:gaps -- 50289803126` 可指定运行编号。补查前后按栏目去重的结果保存在 `var/national/gap-report/combined.md`。
+3. 需要完整明细时，执行 `bun run data:national -- --from-actions`，按同一时间范围和全部栏目在本机重新采集。也可以从运行页下载 `public-coverage` 并解压，执行 `bun run data:national -- --replay /路径/coverage.json`。加 `--gaps` 只做补查。请求目标取自本地清单。两次采集可能因网络或网站更新而不同。
 4. 打开输出的 `var/national/runs/<本次目录>/00-本地复核.html`。旧复核的正文摘要、附件摘要、表内行和序号都吻合时归入「已复核」。替换附件、改正文、身份冲突等会触发重核。原公告之外的新处置通报需另行核对。
 
 ### GitHub 如何补查
@@ -29,7 +29,7 @@
 
 ### 在本机按需复查
 
-运行 `npm run data:national` 可在本机直接采集。用 `--feed sz --feed sz-disposal` 限定栏目。用 `--offline` 回放已存本地快照。按域名分队列，最多同时读取 8 个站点。公开版统计在 `var/national/public/` 下。完全未读到目录，或选中公告却因失败全未读到时返回 2。局部异常会在报告中标明，使用 `--strict` 可令范围缺口返回 3。
+运行 `bun run data:national` 可在本机直接采集。用 `--feed sz --feed sz-disposal` 限定栏目。用 `--offline` 回放已存本地快照。按域名分队列，最多同时读取 8 个站点。公开版统计在 `var/national/public/` 下。完全未读到目录，或选中公告却因失败全未读到时返回 2。局部异常会在报告中标明，使用 `--strict` 可令范围缺口返回 3。
 
 使用 `--feed` 限定栏目会输出到 `partial-report/`，全量离线回放到 `offline-report/`，`--replay` 到 `replay-report/`。补查、回放均保留全量联网索引。栏目首次访问已经按站点间隔发起请求，遇到暂时性网络超时、解析故障或常见服务端错误，整轮结束再补查。一个域名的首个补查目录仍然失败时不再逐个重试，明确拒绝访问及证书校验错误不进入补查。可用 `--no-retry` 关闭第二轮。
 
@@ -37,30 +37,30 @@
 
 [实测覆盖](coverage.md)分开列出 GitHub 和本机的结果。公开报告保留 30 天，只有 `summary.md`、`feeds.csv` 和 `coverage.json`。以网址和内容的 SHA-256 对照上轮索引，不同时间窗口、网络或页面变化都会影响新见数量。首次运行或上次报告不可用时重新建立基准。工作流只读代码和上次运行结果，不使用网站发布凭据，原件、错误正文、候选行和本地审核页均不上传。
 
-从 GitHub 下载的索引仅存放在本机 `var/national/github/` 下。使用 `npm run data:gaps -- --offline` 从本机最近缓存的运行编号和原件回放。若需要比对早先的报告，在编号后加 `--offline`。缓存缺失会提示补查，不能据此断定该地区没有通报。
+从 GitHub 下载的索引仅存放在本机 `var/national/github/` 下。使用 `bun run data:gaps -- --offline` 从本机最近缓存的运行编号和原件回放。若需要比对早先的报告，在编号后加 `--offline`。缓存缺失会提示补查，不能据此断定该地区没有通报。
 
 ## 开始
 
-在项目根目录使用 Node.js 22.18 以上、npm、Python 3.11 以上、[uv](https://docs.astral.sh/uv/getting-started/installation/) 和支持响应头输出的 curl。首次安装依赖需要联网。采集依赖和网页构建相互独立。图片查页是可选的 macOS 功能。
+在项目根目录使用 Bun 1.3 以上、Python 3.11 以上、[uv](https://docs.astral.sh/uv/getting-started/installation/) 和支持响应头输出的 curl。首次安装依赖需要联网。采集依赖和网页构建相互独立。图片查页是可选的 macOS 功能。
 
 ```sh
-npm ci
-npm run data:test
-npm run data:refresh -- --list
-npm run data:refresh
+bun install --frozen-lockfile
+bun run data:test
+bun run data:refresh -- --list
+bun run data:refresh
 ```
 
 默认按北京时间，从库内核查日往前再看 14 天，截止到今天。每个栏目先看 1 页、最多 12 篇，优先更正、撤回类公告。路径日期只作线索。无日期、日期相互矛盾或晚于截止日的公告须核对。重复运行会生成独立目录。
 
 | 常用操作 | 命令 |
 | --- | --- |
-| 只查两个栏目 | `npm run data:refresh -- --feed sn --feed sz` |
-| 限定时段并翻页 | `npm run data:refresh -- --feed fj --since 2026-10-01 --until 2026-12-18 --pages 3 --limit 36` |
-| 指定某篇原文，复查旧附件是否被替换 | `npm run data:refresh -- --url https://scjgj.fujian.gov.cn/zw/zfjd/ccjc/202502/t20250214_6714649.htm --fresh` |
-| 同时下载正文中的表格图片 | `npm run data:refresh -- --images` |
-| 重跑已缓存的网页和附件 | `npm run data:refresh -- --offline` |
-| 需要暴露目录缺口和人工附件时 | `npm run data:refresh -- --strict` |
-| 核对正式库中实测值与超限幅度 | `npm run data:audit -- --csv` |
+| 只查两个栏目 | `bun run data:refresh -- --feed sn --feed sz` |
+| 限定时段并翻页 | `bun run data:refresh -- --feed fj --since 2026-10-01 --until 2026-12-18 --pages 3 --limit 36` |
+| 指定某篇原文，复查旧附件是否被替换 | `bun run data:refresh -- --url https://scjgj.fujian.gov.cn/zw/zfjd/ccjc/202502/t20250214_6714649.htm --fresh` |
+| 同时下载正文中的表格图片 | `bun run data:refresh -- --images` |
+| 重跑已缓存的网页和附件 | `bun run data:refresh -- --offline` |
+| 需要暴露目录缺口和人工附件时 | `bun run data:refresh -- --strict` |
+| 核对正式库中实测值与超限幅度 | `bun run data:audit -- --csv` |
 
 每次指定的 `--url` 必须是公开的 HTTPS 政府公告正文，可重复使用。指定原文与按栏目、日期搜集互斥。重跑历史范围要重复原来的栏目、时间和图片选项。`--offline` 使用本地缓存的最新版本，不回写比对基准。若要完全断网，先装好依赖并设置 `UV_OFFLINE=1`。若同一目录有多人维护，请错开联网采集。
 
@@ -68,7 +68,7 @@ npm run data:refresh
 
 打开新目录的 `00-本地复核.html`。默认优先列出更正、异议、检验文字差异和异常。展开条目可对照正式库旧字段与原表，查看公告和附件。上方可以切换分类、缩小范围和搜索，右上角能下载对应表格。优先列表的条目会与其他分类重叠。
 
-这份页面在本机读取，不会后台联网。点原文和附件才需要访问监管网站。不要把它当作已核的新增名单转发。`npm run data:locate` 会在对应运行目录更新该页面，补上待查页和 PDF 定位链接。页面只是生成物，审核笔记请单独保管。
+这份页面在本机读取，不会后台联网。点原文和附件才需要访问监管网站。不要把它当作已核的新增名单转发。`bun run data:locate` 会在对应运行目录更新该页面，补上待查页和 PDF 定位链接。页面只是生成物，审核笔记请单独保管。
 
 ## 复核表与原始出处
 
@@ -87,13 +87,13 @@ npm run data:refresh
 
 ### 扫描件
 
-用于全国采集时，先运行 `npm run data:national -- --images`，再运行 `npm run data:locate -- --national`。同一轮最多获取 100 张正文图片。可用已核对的本机附件快照回放，在前一条命令加 `--offline`。两种采集的快照位于各自目录。
+用于全国采集时，先运行 `bun run data:national -- --images`，再运行 `bun run data:locate -- --national`。同一轮最多获取 100 张正文图片。可用已核对的本机附件快照回放，在前一条命令加 `--offline`。两种采集的快照位于各自目录。
 
 在安装了 Swift 的 Mac 上，以下命令在本机调用 Vision。默认读取最近一次报告，也可在 `--` 后指定报告目录名或 04 表中的 64 位附件摘要。只有含图片的正文需要加 `--images`，单轮上限为 100 张。普通 PDF 和独立下载入口中的图片随公告获取。
 
 ```sh
-npm run data:refresh -- --images
-npm run data:locate
+bun run data:refresh -- --images
+bun run data:locate
 ```
 
 定位表优先列出含“异议”“复检”“撤销”“不合格”的页，另标识文字很少的页面。只存页码和数量，不保存识别文字。未命中不代表合格。快照缺失、不可读、超过大小或页数上限时，按原文手查。
@@ -119,7 +119,7 @@ npm run data:locate
 - 合格表和合格行跳过。即使是不合格表，也要有行内项目或明确的不合格结论。多份样本出现“未检出”时要看完整判定。隐藏表、未识别表头、图像和跨页表只能按原件补查。
 - “标称生产”“委托生产”“进货来源”“受检单位”“供货商”分别核对。仅有标称、同品牌、一般销售额或采购历史，不能据此断定某门店拿到了问题批次。供货时间不能用通报日替代。
 - 不公开不必要的个人信息。逐条确认受检主体、货品和具体批次，再维护[全国补录](../src/data/national.json)及其[字段定义](../src/data/national.ts)。[健康检验数据](../src/data/assays.json)按稳定样品键更新。明示、标准、单位、上下标、多份判定和复检按原文保留。参照[分级方法](health.md)，不能将超限倍数换算成伤害或自动提升等级。
-- 按[维护公开记录](../README.md#维护公开记录)更新引用、地区、角色与核查日期。先看数据差异再调整统计基线，执行 `npm run data:test`、`npm run data:audit -- --csv`、`npm run verify` 和浏览器测试。检查导出表与网站后另行发布。
+- 按[维护公开记录](../README.md#维护公开记录)更新引用、地区、角色与核查日期。先看数据差异再调整统计基线，执行 `bun run data:test`、`bun run data:audit -- --csv`、`bun run verify` 和浏览器测试。检查导出表与网站后另行发布。
 
 ## 覆盖与校验
 
@@ -127,7 +127,7 @@ npm run data:locate
 
 - 对 `data:refresh`，返回码 0 表示没有抓取或解析异常，仍可能需要人工复核。参数错误、请求或附件解析失败返回 2。加 `--strict` 时，有目录覆盖提示或需手查的附件也会返回 3。部分失败会保留其余已完成的报告。
 - `cache/` 记录 URL 索引和按内容 SHA256 命名的快照，支持条件请求。`tables/` 按内容、标题和解析器版本复用结果。`state.json` 记录上次成功见到的页面、文件和行摘要。首次见到只表示本机没有对应基准。源站格式变化也会触发变化提示。采集缓存、报告和工作底稿不进 Git，也不进入网页构建。
-- `npm run data:replay` 用本地已有的 Excel 附件回放[全国补录](national.md)的工作表和行号，未缓存附件单列。历史归档可用 `--archive 路径` 指明按 URL 的 SHA256 或其前 16 位命名的目录。回放只查商品、受检单位、日期、上游名称与角色、可读编号。它不验证化验数值或后续处置，不能代替查证。没有可核对文件、关键字段不一致时返回 2，`--strict` 对缺件、日期和编号提示也返回 3。
+- `bun run data:replay` 用本地已有的 Excel 附件回放[全国补录](national.md)的工作表和行号，未缓存附件单列。历史归档可用 `--archive 路径` 指明按 URL 的 SHA256 或其前 16 位命名的目录。回放只查商品、受检单位、日期、上游名称与角色、可读编号。它不验证化验数值或后续处置，不能代替查证。没有可核对文件、关键字段不一致时返回 2，`--strict` 对缺件、日期和编号提示也返回 3。
 - 2026-12-18 使用历史归档核对 568 份 Excel，匹配 1,875 行，含 395 行表列供货方和 1,480 行标称生产。8 个编号为公式，6 行日期口径需另核。回放不包含 109 条 PDF 行、123 条处置案例和早期样品。原件未随仓库分发，首次克隆只能重建正式库和运行合成数据测试。
 
 ## 后续定期更新

@@ -1,4 +1,4 @@
-import test from 'node:test'
+import { test } from 'bun:test'
 import assert from 'node:assert/strict'
 import { counts as snapshot } from './baseline.ts'
 import { index, searchCatalog } from '../src/catalog.ts'

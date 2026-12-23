@@ -20,7 +20,7 @@ export default defineConfig({
     { name: 'phone', use: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } },
   ],
   webServer: {
-    command: 'npm run preview -- --host 127.0.0.1 --port 5184 --strictPort',
+    command: 'bun run preview -- --host 127.0.0.1 --port 5184 --strictPort',
     url: 'http://127.0.0.1:5184',
     reuseExistingServer: false,
   },

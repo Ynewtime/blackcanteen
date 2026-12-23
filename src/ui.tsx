@@ -8,6 +8,7 @@ import { Apple, Candy, CupSoda, Package, Wine } from 'lucide-react'
 import { dotDate } from './catalog.ts'
 import type { Art, Source, Subject } from './data/schema.ts'
 import { useApp } from './state.ts'
+import markSvg from '../public/mark.svg'
 
 // Center of each food spot in the original 1254 × 1254 illustration, plus crop width.
 const foodSymbols = { produce:Apple, package:Package, wine:Wine, sweet:Candy, drink:CupSoda }
@@ -46,7 +47,7 @@ export function OutletArt() {
 export function Wordmark() {
   const { go } = useApp()
   return <button className="wordmark" onClick={() => go('home')} aria-label="黑食堂首页">
-    <img src={import.meta.env.BASE_URL + 'mark.svg'} width="43" height="42" alt="" />
+    <img src={markSvg} width="43" height="42" alt="" />
     <span>黑食堂</span>
   </button>
 }

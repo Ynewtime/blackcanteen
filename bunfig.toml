@@ -1,0 +1,3 @@
+[test]
+# Playwright browser specs (*.spec.ts) run via `bun run test:e2e`, not `bun test`.
+pathIgnorePatterns = ["**/*.spec.ts", "**/node_modules/**", "**/dist/**"]

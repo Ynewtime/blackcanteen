@@ -3,19 +3,20 @@
   "private": true,
   "type": "module",
   "version": "1.0.0",
+  "packageManager": "bun@1.5.0",
   "engines": {
-    "node": ">=22.18"
+    "bun": ">=1.3"
   },
   "scripts": {
-    "dev": "vite",
-    "build": "tsc --noEmit && vite build && node scripts/bundle-offline.mjs",
-    "preview": "vite preview",
-    "test": "node --test tests/*.test.ts",
+    "dev": "bun scripts/serve.ts --dev",
+    "build": "tsc --noEmit && bun scripts/build.ts",
+    "preview": "bun scripts/serve.ts --preview",
+    "test": "bun test tests/*.test.ts",
     "test:e2e": "playwright test",
-    "check:links": "node tests/check-links.mjs",
-    "data:audit": "node scripts/data/audit.mjs",
-    "data:export": "node scripts/export-release.mjs",
-    "verify": "npm test && npm run build",
+    "check:links": "bun tests/check-links.ts",
+    "data:audit": "bun scripts/data/audit.ts",
+    "data:export": "bun scripts/export-release.ts",
+    "verify": "bun run test && bun run build",
     "data:gaps": "uv run --locked --project tools/refresh tools/refresh/national.py --gaps --from-actions",
     "data:national": "uv run --locked --project tools/refresh tools/refresh/national.py",
     "data:ingest": "uv run --locked --project tools/refresh tools/refresh/auto_ingest.py ingest",
@@ -33,11 +34,9 @@
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
     "@playwright/test": "1.65.2",
-    "@types/node": "^24.0.0",
+    "@types/bun": "^1.3.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
-    "@vitejs/plugin-react": "6.3.1",
-    "typescript": "7.0.2",
-    "vite": "8.4.4"
+    "typescript": "7.0.2"
   }
 }

@@ -389,8 +389,8 @@ def markdown(public):
         "地区按发布机关归类。目录可读不代表全省覆盖，缺少记录不能推断没有新通报。"
         "候选只供核对，不计入正式库。公开报告不含候选行及其单位名称。",
         "",
-        "下载本次报告，在项目根目录执行 `npm run data:national -- --replay coverage.json` 可按相同范围重新采集。"
-        "加 `--gaps` 只补查未读到或有异常的栏目。已登录 GitHub CLI 时，`npm run data:gaps` 会读取最近一次成功的主分支报告并在本机补查。",
+        "下载本次报告，在项目根目录执行 `bun run data:national -- --replay coverage.json` 可按相同范围重新采集。"
+        "加 `--gaps` 只补查未读到或有异常的栏目。已登录 GitHub CLI 时，`bun run data:gaps` 会读取最近一次成功的主分支报告并在本机补查。",
         "",
     ]
     if c.get("assisted"):

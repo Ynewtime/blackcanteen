@@ -1,4 +1,4 @@
-import test from 'node:test'
+import { test } from 'bun:test'
 import assert from 'node:assert/strict'
 import { audit, snapshot } from '../scripts/data/snapshot.ts'
 import { reviewedOn, suppliers } from '../src/data/index.ts'
