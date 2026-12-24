@@ -333,3 +333,25 @@ test('desktop map and record card align bottoms cleanly and link unlinked case t
   expect(Math.abs(expanded.panelHeight-collapsed.panelHeight)).toBeLessThanOrEqual(2)
   await expect(box(page).getByRole('button',{name:/往来记录 \(4\)/})).toBeVisible()
 })
+
+test('map reset stays disabled at default view, fullscreen expands cleanly, and self-produced records deduplicate',async({page})=>{
+  await page.goto('/#/map?row=r-b9b43e5340bd')
+  await mapReady(page)
+  await expect(btn(page,'恢复地图视野')).toBeDisabled()
+  await expect(box(page).locator('.map-chain li')).toHaveCount(1)
+  await expect(box(page).locator('.map-chain')).toContainText('自产自制 · 本单位受检')
+
+  await btn(page,'放大地图').click()
+  await expect(btn(page,'恢复地图视野')).toBeEnabled()
+  await btn(page,'恢复地图视野').click()
+  await expect(btn(page,'恢复地图视野')).toBeDisabled()
+
+  await btn(page,'全屏查看地图').click()
+  await expect(page.locator('.map-panel.is-fullscreen')).toBeVisible()
+  const fullBox=await page.locator('.map-panel.is-fullscreen').boundingBox()
+  const vp=page.viewportSize()!
+  expect(Math.abs(fullBox!.width-vp.width)).toBeLessThanOrEqual(2)
+  expect(Math.abs(fullBox!.height-vp.height)).toBeLessThanOrEqual(2)
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.map-panel.is-fullscreen')).toHaveCount(0)
+})

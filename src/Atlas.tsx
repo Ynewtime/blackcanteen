@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 import { ChevronRight, MapPin, RotateCcw, X, Info, Layers, Share2 } from 'lucide-react'
 import { atlasItems, keyOf, layers, mapDefaults, mapHash, matchRows, orderRows, parseMap, projectRows,
   ranges, regionOptions, mapYears, threeYearsFrom, splitArea, type AtlasFilter, type AtlasItem } from './atlas.ts'
@@ -63,6 +63,8 @@ function Credits() {
 function Explorer({f}:{f:AtlasFilter}) {
   const {showMap,notify}=useApp()
   const wrap=useRef<HTMLDivElement>(null)
+  const [fullscreen,setFullscreen]=useState(false)
+  const toggleFullscreen=useCallback(()=>setFullscreen(v=>!v),[])
   const items=atlasItems()
   const data=useMemo(()=>matchRows(items,{q:f.q,category:f.category,range:f.range,year:f.year,grade:f.grade}),[items,f.q,f.category,f.range,f.year,f.grade])
   const {rows:local,counts,byArea,coarser}=useMemo(()=>projectRows(data,f),[data,f])
@@ -135,9 +137,10 @@ function Explorer({f}:{f:AtlasFilter}) {
       {(other || (both && !f.grade)) && <p className="map-warning">当前{other?'只显示':'包含'}未证实关联问题批次的普通往来。单凭企业交易或销售额，无法确认下游收到不合格商品。</p>}
       {found<0 && <p className="map-warning">所选记录不在当前范围内，{rows.length?'已显示首条。':'请调整筛选条件。'}</p>}
       <div className="map-layout" ref={wrap}>
-        <section className="map-panel" aria-label="按行政区浏览">
+        <section className={'map-panel'+(fullscreen?' is-fullscreen':'')} aria-label="按行政区浏览">
           <RegionBar data={data} f={f} change={change}/>
-          <AtlasCanvas area={f.area} key={f.area} layer={f.layer} chosen={chosen} groups={byArea} pick={f.pick} change={change}/>
+          <AtlasCanvas area={f.area} key={f.area} layer={f.layer} chosen={chosen} groups={byArea} pick={f.pick} change={change}
+            fullscreen={fullscreen} toggleFullscreen={toggleFullscreen}/>
           <footer className="map-legend">
             <div><span>记录少</span><i/><span>多</span></div>
             <span>行政区示意 · 非门店坐标</span>

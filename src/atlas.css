@@ -19,7 +19,7 @@
 .map-work { padding-bottom:45px }
 .atlas-actions { justify-content:space-between; gap:10px; padding-block:13px 12px }
 .atlas-layers { gap:5px }
-.atlas-layers button, .map-utilities button, .map-record>footer button, .brush-switch, .map-zoom button, .map-stepper button,
+.atlas-layers button, .map-utilities button, .map-record>footer button, .brush-switch, .map-zoom button, .map-expand, .map-stepper button,
 .map-chain button, .map-pagination button, .picked-areas button, .map-refs a { display:inline-flex; align-items:center; justify-content:center; gap:7px }
 .atlas-layers button { min-height:38px; padding:6px 12px; font-size:.905rem; font-weight:550; color:#555e57; border-radius:10px; white-space:nowrap; border:1px solid transparent }
 .atlas-layers small { color:var(--cool); font-size:.8125rem; font-weight:450; font-variant-numeric:tabular-nums }
@@ -75,11 +75,16 @@
 .geo-label.pinned { filter:drop-shadow(0 2px 3px #0c311d29) }
 .geo-label.subdued { opacity:.58 }
 .map-box { fill:#dd511923; stroke:#cf4011; stroke-dasharray:4 3; stroke-width:1.6; pointer-events:none }
-.map-zoom, .brush-switch { position:absolute; top:14px; border:1px solid #dce1d9; border-radius:9px; box-shadow:0 2px 5px #1d2a2012; background:#fff; color:#274239 }
-.map-zoom { right:14px; display:flex; flex-direction:column }
-.map-zoom button { width:34px; height:35px }
+.map-zoom, .map-expand, .brush-switch { border:1px solid #dce1d9; border-radius:9px; box-shadow:0 2px 5px #1d2a2012; background:#fff; color:#274239 }
+.map-controls { position:absolute; top:14px; right:14px; display:flex; flex-direction:column; gap:8px; z-index:2 }
+.map-zoom { display:flex; flex-direction:column; overflow:hidden }
+.map-zoom button, .map-expand { width:34px; height:35px }
 .map-zoom button+button { border-top:1px solid #e4e9e2 }
-.brush-switch { min-height:34px; padding-inline:11px; left:14px; font-size:.84rem; font-weight:550 }
+.map-expand[aria-pressed=true] { background:#22473c; border-color:#22473c; color:white }
+.brush-switch { position:absolute; top:14px; left:14px; min-height:34px; padding-inline:11px; font-size:.84rem; font-weight:550 }
+.map-panel.is-fullscreen { position:fixed; inset:0; z-index:60; border-radius:0; border:0; height:100dvh; max-height:none; box-shadow:none }
+.map-panel.is-fullscreen .atlas-stage { height:auto; min-height:0; flex:1 }
+html:has(.map-panel.is-fullscreen) { overflow:hidden }
 .brush-switch[aria-pressed=true] { background:#22473c; border-color:#22473c; color:white }
 .brush-help,.atlas-scale-note { position:absolute; pointer-events:none; background:#fff; border-radius:6px; padding:4px 9px; font-size:.78rem; color:var(--cool); left:11px; bottom:10px; max-width:calc(100% - 100px) }
 .brush-help { background:var(--pine); color:white }
@@ -100,16 +105,16 @@
 .map-record h2 svg { color:var(--pine) }
 .map-stepper { gap:6px; font-size:.82rem; color:var(--cool); font-variant-numeric:tabular-nums }
 .map-stepper button { border-radius:7px; height:32px; width:27px; color:#274539 }
-.record-body { flex:1; min-height:0; overflow-y:auto; padding:20px 22px; overflow-wrap:anywhere }
+.record-body { flex:1; min-height:0; overflow-y:auto; padding:16px 20px; overflow-wrap:anywhere; scrollbar-width:thin; scrollbar-color:#d2d7cf transparent }
 .map-product { gap:14px }
 .map-product .food-art { width:56px; height:56px }
 .map-product h3 { font-size:1.16rem; line-height:1.4; font-weight:680 }
 .map-product p { color:#af3612; font-size:.9rem; font-weight:530; margin-top:3px }
 .map-product small, .map-chain small, .map-refs small, .map-columns small { display:block; color:var(--cool); font-size:.79rem; font-weight:400; line-height:1.55 }
 .map-product small { margin-top:5px }
-.map-chain { margin-block:21px 17px }
+.map-chain { margin-block:15px 13px }
 .map-chain li { position:relative; gap:11px; align-items:flex-start }
-.map-chain li:not(:last-child) { padding-bottom:16px }
+.map-chain li:not(:last-child) { padding-bottom:13px }
 .map-chain li:not(:last-child)::before { content:''; position:absolute; top:32px; bottom:0; left:16px; border-left:1.5px solid #b1c1b6 }
 .map-chain.indirect li:not(:last-child)::before { border-left-style:dashed }
 .map-chain li>div { border-radius:10px; width:33px; height:33px; display:grid; place-items:center; background:var(--soft); color:var(--type); flex-shrink:0 }
@@ -123,7 +128,7 @@
 .edge-caution,.map-outcome { display:flex; align-items:flex-start; gap:7px; background:#f1f5f1; color:#375a4e; border-radius:8px; padding:9px 11px; margin-top:10px }
 .edge-caution svg { margin-top:3px }
 .order-time { color:var(--cool); margin-top:10px }
-.map-refs { margin-top:16px; border-top:1px solid #e5eae3; padding-top:13px; color:var(--cool); font-size:.8rem }
+.map-refs { margin-top:13px; border-top:1px solid #e5eae3; padding-top:11px; color:var(--cool); font-size:.8rem }
 .map-refs>div { justify-content:space-between; gap:7px; flex-wrap:wrap }
 .map-refs a { color:#175744; font-weight:560; gap:5px }
 .map-refs>a { margin:5px 8px 0 0 }
@@ -163,7 +168,7 @@
 .map-pagination button { min-width:32px; min-height:34px; font-weight:550; color:var(--pine) }
 .map-pagination select { background:white; border:1px solid #d6dfd5; padding:5px 8px; border-radius:8px; margin:0 4px; cursor:pointer }
 @media (hover:hover) {
-  .atlas-layers button:hover,.map-zoom button:not(:disabled):hover,.map-stepper button:hover,.map-columns[aria-pressed=false]:hover { background:#f6f8f4 }
+  .atlas-layers button:hover,.map-zoom button:not(:disabled):hover,.map-expand:not([aria-pressed=true]):hover,.map-stepper button:hover,.map-columns[aria-pressed=false]:hover { background:#f6f8f4 }
   .map-regions button:not(:disabled):hover,.map-utilities button:hover,.map-record>footer button:hover,.map-refs a:hover,.map-chain button:hover { color:var(--high); text-decoration:underline; text-underline-offset:3px }
 }
 

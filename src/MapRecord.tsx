@@ -36,7 +36,12 @@ function Chain({row}:{row:AtlasItem}) {
   const handled=points.filter(p=>p.supply?.sample?.role==='handled')
   const shop=points.at(-1)!
   const received=orders.find(o=>o.sample?.role==='tested')
+  const selfSame = !!(s.selfProduced && l && !handled.length && !l.via?.length && s.fullName === l.target.fullName)
   const source=row.labelled ? noticeRole(s,l) : l && !orders.length ? '通报所列上游' : '涉案 / 上游主体'
+  if (selfSame) return <ol className="map-chain indirect">
+    <ChainNode point={shop} role="自产自制 · 本单位受检"
+      action={()=>open({side:'supplier',id:s.id,date:l?.eventDate ?? row.incident?.date,sample:tested && l ? sampleKey(l) : undefined})}/>
+  </ol>
   return <ol className={'map-chain'+(orders.length && !orders[0].sale?'':' indirect')}>
     {!s.retailOnly && <ChainNode point={points[0]} role={source} action={()=>open({side:'supplier',id:s.id,date:l?.eventDate ?? row.incident?.date,sample:tested && l ? sampleKey(l) : undefined})}/>}
     {handled.map(p=><ChainNode key={p.fullName} point={p} role={p.supply?.basis==='经销'?'经销企业':'该批经手方'}/>)}
@@ -70,7 +75,8 @@ export function MapRecord({rows,pos,choose,showAll}:{showAll?:(r:AtlasItem)=>voi
   const [first,...rest]=sources
   const directory=mapDirectory(row)
   const unlinkedCount = !directory && !s.retailOnly ? supplierRows(s.id, 'unlinked').length : 0
-  const edge = tested ? (s.retailOnly ? '通告未另列标称上游，仅定位至受检单位所在行政区。' : labelled ? '同一抽检记录列出两方，未证实直接购销。' :
+  const selfSame = !!(s.selfProduced && l && !orders.length && !l.via?.length && s.fullName === l.target.fullName)
+  const edge = tested ? (s.retailOnly ? '通告未另列标称上游，仅定位至受检单位所在行政区。' : selfSame ? '经营单位自产自制并由本单位受检，无另列外部上游。' : labelled ? '同一抽检记录列出两方，未证实直接购销。' :
     orders.length ? '' : '仅记录同一份样品，未确认直接供货。')
     : l ? '涉案往来或关联披露，未证实该商户收到具体问题批次。'
     : incident && !orders.length ? '重大涉案督办主体，官方尚未分列具体下游流向。'

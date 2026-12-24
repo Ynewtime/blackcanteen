@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
-import { Factory, Store, Truck, Maximize, Minus, Plus, Scan, X, MapPin, ArrowRight, Link2 } from 'lucide-react'
+import { Factory, Store, Truck, Maximize2, Minimize2, Minus, Plus, RotateCcw, Scan, X, MapPin, ArrowRight, Link2 } from 'lucide-react'
 import { branch, type AreaGroup, type AtlasFilter, type AtlasItem } from './atlas.ts'
 import { clamp, contains, identity, labelPositions, levelFor, project, rectangle, routeGroups, shade,
   type Box, type Camera, type DrawPoint, type MapLevel, type XY } from './atlasGeometry.ts'
@@ -12,6 +12,7 @@ export const colors = {up:'#205442',buyer:'#275d88',store:'#c44317'}
 type Props = {
   area:string; pick:string[]; groups:Map<string,AreaGroup>; chosen?:AtlasItem
   layer:AtlasFilter['layer']; change:(patch:Partial<AtlasFilter>,push?:boolean)=>void
+  fullscreen:boolean; toggleFullscreen:()=>void
 }
 type Drag = { id:number; start:XY; camera:Camera; name?:string }
 type Hover = { name:string; x:number; y:number }
@@ -68,7 +69,7 @@ function Preview({group,row:r}:{group:AreaGroup;row:AtlasItem}) {
     {r.points.length > 1 && <span>{last.name}</span>}
   </>
 }
-function Canvas({pick,area,groups,chosen,geo,layer,change}:Props & {geo:MapLevel}) {
+function Canvas({pick,area,groups,chosen,geo,layer,change,fullscreen,toggleFullscreen}:Props & {geo:MapLevel}) {
   const { notify }=useApp()
   const root=useRef<HTMLDivElement>(null)
   const focused=useRef<SVGPathElement>(null)
@@ -82,6 +83,7 @@ function Canvas({pick,area,groups,chosen,geo,layer,change}:Props & {geo:MapLevel
   const {panel,focus}=geo
   const canPick = !focus && geo.parent===area && [...groups.values()].some(g=>g.items.length && panel.regions.some(f=>f[5]===g.name))
   const canPan=camera.zoom>1 || !!focusBox
+  const cameraMoved = camera.zoom > 1 || Math.abs(camera.x) > 0.5 || Math.abs(camera.y) > 0.5
   const compact=view.w<580
   useLayoutEffect(()=>{
     const el=root.current!
@@ -104,11 +106,13 @@ function Canvas({pick,area,groups,chosen,geo,layer,change}:Props & {geo:MapLevel
   },[selection,geo])
   useEffect(()=>{
     function escape(e:KeyboardEvent) {
-      if (e.key==='Escape') { select(false);setBox(undefined);drag.current=undefined;setHover(undefined) }
+      if (e.key!=='Escape') return
+      if (boxMode || box || drag.current) { select(false);setBox(undefined);drag.current=undefined;setHover(undefined) }
+      else if (fullscreen) toggleFullscreen()
     }
     document.addEventListener('keydown',escape)
     return ()=>document.removeEventListener('keydown',escape)
-  },[])
+  },[boxMode,box,fullscreen,toggleFullscreen])
   const {transform,points}=useMemo(()=>project(view,geo,camera,focusBox),[view,geo,camera,focusBox])
   const activeGroups = useMemo(()=>focus || geo.approximate ? new Map<string,AreaGroup>() : groups,[groups,geo,focus])
   const hovered=hover && (!pick.length || pick.includes(hover.name)) ? activeGroups.get(hover.name) : undefined
@@ -121,7 +125,7 @@ function Canvas({pick,area,groups,chosen,geo,layer,change}:Props & {geo:MapLevel
   const insetHeight=compact?66:95
   const south=panel.south
   const inset={x:view.w-insetWidth-11,y:view.h-insetHeight-10,w:insetWidth,h:insetHeight}
-  const avoid=[{x:view.w-52,y:8,w:48,h:122},{x:8,y:8,w:85,h:37}]
+  const avoid=[{x:view.w-52,y:8,w:48,h:168},{x:8,y:8,w:85,h:37}]
   if (south) avoid.push(inset)
   const labels=labelPositions(points,view,activeGroups,route,avoid,pick,focus)
   const inside=new Set(labels.filter(p=>Math.hypot(p.rect.x+p.rect.w/2-p.x,p.rect.y+p.rect.h/2-p.y)<15).map(p=>p.name))
@@ -238,10 +242,16 @@ function Canvas({pick,area,groups,chosen,geo,layer,change}:Props & {geo:MapLevel
     </svg>
     {canPick && <button className="brush-switch" aria-pressed={boxMode} onClick={()=>{setHover(undefined);select(!boxMode)}}>
       {boxMode?<X size={15}/>:<Scan size={16}/>}{boxMode?'取消':'框选'}</button>}
-    <div className="map-zoom">
-      <button aria-label="放大地图" title="放大" disabled={camera.zoom>=6} onClick={()=>zoom(1.48)}><Plus size={18}/></button>
-      <button aria-label="缩小地图" title="缩小" disabled={camera.zoom<=1} onClick={()=>zoom(1/1.48)}><Minus size={18}/></button>
-      <button aria-label="恢复地图视野" title="恢复视野" onClick={()=>setCamera(identity)}><Maximize size={15}/></button>
+    <div className="map-controls">
+      <div className="map-zoom">
+        <button aria-label="放大地图" title="放大" disabled={camera.zoom>=6} onClick={()=>zoom(1.48)}><Plus size={18}/></button>
+        <button aria-label="缩小地图" title="缩小" disabled={camera.zoom<=1} onClick={()=>zoom(1/1.48)}><Minus size={18}/></button>
+        <button aria-label="恢复地图视野" title="恢复默认视野" disabled={!cameraMoved} onClick={()=>setCamera(identity)}><RotateCcw size={15}/></button>
+      </div>
+      <button className="map-expand" aria-label={fullscreen?'退出全屏':'全屏查看地图'} aria-pressed={fullscreen}
+        title={fullscreen?'退出全屏 (Esc)':'全屏查看地图'} onClick={toggleFullscreen}>
+        {fullscreen?<Minimize2 size={15}/>:<Maximize2 size={15}/>}
+      </button>
     </div>
     {boxMode && <span className="brush-help" role="status">拖动框选地区中心点</span>}
     {hover && hovered && preview && !boxMode ? <div className="map-preview" style={{
