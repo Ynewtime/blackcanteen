@@ -612,3 +612,102 @@ test('offline standalone dist/blackcanteen.html loads map, search, detail, and b
   await expect(page.getByRole('button', { name: /我的黑名单 1 项/ })).toBeVisible()
   expect(sent).toEqual([])
 })
+
+test('About dialog disclosures default collapsed and non-drillable regions avoid empty ghost sub-maps', async ({
+  page,
+}, testInfo) => {
+  // 1. About dialog: methodology, grade guide, and map notes all start collapsed
+  await page.goto('/')
+  await waitForWorkspace(page)
+  await page.getByRole('button', { name: '数据说明' }).click()
+  const modal = page.locator('.geist-modal')
+  await expect(modal).toBeVisible()
+
+  const gradeTrigger = modal.getByRole('button', { name: '健康影响等级怎么分？' })
+  const methodTrigger = modal.getByRole('button', { name: '数据口径、分层风险与每日同步机制' })
+  const mapTrigger = modal.getByRole('button', { name: '地图边界、隐私与离线使用说明' })
+  await expect(gradeTrigger).toHaveAttribute('aria-expanded', 'false')
+  await expect(methodTrigger).toHaveAttribute('aria-expanded', 'false')
+  await expect(mapTrigger).toHaveAttribute('aria-expanded', 'false')
+
+  await methodTrigger.click()
+  await expect(methodTrigger).toHaveAttribute('aria-expanded', 'true')
+  await expect(modal).toContainText('每日自动同步与待人工复核')
+  await page.keyboard.press('Escape')
+  await expect(modal).toBeHidden()
+
+  // 2. On Shandong + 福润: Linyi has no finer sub-area data, Rizhao drills into Juxian
+  await page.goto('/' + mapHash({ area: '山东', q: '福润' }))
+  await waitForWorkspace(page)
+  await expect(tableRows(page)).toHaveCount(3)
+
+  const linyiLabel = marker(page, '临沂')
+  const rizhaoLabel = marker(page, '日照')
+  await expect(linyiLabel).toBeVisible()
+  await expect(rizhaoLabel).toBeVisible()
+
+  const linyiBox = (await linyiLabel.boundingBox())!
+  const linyiCenter = { x: linyiBox.x + linyiBox.width / 2, y: linyiBox.y + linyiBox.height / 2 }
+
+  if (testInfo.project.name === 'desktop') {
+    await page.mouse.move(linyiCenter.x, linyiCenter.y)
+    const hoverCard = page.locator('.map-hover-card')
+    await expect(hoverCard).toBeVisible()
+    await expect(hoverCard).toContainText('临沂')
+    await expect(hoverCard).toContainText('点击筛选该地区')
+    await expect(hoverCard).not.toContainText('点击下钻')
+    await expect(hoverCard.locator('.map-preview-product .geist-dot')).toHaveCount(0)
+    await expect(hoverCard.locator('.map-preview-route .geist-pill')).toHaveCount(1)
+  }
+
+  // Clicking Linyi keeps area=山东 and toggles pick=临沂 in place
+  await page.mouse.click(linyiCenter.x, linyiCenter.y)
+  await expect(tableRows(page)).toHaveCount(2)
+  await expect(page.getByRole('combobox', { name: '地图省级地区' })).toContainText('山东')
+  await expect(page.getByRole('combobox', { name: '地图城市' })).toContainText('全部城市')
+  await expect(page.locator('.map-polygons path[data-area="临沂"].selected')).toHaveCount(1)
+  await expect(page.locator('.map-polygons path[data-area="日照"]')).toBeAttached()
+  const pickedUrl = decodeURIComponent(page.url())
+  expect(pickedUrl).toContain('area=山东')
+  expect(pickedUrl).not.toContain('area=山东/临沂')
+  expect(pickedUrl).toContain('pick=临沂')
+
+  if (testInfo.project.name === 'desktop') {
+    const pickedBox = (await linyiLabel.boundingBox())!
+    await page.mouse.move(pickedBox.x + pickedBox.width / 2, pickedBox.y + pickedBox.height / 2)
+    await expect(page.locator('.map-hover-card')).toContainText('点击取消筛选')
+    await page.mouse.click(pickedBox.x + pickedBox.width / 2, pickedBox.y + pickedBox.height / 2)
+  } else {
+    await page.getByRole('button', { name: '清除框选' }).click()
+  }
+  await expect(tableRows(page)).toHaveCount(3)
+
+  // Rizhao has county-level Juxian data: hover shows 点击下钻 and click drills into 山东/日照
+  await expect(rizhaoLabel).toBeVisible()
+  const rzBox = (await rizhaoLabel.boundingBox())!
+  const rzCenter = { x: rzBox.x + rzBox.width / 2, y: rzBox.y + rzBox.height / 2 }
+  if (testInfo.project.name === 'desktop') {
+    await page.mouse.move(rzCenter.x, rzCenter.y)
+    const hoverCard = page.locator('.map-hover-card')
+    await expect(hoverCard).toBeVisible()
+    await expect(hoverCard).toContainText('日照')
+    await expect(hoverCard).toContainText('点击下钻')
+  }
+  await page.mouse.click(rzCenter.x, rzCenter.y)
+  await expect(page.getByRole('combobox', { name: '地图城市' })).toContainText('日照')
+  await expect(marker(page, '莒县')).toBeVisible()
+  await expect(tableRows(page)).toHaveCount(1)
+
+  // 3. Direct URL to #/map?area=山东/临沂&q=福润 stays on Shandong parent map focused & pinned on Linyi
+  await page.goto('/' + mapHash({ area: '山东/临沂', q: '福润' }))
+  await waitForWorkspace(page)
+  await expect(tableRows(page)).toHaveCount(2)
+  await expect(page.getByRole('combobox', { name: '地图省级地区' })).toContainText('山东')
+  await expect(page.getByRole('combobox', { name: '地图城市' })).toContainText('临沂')
+  await expect(page.getByRole('combobox', { name: '地图区县' })).toHaveCount(0)
+  await expect(page.locator('.map-polygons path[data-area="临沂"].selected')).toHaveCount(1)
+  await expect(page.locator('.map-polygons path[data-area="日照"]')).toBeAttached()
+  await expect(marker(page, '临沂')).toBeVisible()
+  await expect(marker(page, '临沂').locator('[data-role="store"]')).toBeVisible()
+  await expect(page.locator('.atlas-scale-note')).toContainText('临沂 · 2 条记录仅公开至市级，保留上级视图')
+})

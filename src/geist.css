@@ -2335,6 +2335,7 @@ button.icon-button:disabled {
   position: absolute;
   left: 10px;
   bottom: 10px;
+  max-width: calc(100% - 20px);
   padding: 3px 8px;
   border: 1px solid var(--border);
   border-radius: var(--radius-full);

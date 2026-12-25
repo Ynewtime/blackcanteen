@@ -537,7 +537,7 @@ function AboutDialog({ grades }: { grades?: boolean }) {
           </div>
         </Disclosure>
 
-        <Disclosure title="数据口径、分层风险与每日同步机制" defaultOpen={!grades}>
+        <Disclosure title="数据口径、分层风险与每日同步机制">
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8, lineHeight: 1.6 }}>
             <p>
               <strong>1. 抽检不合格样品</strong>：来自国家及地方市场监管部门公开发布的不合格抽检通告与核查处置原文，提供检验项目、实测值及健康影响科普。

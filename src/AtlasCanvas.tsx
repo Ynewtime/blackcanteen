@@ -14,7 +14,7 @@ import {
   Truck,
   X,
 } from 'lucide-react'
-import { branch, type AreaGroup, type AtlasFilter, type AtlasItem } from './atlas.ts'
+import { branch, inArea, splitArea, type AreaGroup, type AtlasFilter, type AtlasItem } from './atlas.ts'
 import {
   clamp,
   contains,
@@ -47,6 +47,7 @@ export type AtlasCanvasProps = {
   area: string
   pick: string[]
   groups: Map<string, AreaGroup>
+  rowCount: number
   chosen?: AtlasItem
   hoveredRow?: AtlasItem
   hoveredArea?: string
@@ -124,7 +125,26 @@ function LoadingMap({ failed, retry }: { failed: boolean; retry: () => void }) {
   )
 }
 
-function HoverCard({ group, row, canDrill }: { group: AreaGroup; row: AtlasItem; canDrill: boolean }) {
+function canDrillGroup(group: AreaGroup, area: string, layer: AtlasFilter['layer']): boolean {
+  const depth = splitArea(area).length
+  return group.items.some((r) =>
+    r.points.some(
+      (p) => (layer === 'any' || p.role === layer) && inArea(p.path, group.key) && p.path.length > depth + 1,
+    ),
+  )
+}
+
+function HoverCard({
+  group,
+  row,
+  canDrill,
+  picked,
+}: {
+  group: AreaGroup
+  row: AtlasItem
+  canDrill: boolean
+  picked: boolean
+}) {
   const tested = isSampleLink(row.link)
   const { up, down } = mapEndpoints(row)
   const selfSame = !!(row.supplier.selfProduced && up && down && up.name === down.name)
@@ -154,7 +174,6 @@ function HoverCard({ group, row, canDrill }: { group: AreaGroup; row: AtlasItem;
         <span className="tabular-nums">{group.items.length.toLocaleString('zh-CN')} 条</span>
       </div>
       <div className="map-preview-product">
-        <StatusDot tone={tone} variant="dot" />
         <span>{row.product}</span>
       </div>
       <div className="map-preview-route" style={{ flexWrap: 'wrap' }}>
@@ -182,7 +201,9 @@ function HoverCard({ group, row, canDrill }: { group: AreaGroup; row: AtlasItem;
           <span>{down.name}</span>
         ) : null}
       </div>
-      <div className="map-preview-cta">{canDrill ? '点击下钻' : '点击查看详情'}</div>
+      <div className="map-preview-cta">
+        {canDrill ? '点击下钻' : picked ? '点击取消筛选' : '点击筛选该地区'}
+      </div>
     </>
   )
 }
@@ -191,11 +212,16 @@ export function AtlasCanvas(props: AtlasCanvasProps) {
   const [geo, setGeo] = useState<MapLevel>()
   const [failed, setFailed] = useState(false)
   const [tries, retry] = useState(0)
+  const hasSubArea = useMemo(
+    () => [...props.groups.values()].some((g) => g.items.length > 0),
+    [props.groups],
+  )
+  const coarseOnly = Boolean(props.area) && props.rowCount > 0 && !hasSubArea
 
   useEffect(() => {
     let cancelled = false
     setFailed(false)
-    levelFor(props.area).then(
+    levelFor(props.area, { coarseOnly }).then(
       (data) => {
         if (!cancelled) setGeo(data)
       },
@@ -209,7 +235,7 @@ export function AtlasCanvas(props: AtlasCanvasProps) {
     return () => {
       cancelled = true
     }
-  }, [props.area, tries])
+  }, [props.area, coarseOnly, tries])
 
   if (failed || !geo) {
     return <LoadingMap failed={failed} retry={() => retry((n) => n + 1)} />
@@ -221,6 +247,7 @@ function Canvas({
   pick,
   area,
   groups,
+  rowCount,
   chosen,
   hoveredRow,
   onHoverArea,
@@ -321,11 +348,14 @@ function Canvas({
     [view, geo, camera, focusBox],
   )
   const activeGroups = useMemo(
-    () => (focus || geo.approximate ? new Map<string, AreaGroup>() : groups),
-    [groups, geo, focus],
+    () => (focus || geo.approximate || geo.parent !== area ? new Map<string, AreaGroup>() : groups),
+    [groups, geo, focus, area],
   )
-  const hoveredGroup =
-    hover && (!pick.length || pick.includes(hover.name)) ? activeGroups.get(hover.name) : undefined
+  const hoveredGroup = useMemo(() => {
+    if (!hover) return undefined
+    const group = activeGroups.get(hover.name)
+    return group?.items.length ? group : undefined
+  }, [hover, activeGroups])
   const preview =
     chosen && hoveredGroup?.items.includes(chosen) ? chosen : hoveredGroup?.items[0]
 
@@ -457,8 +487,18 @@ function Canvas({
       select(false)
       change({ pick: names }, true)
     } else if (d.name && range.w + range.h < 9) {
-      if (activeGroups.get(d.name)?.items.length) {
-        change({ area: branch(area, d.name), pick: [] }, true)
+      const group = activeGroups.get(d.name)
+      if (group?.items.length) {
+        if (canDrillGroup(group, area, layer)) {
+          change({ area: branch(area, d.name), pick: [] }, true)
+        } else {
+          change(
+            {
+              pick: pick.includes(d.name) ? pick.filter((x) => x !== d.name) : [d.name],
+            },
+            true,
+          )
+        }
       } else if (
         (focus === d.name || route.has(d.name)) &&
         activeRouteItem &&
@@ -518,7 +558,9 @@ function Canvas({
                   : dim
                     ? '#F4F4F5'
                     : isFocused && !n
-                      ? '#D4D4D8'
+                      ? rowCount > 0
+                        ? '#52525B'
+                        : '#D4D4D8'
                       : shade(n, peak)
               return (
                 <path
@@ -774,22 +816,31 @@ function Canvas({
                 8,
                 Math.max(8, view.w - tipWidth - 8),
               ),
-              top: clamp(hover.y - 56, 8, Math.max(8, view.h - 156)),
+              ...(hover.y > view.h / 2
+                ? { bottom: clamp(view.h - hover.y - 28, 8, Math.max(8, view.h - 180)) }
+                : { top: clamp(hover.y - 28, 8, Math.max(8, view.h - 180)) }),
             }}
           >
-            <HoverCard group={hoveredGroup} row={preview} canDrill={!focus && !geo.approximate} />
+            <HoverCard
+              group={hoveredGroup}
+              row={preview}
+              canDrill={!focus && !geo.approximate && canDrillGroup(hoveredGroup, area, layer)}
+              picked={pick.includes(hoveredGroup.name)}
+            />
           </div>
         ) : null}
 
-        {!boxMode && (geo.approximate || focus || !canPick || layer !== 'any') && (
+        {!boxMode && (geo.coarseOnly || geo.approximate || focus || !canPick || layer !== 'any') && (
           <div className="atlas-scale-note">
-            {geo.approximate
-              ? '未匹配到精确区界，保留上级示意'
-              : focus
-                ? '已聚焦至 ' + focus
-                : !canPick
-                  ? '当前条件下没有更细的地区记录'
-                  : '浅色区域可能含其他角色'}
+            {geo.coarseOnly && focus
+              ? `${focus} · ${rowCount.toLocaleString('zh-CN')} 条记录仅公开至${splitArea(area).length === 1 ? '省级' : '市级'}，保留上级视图`
+              : geo.approximate
+                ? '未匹配到精确区界，保留上级示意'
+                : focus
+                  ? '已聚焦至 ' + focus
+                  : !canPick
+                    ? '当前条件下没有更细的地区记录'
+                    : '浅色区域可能含其他角色'}
           </div>
         )}
       </div>

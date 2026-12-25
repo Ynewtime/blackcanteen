@@ -7,7 +7,7 @@ export type Panel = {
   regions:Feature[]; south?:[number,number,string]
 }
 type Bundle = Record<string,Panel>
-export type MapLevel = { panel:Panel; parent:string; focus?:string; approximate?:boolean }
+export type MapLevel = { panel:Panel; parent:string; focus?:string; approximate?:boolean; coarseOnly?:boolean }
 const pending = new Map<string,Promise<Bundle>>()
 function file(key:string):Promise<Bundle> {
   const cached=pending.get(key)
@@ -26,7 +26,7 @@ function file(key:string):Promise<Bundle> {
 
 // The country outline is sufficient for a first visit. A province and its
 // cities are fetched in a single additional request, including on a deep link.
-export async function levelFor(area:string):Promise<MapLevel> {
+export async function levelFor(area:string, options?:{ coarseOnly?:boolean }):Promise<MapLevel> {
   let panel=(await file('cn'))['100000']
   const parts=splitArea(area)
   let bundle:Bundle = {}
@@ -37,6 +37,9 @@ export async function levelFor(area:string):Promise<MapLevel> {
     if (i===0 && region[0]!=='710000') bundle=await file(region[0].slice(0,2))
     const child = bundle[region[0]]
     if (!child) return {panel,parent,focus:name,approximate:i+1<parts.length||!region[4]}
+    if (options?.coarseOnly && i===parts.length-1) {
+      return {panel,parent,focus:name,approximate:true,coarseOnly:true}
+    }
     panel=child
   }
   return {panel,parent:area}

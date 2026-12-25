@@ -191,6 +191,7 @@ export function MapPanel({
         area={filter.area}
         pick={filter.pick}
         groups={byArea}
+        rowCount={rows.length}
         chosen={chosen}
         hoveredRow={hoveredRow}
         hoveredArea={hoveredArea}
