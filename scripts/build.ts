@@ -117,10 +117,9 @@ for (const out of result.outputs) {
   if (!matched) throw new Error('Emitted asset not referenced in offline HTML: ' + rel)
 }
 
-const webpCount = (page.match(/data:image\/webp;base64,/g) || []).length
 const svgCount = (page.match(/data:image\/svg\+xml;base64,/g) || []).length
-if (webpCount < 4 || svgCount < 1) {
-  throw new Error(`Offline export missing embedded images (webp=${webpCount}, svg=${svgCount})`)
+if (svgCount < 1) {
+  throw new Error(`Offline export missing embedded SVG mark (svg=${svgCount})`)
 }
 if (/(?:src|href|url\()=["']?(?:\/[^"')]*)?(?:assets\/|chunk-)/i.test(page)) {
   throw new Error('Unbundled asset references found in offline export')

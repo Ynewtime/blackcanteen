@@ -70,10 +70,18 @@ export function project(view:Size,geo:MapLevel,camera:Camera,focus?:Box) {
     points:panel.regions.map(f=>({f,name:f[5],x:f[2]*k+dx,y:f[3]*k+dy}))}
 }
 export type DrawPoint = ReturnType<typeof project>['points'][number]
-export function shade(n:number,peak:number) {
-  if (!n) return '#dce1dd'
+export const shadeRamp = ['#F4F4F5', '#E4E4E7', '#D4D4D8', '#A1A1AA', '#52525B', '#18181B'] as const
+
+export function shade(n:number,max:number) {
+  if (n<=0) return '#F4F4F5'
+  const peak = Math.max(1,max)
   const weight = Math.log(1+n)/Math.log(1+peak)
-  return weight>.89 ? '#386957' : weight>.72 ? '#65947e' : weight>.50 ? '#97b9a5' : weight>.28 ? '#b8d2be' : '#dce9da'
+  return weight>.89 ? '#18181B' : weight>.72 ? '#52525B' : weight>.50 ? '#A1A1AA' : weight>.28 ? '#D4D4D8' : '#E4E4E7'
+}
+
+export function isDarkShade(n:number,max:number):boolean {
+  const fill = shade(n,max)
+  return fill === '#52525B' || fill === '#18181B'
 }
 export function routeGroups(item:AtlasItem | undefined,geo:MapLevel) {
   const names=new Map<string,Set<'up'|'buyer'|'store'>>()

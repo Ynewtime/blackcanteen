@@ -1,7 +1,7 @@
-import { isCaseEvent, isSampleLink, noticeRole, type Category, type Incident, type Link, type Supplier } from './data/schema.ts'
+import { isAutoLink, isCaseEvent, isSampleLink, noticeRole, type Category, type Incident, type Link, type Supplier } from './data/schema.ts'
 import { asGrade, type Grade } from './health/profiles.ts'
 import { matchesGrade } from './health/impact.ts'
-import { categories, edgeFields, incidentFor, normalized, searchTerms, type Edge } from './catalog.ts'
+import { categories, edgeFields, incidentFor, normalized, reviewFilters, searchTerms, type Edge, type ReviewFilter } from './catalog.ts'
 import { byName, placePath } from './regions.ts'
 import { locationTerms, separator } from './directoryRegions.ts'
 import {statusAt, type DirectoryFilter} from './downstream.ts'
@@ -27,9 +27,9 @@ export type AtlasItem = {
 }
 export type AtlasFilter = {
   q: string; year: string; grade: Grade|''; range: keyof typeof ranges; layer: keyof typeof layers; category: Category | ''
-  area: string; pick: string[]; row: string; sort: 'across' | 'latest' | 'earliest'
+  review: ReviewFilter; area: string; pick: string[]; row: string; sort: 'across' | 'latest' | 'earliest'
 }
-export const mapDefaults: AtlasFilter = {q:'',year:'',grade:'',range:'samples',layer:'any',category:'',area:'',pick:[],row:'',sort:'across'}
+export const mapDefaults: AtlasFilter = {q:'',year:'',grade:'',range:'samples',layer:'any',category:'',review:'',area:'',pick:[],row:'',sort:'across'}
 
 export const keyOf = (path:string[]) => path.join('/')
 export const splitArea = (key: string) => key ? key.split('/') : []
@@ -150,11 +150,13 @@ export const threeYearsFrom = (Number(catalogDate.slice(0,4))-3) + catalogDate.s
 const years = new Set(suppliers.flatMap(s=>s.events.map(e=>e.date.slice(0,4))))
 for (const order of supplies) years.add(order.refs[0].date.slice(0,4))
 export const mapYears = [...years].filter(y=>/^\d{4}$/.test(y)).sort().reverse()
-export function matchRows(records:AtlasItem[],{q,year,category,range,grade}:Pick<AtlasFilter,'q'|'year'|'category'|'range'>&{grade?:Grade|''}) {
+export function matchRows(records:AtlasItem[],{q,year,category,range,grade,review}:Pick<AtlasFilter,'q'|'year'|'category'|'range'>&{grade?:Grade|'';review?:ReviewFilter}) {
   const terms=q.trim().split(/\s+/).map(normalized).filter(Boolean)
   if (!terms.length && q.trim()) return []
   return records.filter(r=>(!year || (year==='3y' ? r.date>=threeYearsFrom && r.date<=catalogDate : r.date.slice(0,4)===year)) &&
-    matchScope(r,range) && matchesGrade(r.link,grade) && (!category || r.category===category) && terms.every(t=>r.terms.includes(t)))
+    matchScope(r,range) && matchesGrade(r.link,grade) &&
+    (!review || (review==='auto' ? isAutoLink(r.link) : !isAutoLink(r.link))) &&
+    (!category || r.category===category) && terms.every(t=>r.terms.includes(t)))
 }
 
 export type Counts = { any:number; up:number; buyer:number; store:number }
@@ -225,10 +227,10 @@ let known:Set<string>|undefined
 export function parseMap(hash='#/map'):AtlasFilter | undefined {
   if (hash!=='#/map' && !hash.startsWith('#/map?')) return
   const p=new URLSearchParams(hash.slice('#/map'.length))
-  const allowed=['q','year','area','layer','category','range','row','sort','grade']
+  const allowed=['q','year','area','layer','category','range','row','sort','grade','review']
   if ([...p.keys()].some(k=>k!=='pick' && (!allowed.includes(k) || p.getAll(k).length>1))) return
   const filter:AtlasFilter={...mapDefaults,pick:p.getAll('pick')}
-  for (const key of ['q','year','area','layer','category','range','row','sort','grade'] as const) {
+  for (const key of ['q','year','area','layer','category','range','row','sort','grade','review'] as const) {
     if (p.has(key)) Object.assign(filter,{[key]:p.get(key)})
   }
   known ??= areas()
@@ -236,6 +238,7 @@ export function parseMap(hash='#/map'):AtlasFilter | undefined {
     filter.pick.length!==new Set(filter.pick).size ||
     !['across','latest','earliest'].includes(filter.sort) || !Object.hasOwn(layers,filter.layer) || !Object.hasOwn(ranges,filter.range) ||
     (filter.grade && (!asGrade(filter.grade) || filter.range==='other')) ||
+    (filter.review && !reviewFilters.some(o=>o.value===filter.review)) ||
     (filter.category && !categories.includes(filter.category)) || (filter.area && !known.has(filter.area)) ||
     filter.pick.some(x=>!known!.has(branch(filter.area,x))) || (filter.row && !atlasItems().some(r=>r.id===filter.row))) return
   return filter
@@ -243,7 +246,7 @@ export function parseMap(hash='#/map'):AtlasFilter | undefined {
 export function mapHash(params:Partial<AtlasFilter>={}) {
   const f={...mapDefaults,...params}
   const p = new URLSearchParams()
-  for (const key of ['area','layer','range','category','grade','year','q','row','sort'] as const) {
+  for (const key of ['area','layer','range','category','grade','review','year','q','row','sort'] as const) {
     if (f[key]!==mapDefaults[key]) p.set(key,f[key])
   }
   for (const part of f.pick) p.append('pick',part)

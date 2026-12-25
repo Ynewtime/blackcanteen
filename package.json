@@ -27,6 +27,8 @@
     "data:replay": "uv run --locked --project tools/refresh tools/refresh/replay.py"
   },
   "dependencies": {
+    "@ui-sdk/core": "0.1.0-beta.26",
+    "@ui-sdk/react": "0.1.0-beta.26",
     "lucide-react": "1.93.0",
     "react": "19.3.1",
     "react-dom": "19.3.1"
