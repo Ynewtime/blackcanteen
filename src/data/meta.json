@@ -1,12 +1,12 @@
 {
   "reviewedOn": "2026-12-23",
-  "autoSyncedOn": "2026-12-25",
-  "autoSyncedAt": "2026-12-25T10:46:20+08:00",
+  "autoSyncedOn": "2026-12-26",
+  "autoSyncedAt": "2026-12-26T10:36:19+08:00",
   "autoCount": 256,
-  "pendingManualCount": 96,
-  "feedsRead": 89,
+  "pendingManualCount": 74,
+  "feedsRead": 79,
   "feedsTotal": 156,
-  "noticesRead": 108,
-  "lastAddedCount": 1,
-  "lastRunUrl": "https://github.com/Ynewtime/blackcanteen/actions/runs/51710998186"
+  "noticesRead": 80,
+  "lastAddedCount": 0,
+  "lastRunUrl": "https://github.com/Ynewtime/blackcanteen/actions/runs/51883959660"
 }
